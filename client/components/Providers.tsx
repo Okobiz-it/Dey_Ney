@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProductItem } from '@/types/marketplace';
+import { LanguageProvider } from '@/lib/i18n';
 
 interface MarketplaceUiContextValue {
   activeChatProduct: ProductItem | null;
@@ -60,22 +61,24 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MarketplaceUiContext.Provider
-        value={{
-          activeChatProduct,
-          isChatOpen,
-          openChatForProduct: (product = null) => {
-            if (product) setActiveChatProduct(product);
-            setChatOpenPersisted(true);
-          },
-          closeChat: () => setChatOpenPersisted(false),
-          isPrivacyOpen,
-          openPrivacy: () => setIsPrivacyOpen(true),
-          closePrivacy: () => setIsPrivacyOpen(false),
-        }}
-      >
-        {children}
-      </MarketplaceUiContext.Provider>
+      <LanguageProvider>
+        <MarketplaceUiContext.Provider
+          value={{
+            activeChatProduct,
+            isChatOpen,
+            openChatForProduct: (product = null) => {
+              if (product) setActiveChatProduct(product);
+              setChatOpenPersisted(true);
+            },
+            closeChat: () => setChatOpenPersisted(false),
+            isPrivacyOpen,
+            openPrivacy: () => setIsPrivacyOpen(true),
+            closePrivacy: () => setIsPrivacyOpen(false),
+          }}
+        >
+          {children}
+        </MarketplaceUiContext.Provider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }

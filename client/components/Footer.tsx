@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { ADMIN_PORTAL_URL } from '@/lib/api';
+import { useLanguage } from '@/lib/i18n';
 import { useMarketplaceUi } from './Providers';
 
 export function Footer() {
   const { openPrivacy } = useMarketplaceUi();
+  const { t } = useLanguage();
 
   return (
     <footer className="mt-16 border-t border-border bg-[#1E2936] text-sm text-slate-200">
@@ -19,29 +21,27 @@ export function Footer() {
               className="h-8 w-auto object-contain"
             />
           </div>
-          <p className="text-xs text-slate-300">
-            Buy. Sell. Share. Care. A trusted Bangladeshi community marketplace across 64 districts.
-          </p>
+          <p className="text-xs text-slate-300">{t.footer.tagline}</p>
         </div>
 
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider text-amber-300">
-            Marketplace
+            {t.footer.marketplace}
           </h2>
           <ul className="mt-3 space-y-2 text-xs">
             <li>
               <Link href="/products" className="hover:text-white">
-                Shop All Products
+                {t.footer.shopAll}
               </Link>
             </li>
             <li>
               <Link href="/products?listingType=deal" className="hover:text-white">
-                Great Deals
+                {t.footer.deals}
               </Link>
             </li>
             <li>
               <Link href="/products?listingType=donate" className="hover:text-white">
-                Give for Free
+                {t.footer.free}
               </Link>
             </li>
           </ul>
@@ -49,12 +49,12 @@ export function Footer() {
 
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider text-amber-300">
-            Sell &amp; Manage
+            {t.footer.sellManage}
           </h2>
           <ul className="mt-3 space-y-2 text-xs">
             <li>
               <Link href="/sell" className="hover:text-white">
-                Sell a Product (No Account Needed)
+                {t.footer.sellNoAccount}
               </Link>
             </li>
             <li>
@@ -62,7 +62,7 @@ export function Footer() {
                 href={`${ADMIN_PORTAL_URL}/admin/login`}
                 className="inline-flex items-center gap-1 hover:text-white"
               >
-                Admin Login <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                {t.footer.adminLogin} <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
               </a>
             </li>
           </ul>
@@ -70,7 +70,7 @@ export function Footer() {
 
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider text-amber-300">
-            Privacy
+            {t.footer.privacy}
           </h2>
           <ul className="mt-3 space-y-2 text-xs">
             <li>
@@ -80,12 +80,12 @@ export function Footer() {
                 className="inline-flex items-center gap-1.5 hover:text-white"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-                Personalization
+                {t.footer.personalization}
               </button>
             </li>
             <li>
               <Link href="/privacy" className="hover:text-white">
-                Privacy Notice
+                {t.footer.privacyNotice}
               </Link>
             </li>
           </ul>

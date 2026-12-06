@@ -20,6 +20,7 @@ import { trackEvent, flushBehaviorEvents } from '@/lib/tracker';
 import { useMarketplaceUi } from './Providers';
 import { InquiryForm } from './InquiryForm';
 import { ProductCard } from './ProductCard';
+import { useLanguage } from '@/lib/i18n';
 
 export function ProductDetailClient({
   product,
@@ -29,6 +30,7 @@ export function ProductDetailClient({
 }) {
   const router = useRouter();
   const { openChatForProduct } = useMarketplaceUi();
+  const { t } = useLanguage();
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [showContact, setShowContact] = useState(false);
   const [showAddress, setShowAddress] = useState(false);
@@ -140,7 +142,7 @@ export function ProductDetailClient({
           className="inline-flex items-center gap-2 rounded border border-border bg-surface px-3.5 py-2 text-xs font-semibold text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back</span>
+          <span>{t.detail.back}</span>
         </button>
       </div>
 
@@ -282,7 +284,7 @@ export function ProductDetailClient({
 
             {/* Description */}
             <div>
-              <h2 className="text-sm font-bold text-ink-primary">Description</h2>
+              <h2 className="text-sm font-bold text-ink-primary">{t.detail.description}</h2>
               <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
                 {product.description}
               </p>
@@ -295,13 +297,13 @@ export function ProductDetailClient({
                 className="inline-flex min-h-[42px] items-center gap-2 rounded bg-brand-primary px-5 text-xs font-bold text-white hover:bg-brand-secondary"
               >
                 <Phone className="h-4 w-4" aria-hidden="true" />
-                Show contact
+                {t.detail.showContact}
               </button>
               <a
                 href="#inquiry-section"
                 className="inline-flex min-h-[42px] items-center rounded border border-brand-primary bg-surface px-5 text-xs font-bold text-brand-primary hover:bg-emerald-50"
               >
-                Send Inquiry
+                {t.detail.sendInquiry}
               </a>
             </div>
           </div>
@@ -326,18 +328,18 @@ export function ProductDetailClient({
             </div>
             <p className="mt-0.5 text-xs text-ink-secondary">
               {isFree
-                ? 'Free community giveaway'
+                ? t.detail.freeGiveaway
                 : product.priceType === 'fixed'
-                ? 'Fixed price'
+                ? t.detail.fixedPrice
                 : product.priceType === 'starting'
-                ? 'Starting price'
-                : 'Contact for quotation'}
+                ? t.detail.startingPrice
+                : t.detail.quotePrice}
             </p>
             <a
               href="#inquiry-section"
               className="mt-4 flex min-h-[40px] w-full items-center justify-center rounded border border-brand-primary text-xs font-bold text-brand-primary hover:bg-emerald-50"
             >
-              Request call back
+              {t.detail.requestCallback}
             </a>
           </div>
 
@@ -382,7 +384,7 @@ export function ProductDetailClient({
                 className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded bg-brand-primary text-xs font-bold text-white hover:bg-brand-secondary"
               >
                 <Phone className="h-4 w-4" aria-hidden="true" />
-                {showContact ? sellerPhone : 'Show Mobile Number'}
+                {showContact ? sellerPhone : t.detail.showContact}
               </button>
             )}
 
@@ -429,7 +431,7 @@ export function ProductDetailClient({
               className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded border border-border bg-surface-warm text-xs font-bold text-ink-primary hover:border-brand-primary hover:text-brand-primary"
             >
               <MessageSquare className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-              Chat with DeyNey Admin
+              {t.detail.chatAdmin}
             </button>
           </div>
 
@@ -437,28 +439,28 @@ export function ProductDetailClient({
           <div className="rounded border border-border bg-surface p-5 shadow-sm">
             <h2 className="flex items-center gap-1.5 text-sm font-bold text-ink-primary">
               <ShieldAlert className="h-4 w-4 text-accent" aria-hidden="true" />
-              Safety tips
+              {t.detail.safetyTips}
             </h2>
             <ul className="mt-2.5 list-disc space-y-1.5 pl-4 text-xs text-ink-secondary">
-              <li>Avoid paying in advance without verifying the seller</li>
-              <li>Inspect product specs and quality upon delivery</li>
-              <li>Use DeyNey Live Chat or Inquiry for recorded communication</li>
+              <li>{t.detail.tip1}</li>
+              <li>{t.detail.tip2}</li>
+              <li>{t.detail.tip3}</li>
             </ul>
           </div>
 
           {/* Direct Inquiry Form */}
           <section id="inquiry-section" className="rounded border border-border bg-surface p-5 shadow-sm">
-            <h2 className="mb-3 text-sm font-bold text-ink-primary">Send Direct Inquiry</h2>
+            <h2 className="mb-3 text-sm font-bold text-ink-primary">{t.detail.sendDirectInquiry}</h2>
             <InquiryForm productId={product._id} productTitle={product.title} />
           </section>
         </aside>
       </div>
 
-      {/* ONLY Similar Products (Removed "More in Category") */}
+      {/* ONLY Similar Products */}
       {similarQuery.data && similarQuery.data.length > 0 && (
         <section aria-labelledby="similar-heading">
           <h2 id="similar-heading" className="mb-4 text-xl font-bold text-ink-primary">
-            Similar Products
+            {t.detail.similarProducts}
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {similarQuery.data.map((p, idx) => (

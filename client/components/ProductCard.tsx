@@ -5,6 +5,7 @@ import { ArrowUpRight, MapPin, User } from 'lucide-react';
 import { ProductItem } from '@/types/marketplace';
 import { formatBdtPrice, resolveAssetUrl } from '@/lib/api';
 import { trackEvent } from '@/lib/tracker';
+import { useLanguage } from '@/lib/i18n';
 
 interface ProductCardProps {
   product: ProductItem;
@@ -34,6 +35,7 @@ export function ProductCard({
   isRecommendation = false,
   index = 0,
 }: ProductCardProps) {
+  const { lang, t } = useLanguage();
   const mainImg = product.images?.find((i) => i.isMain) || product.images?.[0];
   const imgSrc = resolveAssetUrl(mainImg?.variants?.medium || mainImg?.url);
   const categoryObj = typeof product.categoryId === 'object' ? product.categoryId : null;
@@ -51,13 +53,15 @@ export function ProductCard({
 
   const isFree = product.listingType === 'donate' || product.price === 0;
   const priceDisplay = isFree
-    ? 'Give for Free'
+    ? t.card.giveForFree
+    : product.priceType === 'on_request'
+    ? t.card.priceOnRequest
     : formatBdtPrice(product.price, product.priceType);
 
   const sellerDisplayName =
     product.ownershipType === 'admin'
-      ? 'DeyNey Official'
-      : product.sellerInfo?.name || product.vendorId?.businessName || 'Community Seller';
+      ? t.card.officialSeller
+      : product.sellerInfo?.name || product.vendorId?.businessName || t.card.communitySeller;
 
   return (
     <article
@@ -81,7 +85,7 @@ export function ProductCard({
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
         <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex translate-y-2 items-center gap-1 rounded bg-surface px-2.5 py-1 text-[11px] font-semibold text-brand-primary opacity-0 shadow-md transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-          View Details
+          {t.card.viewDetails}
           <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
         </span>
       </Link>
@@ -90,7 +94,7 @@ export function ProductCard({
         <div>
           {categoryObj && (
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-brand-secondary">
-              {categoryObj.name}
+              {lang === 'bn' && categoryObj.nameBn ? categoryObj.nameBn : categoryObj.name}
             </p>
           )}
           <h3 className="truncate text-sm font-semibold leading-snug text-ink-primary transition-colors group-hover:text-brand-primary">

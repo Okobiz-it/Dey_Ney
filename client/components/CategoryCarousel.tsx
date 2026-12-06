@@ -5,10 +5,12 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CategoryItem } from '@/types/marketplace';
 import { resolveAssetUrl } from '@/lib/api';
+import { useLanguage } from '@/lib/i18n';
 
 const VISIBLE_COUNT = 5;
 
 export function CategoryCarousel({ categories }: { categories: CategoryItem[] }) {
+  const { lang, t } = useLanguage();
   const [offset, setOffset] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [paused, setPaused] = useState(false);
@@ -58,7 +60,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
     >
       <div className="mb-5 flex items-center justify-between">
         <h2 id="categories-heading" className="text-xl font-bold text-ink-primary">
-          Categories
+          {t.home.categories}
         </h2>
 
         {showControls && (
@@ -112,9 +114,11 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
                 />
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-bold text-ink-primary group-hover:text-brand-primary">
-                    {cat.name}
+                    {lang === 'bn' && cat.nameBn ? cat.nameBn : cat.name}
                   </h3>
-                  {cat.nameBn && <p className="truncate text-xs text-ink-secondary">{cat.nameBn}</p>}
+                  {lang === 'en' && cat.nameBn && (
+                    <p className="truncate text-xs text-ink-secondary">{cat.nameBn}</p>
+                  )}
                 </div>
               </Link>
             ))}

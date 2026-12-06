@@ -8,6 +8,7 @@ import { apiFetch } from '@/lib/api';
 import { ProductItem } from '@/types/marketplace';
 import { ProductCard, ProductCardSkeleton } from './ProductCard';
 import { trackEvent } from '@/lib/tracker';
+import { useLanguage } from '@/lib/i18n';
 
 interface HomeRecommendationResponse {
   mode: 'personalized' | 'cold_start';
@@ -15,6 +16,7 @@ interface HomeRecommendationResponse {
 }
 
 export function HomeClientSections() {
+  const { t } = useLanguage();
   const homeRecs = useQuery({
     queryKey: ['recommendations', 'home'],
     queryFn: () => apiFetch<HomeRecommendationResponse>('/recommendations/home?limit=8').then((r) => r.data),
@@ -59,12 +61,12 @@ export function HomeClientSections() {
               <TrendingUp className="h-5 w-5 text-brand-primary" aria-hidden="true" />
             )}
             <h2 id="rec-section-heading" className="text-xl font-bold text-ink-primary">
-              {isPersonalized ? 'Picked for you' : 'Trending Now'}
+              {isPersonalized ? t.home.pickedForYou : t.home.trendingNow}
             </h2>
           </div>
 
           <Link href="/products" className="text-xs font-semibold text-brand-primary hover:underline">
-            View all products
+            {t.home.viewAllProducts}
           </Link>
         </div>
 
@@ -98,7 +100,7 @@ export function HomeClientSections() {
           <div className="mb-5 flex items-center gap-2">
             <History className="h-5 w-5 text-brand-primary" aria-hidden="true" />
             <h2 id="recently-viewed-heading" className="text-xl font-bold text-ink-primary">
-              Recently Viewed
+              {t.home.recentlyViewed}
             </h2>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

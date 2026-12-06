@@ -19,6 +19,7 @@ import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { EmptySearchIllustration } from '@/components/VectorArt';
 import { LocationPickerModal } from '@/components/LocationPickerModal';
 import { trackEvent } from '@/lib/tracker';
+import { useLanguage } from '@/lib/i18n';
 
 interface CatalogBrowserProps {
   basePath: string;
@@ -48,6 +49,7 @@ export function CatalogBrowser({
 }: CatalogBrowserProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { lang, t } = useLanguage();
 
   const [q, setQ] = useState(searchParams.get('q') || '');
   const [category, setCategory] = useState(
@@ -250,15 +252,15 @@ export function CatalogBrowser({
       {/* Categories box (Bikroy style) */}
       <div className="overflow-hidden rounded border border-border bg-surface">
         <div className="bg-brand-primary px-4 py-2.5 text-sm font-bold text-white">
-          Categories
+          {t.catalog.categories}
         </div>
         <div className="p-3.5">
           {lockedCategory ? (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-bold text-brand-primary">
-                <span>{lockedCategory.name}</span>
+                <span>{lang === 'bn' && lockedCategory.nameBn ? lockedCategory.nameBn : lockedCategory.name}</span>
                 <Link href="/products" className="font-medium text-ink-secondary hover:text-brand-primary hover:underline">
-                  All Categories
+                  {t.catalog.allCategories}
                 </Link>
               </div>
               {subcategories.length > 0 ? (
@@ -269,14 +271,14 @@ export function CatalogBrowser({
                         href={`/categories/${sub.slug}`}
                         className="block text-xs text-ink-secondary transition-colors hover:text-brand-primary"
                       >
-                        {sub.name}
+                        {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
                       </Link>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="pt-1 text-xs text-ink-secondary">
-                  Viewing all listings in {lockedCategory.name}.
+                  {lang === 'bn' && lockedCategory.nameBn ? lockedCategory.nameBn : lockedCategory.name}
                 </p>
               )}
             </div>
@@ -295,7 +297,7 @@ export function CatalogBrowser({
                       : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
                   }`}
                 >
-                  All Categories
+                  {t.catalog.allCategories}
                 </button>
               </li>
               {visibleCategories.map((c) => (
@@ -313,7 +315,7 @@ export function CatalogBrowser({
                         : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
                     }`}
                   >
-                    {c.name}
+                    {lang === 'bn' && c.nameBn ? c.nameBn : c.name}
                   </button>
                 </li>
               ))}
@@ -341,10 +343,10 @@ export function CatalogBrowser({
           className="flex w-full items-center justify-between text-left"
         >
           <div>
-            <p className="text-xs font-bold text-ink-primary">Location</p>
+            <p className="text-xs font-bold text-ink-primary">{t.catalog.location}</p>
             <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
               <MapPin className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-              {district || 'All Bangladesh'}
+              {district || t.nav.allBangladesh}
             </p>
           </div>
           <ChevronRight className="h-4 w-4 text-ink-secondary" aria-hidden="true" />
@@ -688,8 +690,8 @@ export function CatalogBrowser({
             <p className="text-xs text-ink-secondary sm:text-sm">
               {subheading ? `${subheading} · ` : ''}
               {meta
-                ? `${meta.total} verified listing${meta.total === 1 ? '' : 's'} available`
-                : 'Loading listings...'}
+                ? `${meta.total} ${t.catalog.listingsAvailable}`
+                : t.catalog.loadingListings}
             </p>
           </div>
 
@@ -700,7 +702,7 @@ export function CatalogBrowser({
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-border bg-surface-warm px-3 text-xs font-semibold text-ink-primary lg:hidden"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-              Filters
+              {t.catalog.filters}
             </button>
 
             <label htmlFor="catalog-sort" className="visually-hidden">
@@ -717,11 +719,11 @@ export function CatalogBrowser({
               }}
               className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium text-ink-primary focus:border-brand-primary focus:outline-none sm:text-sm"
             >
-              <option value="newest">Sort: Newest</option>
-              <option value="popularity">Sort: Most Popular</option>
-              <option value="price_asc">Price: Low to High</option>
-              <option value="price_desc">Price: High to Low</option>
-              {q && <option value="relevance">Sort: Relevance</option>}
+              <option value="newest">{t.catalog.sortNewest}</option>
+              <option value="popularity">{t.catalog.sortPopular}</option>
+              <option value="price_asc">{t.catalog.sortPriceAsc}</option>
+              <option value="price_desc">{t.catalog.sortPriceDesc}</option>
+              {q && <option value="relevance">{t.catalog.sortRelevance}</option>}
             </select>
           </div>
         </div>

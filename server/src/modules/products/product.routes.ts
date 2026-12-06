@@ -9,6 +9,7 @@ import { InventoryLogModel } from '../../database/models/InventoryLog';
 import { NotificationModel } from '../../database/models/Notification';
 import { UserModel } from '../../database/models/User';
 import { PromotionModel } from '../../database/models/Promotion';
+import { SellerContactModel } from '../../database/models/SellerContact';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import {
   AuthenticatedRequest,
@@ -469,6 +470,24 @@ router.post(
       submittedByVisitorId: req.visitor?.visitorId || null,
       status: 'pending_review',
     });
+
+    const normalizedMobile = normalizeBdPhone(body.sellerMobile);
+    await SellerContactModel.findOneAndUpdate(
+      { mobile: normalizedMobile },
+      {
+        $set: {
+          name: sanitizePlainText(body.sellerName, 120),
+          whatsapp: sanitizePlainText(body.sellerWhatsapp, 40),
+          ...(body.sellerEmail ? { email: sanitizePlainText(body.sellerEmail, 140) } : {}),
+          ...(body.sellerMessenger ? { messenger: sanitizePlainText(body.sellerMessenger, 200) } : {}),
+          district: sanitizePlainText(body.locationDistrict, 80),
+          lastListingTitle: product.title,
+          lastSubmittedAt: new Date(),
+        },
+        $inc: { totalListings: 1 },
+      },
+      { upsert: true, new: true }
+    );
 
     await ProductModerationLogModel.create({
       productId: product._id,
@@ -1045,6 +1064,37 @@ router.patch(
     });
 
     return sendSuccess(res, product, 'Product updated by admin');
+  })
+);
+
+router.delete(
+  '/admin/:id',
+  requireAuth,
+  requireRole('admin', 'super_admin'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const prodId = String(req.params.id);
+    if (!Types.ObjectId.isValid(prodId)) {
+      throw new AppError(400, 'Invalid product ID', 'INVALID_ID');
+    }
+    const product = await ProductModel.findByIdAndDelete(prodId).lean();
+    if (!product) throw new AppError(404, 'Product not found', 'NOT_FOUND');
+
+    await Promise.all([
+      ProductModerationLogModel.deleteMany({ productId: prodId }),
+      InventoryLogModel.deleteMany({ productId: prodId }),
+    ]);
+
+    await recordAuditLog({
+      actorId: req.auth!.sub,
+      actorRole: req.auth!.role,
+      action: 'admin_product_deleted',
+      targetType: 'Product',
+      targetId: prodId,
+      details: { title: product.title },
+      req,
+    });
+
+    return sendSuccess(res, { deleted: true, id: prodId }, 'Product permanently deleted');
   })
 );
 

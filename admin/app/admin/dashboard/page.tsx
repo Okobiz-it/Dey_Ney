@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Boxes,
   CheckCircle2,
   Clock,
   MessageSquare,
@@ -44,8 +43,7 @@ export default function AdminDashboardPage() {
     { label: 'Total Catalog Items', value: s?.totalProducts ?? 0, href: '/admin/products', icon: Package, tone: 'bg-surface-warm text-brand-primary' },
     { label: 'Total Inquiries', value: s?.totalInquiries ?? 0, href: '/admin/inquiries', icon: MessageSquare, tone: 'bg-emerald-50 text-brand-primary' },
     { label: 'Active Live Chats', value: s?.activeConversations ?? 0, href: '/admin/chats', icon: MessagesSquare, tone: 'bg-emerald-50 text-brand-secondary' },
-    { label: 'Customer Visitors', value: s?.anonymousVisitorsCount ?? 0, href: '/admin/customers', icon: Users, tone: 'bg-surface-warm text-ink-primary' },
-    { label: 'Inventory Control', value: 'Manage', href: '/admin/inventory', icon: Boxes, tone: 'bg-surface-warm text-brand-primary' },
+    { label: 'Community Sellers', value: s?.anonymousVisitorsCount ?? 0, href: '/admin/sellers', icon: Users, tone: 'bg-surface-warm text-ink-primary' },
     { label: 'Courier Dispatch', value: 'Steadfast / Pathao', href: '/admin/couriers', icon: Truck, tone: 'bg-surface-warm text-ink-primary' },
   ];
 
@@ -150,10 +148,7 @@ export default function AdminDashboardPage() {
 
           <section className="rounded border border-border bg-surface p-5 shadow-sm">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-ink-primary">Recent Audit Trail</h2>
-              <Link href="/admin/audit-logs" className="text-xs font-semibold text-brand-primary hover:underline">
-                View all
-              </Link>
+              <h2 className="text-sm font-bold text-ink-primary">Recent Activity</h2>
             </div>
             {!data?.recentAuditLogs?.length ? (
               <p className="text-xs text-ink-secondary">No administrative actions recorded yet.</p>

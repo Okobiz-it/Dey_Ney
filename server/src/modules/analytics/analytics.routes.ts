@@ -7,6 +7,7 @@ import { InquiryModel } from '../../database/models/Inquiry';
 import { ConversationModel } from '../../database/models/Conversation';
 import { CategoryModel } from '../../database/models/Category';
 import { AnonymousVisitorModel } from '../../database/models/AnonymousVisitor';
+import { SellerContactModel } from '../../database/models/SellerContact';
 import { AuditLogModel } from '../../database/models/AuditLog';
 import { PromotionModel } from '../../database/models/Promotion';
 import { MarketplaceSettingModel } from '../../database/models/MarketplaceSetting';
@@ -165,6 +166,60 @@ router.get(
         recentAuditLogs,
       },
       'Admin analytics retrieved'
+    );
+  })
+);
+
+// Admin: Persistent unique community seller profiles (preserved even if products are deleted)
+router.get(
+  '/sellers',
+  requireAuth,
+  requireRole('admin', 'super_admin', 'support_staff'),
+  asyncHandler(async (req, res) => {
+    const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 30, 100);
+    const q = typeof req.query.q === 'string' ? sanitizePlainText(req.query.q, 100) : '';
+    const filter: Record<string, unknown> = {};
+    if (q) {
+      const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ name: rx }, { mobile: rx }, { district: rx }, { email: rx }];
+    }
+
+    const [sellers, total, agg] = await Promise.all([
+      SellerContactModel.find(filter)
+        .sort({ lastSubmittedAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      SellerContactModel.countDocuments(filter),
+      SellerContactModel.aggregate([
+        {
+          $group: {
+            _id: null,
+            totalListingsSubmitted: { $sum: '$totalListings' },
+            approvedListingsTotal: { $sum: '$approvedListings' },
+          },
+        },
+      ]),
+    ]);
+
+    return sendSuccess(
+      res,
+      {
+        summary: {
+          uniqueSellersReached: total,
+          totalListingsSubmitted: agg[0]?.totalListingsSubmitted ?? 0,
+          approvedListingsTotal: agg[0]?.approvedListingsTotal ?? 0,
+        },
+        sellers,
+      },
+      'Unique seller profiles retrieved',
+      200,
+      {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      }
     );
   })
 );

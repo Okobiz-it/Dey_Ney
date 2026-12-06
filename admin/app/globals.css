@@ -17,11 +17,17 @@
   --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+html {
+  overflow-x: clip;
+  scrollbar-gutter: stable;
+}
+
 body {
   background-color: var(--background);
   color: var(--text-primary);
   font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 .tabular-nums {
@@ -104,11 +110,9 @@ dialog[open]::backdrop {
 @keyframes panelFadeUp {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 

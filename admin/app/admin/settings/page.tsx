@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Globe, Save, ShieldCheck } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { portalFetch } from '@/lib/api';
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<any>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     portalFetch('/analytics/settings').then((r) => setSettings(r.data)).catch(() => undefined);
@@ -15,80 +17,140 @@ export default function AdminSettingsPage() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
-    await portalFetch('/analytics/settings', {
-      method: 'PUT',
-      body: JSON.stringify({
-        siteName: settings.siteName,
-        siteTagline: settings.siteTagline,
-        supportEmail: settings.supportEmail,
-        supportPhone: settings.supportPhone,
-        requireVendorEmailVerification: settings.requireVendorEmailVerification,
-        autoApproveVendors: settings.autoApproveVendors,
-        allowVendorCourierDispatch: settings.allowVendorCourierDispatch,
-        behaviorRetentionDays: Number(settings.behaviorRetentionDays),
-      }),
-    });
-    setMsg('Marketplace settings updated.');
+    setSaving(true);
+    try {
+      await portalFetch('/analytics/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          siteName: settings.siteName,
+          siteTagline: settings.siteTagline,
+          supportEmail: settings.supportEmail,
+          supportPhone: settings.supportPhone,
+          requireVendorEmailVerification: settings.requireVendorEmailVerification,
+          autoApproveVendors: settings.autoApproveVendors,
+          allowVendorCourierDispatch: settings.allowVendorCourierDispatch,
+          behaviorRetentionDays: Number(settings.behaviorRetentionDays),
+        }),
+      });
+      setMsg('Marketplace settings updated.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <PortalShell portalKind="admin">
-      <div className="mx-auto max-w-2xl space-y-4">
-        <h1 className="text-xl font-bold text-ink-primary">Marketplace Settings</h1>
-        {msg && <div className="rounded bg-emerald-50 p-3 text-xs text-emerald-900">{msg}</div>}
+      <div className="w-full space-y-6">
+        <div className="rounded-xl border border-border bg-surface px-6 py-4 shadow-sm">
+          <h1 className="text-xl font-bold text-ink-primary">Marketplace Settings</h1>
+          <p className="mt-1 text-xs text-ink-secondary">
+            Configure DeyNey storefront branding, support contacts, and platform retention policies.
+          </p>
+        </div>
+
+        {msg && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-900 shadow-sm">
+            {msg}
+          </div>
+        )}
+
         {!settings ? (
-          <p className="text-sm text-ink-secondary">Loading...</p>
+          <div className="rounded-xl border border-border bg-surface p-8 text-sm text-ink-secondary shadow-sm">
+            Loading settings...
+          </div>
         ) : (
-          <form onSubmit={save} className="space-y-4 rounded border border-border bg-surface p-6 text-sm">
-            <div>
-              <label className="block text-xs font-semibold">Marketplace Name</label>
-              <input
-                value={settings.siteName || ''}
-                onChange={(e) => setSettings({ ...settings, siteName: e.target.value })}
-                className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold">Tagline</label>
-              <input
-                value={settings.siteTagline || ''}
-                onChange={(e) => setSettings({ ...settings, siteTagline: e.target.value })}
-                className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3"
-              />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+          <form onSubmit={save} className="grid gap-6 xl:grid-cols-12">
+            <section className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm xl:col-span-7">
+              <div className="flex items-center gap-2 border-b border-border pb-3">
+                <Globe className="h-4 w-4 text-brand-primary" />
+                <h2 className="text-sm font-bold text-ink-primary">Brand &amp; Storefront Identity</h2>
+              </div>
+
               <div>
-                <label className="block text-xs font-semibold">Support Email</label>
+                <label className="block text-xs font-semibold text-ink-primary">Marketplace Name</label>
                 <input
-                  value={settings.supportEmail || ''}
-                  onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
-                  className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3"
+                  value={settings.siteName || ''}
+                  onChange={(e) => setSettings({ ...settings, siteName: e.target.value })}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
+
               <div>
-                <label className="block text-xs font-semibold">Behavior Retention (Days)</label>
+                <label className="block text-xs font-semibold text-ink-primary">Tagline</label>
                 <input
-                  type="number"
-                  min={7}
-                  max={365}
-                  value={settings.behaviorRetentionDays || 90}
-                  onChange={(e) => setSettings({ ...settings, behaviorRetentionDays: Number(e.target.value) })}
-                  className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3"
+                  value={settings.siteTagline || ''}
+                  onChange={(e) => setSettings({ ...settings, siteTagline: e.target.value })}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
-            </div>
-            <label className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={Boolean(settings.autoApproveVendors)}
-                onChange={(e) => setSettings({ ...settings, autoApproveVendors: e.target.checked })}
-                className="h-4 w-4 accent-brand-primary"
-              />
-              Auto-approve new vendor registrations (disabled by default for safety)
-            </label>
-            <button type="submit" className="rounded bg-brand-primary px-5 py-2 text-xs font-semibold text-white">
-              Save Settings
-            </button>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-ink-primary">Support Email</label>
+                  <input
+                    value={settings.supportEmail || ''}
+                    onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-ink-primary">Support Phone</label>
+                  <input
+                    value={settings.supportPhone || ''}
+                    onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="flex flex-col justify-between space-y-5 rounded-xl border border-border bg-surface p-6 shadow-sm xl:col-span-5">
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 border-b border-border pb-3">
+                  <ShieldCheck className="h-4 w-4 text-brand-primary" />
+                  <h2 className="text-sm font-bold text-ink-primary">Moderation &amp; Retention</h2>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-ink-primary">
+                    Behavior Retention (Days)
+                  </label>
+                  <input
+                    type="number"
+                    min={7}
+                    max={365}
+                    value={settings.behaviorRetentionDays || 90}
+                    onChange={(e) =>
+                      setSettings({ ...settings, behaviorRetentionDays: Number(e.target.value) })
+                    }
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
+                  />
+                </div>
+
+                <label className="flex items-start gap-2.5 rounded-lg border border-border bg-background p-3.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.autoApproveVendors)}
+                    onChange={(e) => setSettings({ ...settings, autoApproveVendors: e.target.checked })}
+                    className="mt-0.5 h-4 w-4 accent-brand-primary"
+                  />
+                  <span className="leading-relaxed text-ink-primary">
+                    Auto-approve new seller submissions (disabled by default so admin reviews every listing)
+                  </span>
+                </label>
+              </div>
+
+              <div className="border-t border-border pt-4">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-secondary disabled:opacity-50"
+                >
+                  <Save className="h-4 w-4" />
+                  {saving ? 'Saving Settings...' : 'Save Settings'}
+                </button>
+              </div>
+            </section>
           </form>
         )}
       </div>

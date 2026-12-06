@@ -7,21 +7,23 @@ import { ChevronDown, MapPin, Menu, Search, ShieldCheck, Tag, X } from 'lucide-r
 import { apiFetch } from '@/lib/api';
 import { CategoryItem, ProductItem } from '@/types/marketplace';
 import { getLocalSearchHistory, pushLocalSearchHistory, trackEvent } from '@/lib/tracker';
+import { useLanguage } from '@/lib/i18n';
 import { useMarketplaceUi } from './Providers';
 import { LocationPickerModal } from './LocationPickerModal';
-
-const NAV_LINKS = [
-  { href: '/', label: 'Home' },
-  { href: '/products', label: 'Shop' },
-  { href: '/sell', label: 'Sell' },
-  { href: '/products?listingType=deal', label: 'Deals' },
-  { href: '/products?listingType=donate', label: 'Donate' },
-];
 
 export function Header({ categories }: { categories: CategoryItem[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const { openPrivacy } = useMarketplaceUi();
+  const { lang, setLang, t } = useLanguage();
+
+  const navLinks = [
+    { href: '/', label: t.nav.home },
+    { href: '/products', label: t.nav.shop },
+    { href: '/sell', label: t.nav.sell },
+    { href: '/products?listingType=deal', label: t.nav.deals },
+    { href: '/products?listingType=donate', label: t.nav.donate },
+  ];
 
   const [query, setQuery] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState('');
@@ -95,8 +97,8 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
       </a>
 
       {/* Top Navigation & Brand Row */}
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
@@ -117,14 +119,14 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
         </div>
 
         {/* Center Top Nav Links (Desktop) */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-6 lg:flex">
-          {NAV_LINKS.map((item) => {
+        <nav aria-label="Primary navigation" className="hidden items-center gap-5 lg:flex">
+          {navLinks.map((item) => {
             const active = item.href === '/' ? pathname === '/' : pathname === item.href;
             return (
               <Link
-                key={item.label}
+                key={item.href}
                 href={item.href}
-                className={`text-sm font-semibold transition-colors ${
+                className={`whitespace-nowrap text-sm font-semibold transition-colors ${
                   active ? 'text-brand-primary' : 'text-ink-secondary hover:text-brand-primary'
                 }`}
               >
@@ -134,8 +136,8 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
           })}
         </nav>
 
-        {/* Right Location + Search + Sell Products CTA */}
-        <div className="flex items-center gap-2.5">
+        {/* Right Location + Search + Language Switch + Sell CTA */}
+        <div className="flex items-center gap-2">
           <div ref={searchContainerRef} className="relative hidden md:flex md:items-center md:gap-1.5">
             <button
               type="button"
@@ -143,7 +145,9 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-border bg-surface-warm px-2.5 text-xs font-semibold text-ink-primary transition-colors hover:border-brand-primary"
             >
               <MapPin className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-              <span className="max-w-[95px] truncate">{selectedDistrict || 'All Bangladesh'}</span>
+              <span className="max-w-[92px] truncate">
+                {selectedDistrict || t.nav.allBangladesh}
+              </span>
               <ChevronDown className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
             </button>
 
@@ -156,7 +160,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
                 className="flex items-center overflow-hidden rounded border border-border bg-background p-0.5 transition-all focus-within:border-brand-primary focus-within:bg-surface"
               >
                 <label htmlFor="desktop-marketplace-search" className="visually-hidden">
-                  Search products or categories
+                  {t.nav.searchPlaceholder}
                 </label>
                 <Search className="ml-2.5 h-3.5 w-3.5 shrink-0 text-ink-secondary" aria-hidden="true" />
                 <input
@@ -169,18 +173,18 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
                     setQuery(e.target.value);
                     setShowDropdown(true);
                   }}
-                  placeholder="Search products..."
+                  placeholder={t.nav.searchPlaceholder}
                   autoCorrect="off"
                   autoCapitalize="none"
                   spellCheck={false}
-                  className="min-h-[34px] w-44 bg-transparent px-2.5 text-xs text-ink-primary placeholder:text-ink-secondary focus:outline-none xl:w-56"
+                  className="min-h-[34px] w-36 bg-transparent px-2 text-xs text-ink-primary placeholder:text-ink-secondary focus:outline-none xl:w-48"
                 />
                 <button
                   type="submit"
-                  aria-label="Search marketplace"
+                  aria-label={t.nav.searchBtn}
                   className="inline-flex min-h-[34px] items-center rounded bg-brand-primary px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-secondary"
                 >
-                  Search
+                  {t.nav.searchBtn}
                 </button>
               </form>
             </search>
@@ -192,7 +196,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
                     {suggestions.categories.length > 0 && (
                       <div>
                         <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-                          Categories
+                          {t.nav.categories}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {suggestions.categories.map((c) => (
@@ -211,7 +215,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
                     {suggestions.products.length > 0 && (
                       <div>
                         <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-                          Products
+                          {t.nav.products}
                         </p>
                         <ul className="divide-y divide-border">
                           {suggestions.products.map((p) => (
@@ -226,7 +230,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
                                   {p.priceType === 'on_request'
                                     ? 'Quote'
                                     : p.price === 0
-                                    ? 'Free'
+                                    ? t.card.giveForFree
                                     : `৳${p.price}`}
                                 </span>
                               </Link>
@@ -239,7 +243,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
                 ) : recentSearches.length > 0 ? (
                   <div>
                     <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-                      Recent Searches
+                      {t.nav.recentSearches}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {recentSearches.map((term) => (
@@ -262,12 +266,44 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
             )}
           </div>
 
+          {/* Bangla / English Tab Switch (Default: Bangla) */}
+          <div
+            role="group"
+            aria-label="Language switch"
+            className="inline-flex shrink-0 items-center rounded border border-border bg-surface-warm p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setLang('bn')}
+              aria-pressed={lang === 'bn'}
+              className={`rounded px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                lang === 'bn'
+                  ? 'bg-brand-primary text-white shadow-sm'
+                  : 'text-ink-secondary hover:text-ink-primary'
+              }`}
+            >
+              বাংলা
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              aria-pressed={lang === 'en'}
+              className={`rounded px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                lang === 'en'
+                  ? 'bg-brand-primary text-white shadow-sm'
+                  : 'text-ink-secondary hover:text-ink-primary'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
           <Link
             href="/sell"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded bg-brand-primary px-4 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary"
+            className="hidden min-h-[38px] shrink-0 items-center gap-1.5 rounded bg-brand-primary px-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary sm:inline-flex"
           >
             <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-            Sell Products
+            {t.nav.sellProductsBtn}
           </Link>
         </div>
       </div>
@@ -283,7 +319,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
             className="flex items-center overflow-hidden rounded border border-border bg-background p-0.5"
           >
             <label htmlFor="mobile-marketplace-search" className="visually-hidden">
-              Search marketplace
+              {t.nav.searchPlaceholder}
             </label>
             <input
               id="mobile-marketplace-search"
@@ -291,12 +327,12 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
               name="q"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search products..."
+              placeholder={t.nav.searchPlaceholder}
               className="min-h-[38px] w-full bg-transparent px-3 text-sm focus:outline-none"
             />
             <button
               type="submit"
-              aria-label="Submit search"
+              aria-label={t.nav.searchBtn}
               className="min-h-[38px] rounded bg-brand-primary px-3.5 text-white"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
@@ -327,9 +363,9 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
             </div>
 
             <div className="mt-4 flex-1 space-y-1.5 overflow-y-auto text-sm">
-              {NAV_LINKS.map((item) => (
+              {navLinks.map((item) => (
                 <Link
-                  key={item.label}
+                  key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
                   className="block rounded px-3 py-2 font-semibold text-ink-primary hover:bg-surface-warm"
@@ -339,7 +375,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
               ))}
 
               <p className="px-3 pt-4 text-xs font-bold uppercase tracking-wider text-ink-secondary">
-                Categories
+                {t.nav.categories}
               </p>
               {categories.map((cat) => (
                 <Link
@@ -348,7 +384,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
                   onClick={() => setMobileMenuOpen(false)}
                   className="block rounded px-3 py-2 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
                 >
-                  {cat.name}
+                  {lang === 'bn' && cat.nameBn ? cat.nameBn : cat.name}
                 </Link>
               ))}
 
@@ -362,7 +398,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
                   className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-xs font-medium text-ink-secondary hover:bg-surface-warm"
                 >
                   <ShieldCheck className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-                  Privacy Settings
+                  {t.nav.privacySettings}
                 </button>
               </div>
             </div>

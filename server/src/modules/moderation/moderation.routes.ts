@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Types } from 'mongoose';
 import { addTwoMonths, ProductModel } from '../../database/models/Product';
+import { SellerContactModel } from '../../database/models/SellerContact';
 import { VendorProfileModel } from '../../database/models/VendorProfile';
 import { ProductModerationLogModel } from '../../database/models/ModerationLog';
 import { NotificationModel } from '../../database/models/Notification';
@@ -155,6 +156,12 @@ router.post(
         // Public seller listings automatically expire 2 months after approval
         if (product.ownershipType === 'vendor') {
           product.expiresAt = addTwoMonths(new Date());
+          if (product.sellerInfo?.mobile) {
+            await SellerContactModel.updateOne(
+              { mobile: product.sellerInfo.mobile },
+              { $inc: { approvedListings: 1 } }
+            );
+          }
         }
         logAction = 'approved';
       } else if (decision === 'reject') {

@@ -3,7 +3,17 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ImagePlus, Plus, Trash2 } from 'lucide-react';
+import {
+  FileText,
+  Globe,
+  ImagePlus,
+  Layers,
+  Plus,
+  Search,
+  Tag,
+  Trash2,
+  Truck,
+} from 'lucide-react';
 import { BD_DISTRICTS, portalFetch, resolveAssetUrl } from '@/lib/api';
 
 interface CategoryOption {
@@ -75,7 +85,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const [specs, setSpecs] = useState<{ key: string; value: string }[]>(() => {
     const raw = initialProduct?.specifications;
     if (raw && typeof raw === 'object') {
-      return Object.entries(raw).map(([key, value]) => ({ key, value: String(value) }));
+      const entries = Object.entries(raw).map(([key, value]) => ({ key, value: String(value) }));
+      return entries.length > 0 ? entries : [{ key: '', value: '' }];
     }
     return [{ key: '', value: '' }];
   });
@@ -204,419 +215,488 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
         e.preventDefault();
         void submitForm(isAdmin ? 'publish' : 'review');
       }}
-      className="space-y-6 rounded border border-border bg-surface p-6"
+      className="space-y-6"
     >
       {initialProduct?.status === 'rejected' && initialProduct.rejectionReason && (
-        <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 shadow-sm">
           <strong>Moderation Rejection Reason:</strong> {initialProduct.rejectionReason}
         </div>
       )}
 
       {initialProduct?.hasPendingRevision && (
-        <div className="rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 shadow-sm">
           A revision of this approved listing is currently awaiting administrator re-approval. Your
           previously approved version remains live on the marketplace until reviewed.
         </div>
       )}
 
       {errorMsg && (
-        <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 shadow-sm">
           {errorMsg}
         </div>
       )}
       {successMsg && (
-        <div role="status" className="rounded border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 shadow-sm">
           {successMsg}
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <label htmlFor="prod-title" className="block text-xs font-semibold text-ink-primary">
-            Product Title *
-          </label>
-          <input
-            id="prod-title"
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
-          />
-        </div>
+      <div className="grid gap-6 xl:grid-cols-12">
+        {/* Left Main Content (8/12) */}
+        <div className="space-y-6 xl:col-span-8">
+          {/* Basic Details Card */}
+          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
+            <div className="mb-5 flex items-center gap-2 border-b border-border pb-3">
+              <FileText className="h-4 w-4 text-brand-primary" />
+              <h2 className="text-sm font-bold text-ink-primary">Basic Product Information</h2>
+            </div>
 
-        <div>
-          <label htmlFor="prod-title-bn" className="block text-xs font-semibold text-ink-primary">
-            Bangla Title (Optional)
-          </label>
-          <input
-            id="prod-title-bn"
-            value={titleBn}
-            onChange={(e) => setTitleBn(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
-          />
-        </div>
-      </div>
+            <div className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label htmlFor="prod-title" className="block text-xs font-semibold text-ink-primary">
+                    Product Title *
+                  </label>
+                  <input
+                    id="prod-title"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
+                  />
+                </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div>
-          <label htmlFor="prod-cat" className="block text-xs font-semibold text-ink-primary">
-            Category *
-          </label>
-          <select
-            id="prod-cat"
-            required
-            value={categoryId}
-            onChange={(e) => {
-              setCategoryId(e.target.value);
-              setSubcategoryId('');
-            }}
-            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
-          >
-            <option value="">Select category</option>
-            {parentCats.map((c) => (
-              <option key={c._id} value={c._id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
+                <div>
+                  <label htmlFor="prod-title-bn" className="block text-xs font-semibold text-ink-primary">
+                    Bangla Title (Optional)
+                  </label>
+                  <input
+                    id="prod-title-bn"
+                    value={titleBn}
+                    onChange={(e) => setTitleBn(e.target.value)}
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
+                  />
+                </div>
+              </div>
 
-        <div>
-          <label htmlFor="prod-subcat" className="block text-xs font-semibold text-ink-primary">
-            Subcategory
-          </label>
-          <select
-            id="prod-subcat"
-            value={subcategoryId}
-            onChange={(e) => setSubcategoryId(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
-          >
-            <option value="">None</option>
-            {subCats.map((c) => (
-              <option key={c._id} value={c._id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="prod-district" className="block text-xs font-semibold text-ink-primary">
-            Location District
-          </label>
-          <select
-            id="prod-district"
-            value={locationDistrict}
-            onChange={(e) => setLocationDistrict(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
-          >
-            {BD_DISTRICTS.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div>
-        <label htmlFor="prod-short" className="block text-xs font-semibold text-ink-primary">
-          Short Summary * (10–400 chars)
-        </label>
-        <input
-          id="prod-short"
-          required
-          minLength={10}
-          maxLength={400}
-          value={shortDescription}
-          onChange={(e) => setShortDescription(e.target.value)}
-          className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
-        />
-      </div>
-
-      <div>
-        <label htmlFor="prod-desc" className="block text-xs font-semibold text-ink-primary">
-          Detailed Description * (min 20 chars)
-        </label>
-        <textarea
-          id="prod-desc"
-          required
-          minLength={20}
-          rows={5}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="mt-1 w-full rounded border border-border bg-background p-3 text-sm"
-        />
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-4">
-        <div>
-          <label htmlFor="prod-pricetype" className="block text-xs font-semibold text-ink-primary">
-            Pricing Model
-          </label>
-          <select
-            id="prod-pricetype"
-            value={priceType}
-            onChange={(e) => setPriceType(e.target.value as any)}
-            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
-          >
-            <option value="fixed">Fixed Price (৳)</option>
-            <option value="starting">Starting Price (From ৳)</option>
-            <option value="on_request">Price on Request</option>
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="prod-price" className="block text-xs font-semibold text-ink-primary">
-            Price (BDT ৳)
-          </label>
-          <input
-            id="prod-price"
-            type="number"
-            min={0}
-            disabled={priceType === 'on_request'}
-            required={priceType !== 'on_request'}
-            value={priceType === 'on_request' ? '' : price}
-            onChange={(e) => setPrice(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm disabled:opacity-50"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="prod-avail" className="block text-xs font-semibold text-ink-primary">
-            Availability
-          </label>
-          <select
-            id="prod-avail"
-            value={availability}
-            onChange={(e) => setAvailability(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
-          >
-            <option value="in_stock">In Stock</option>
-            <option value="made_to_order">Made to Order</option>
-            <option value="out_of_stock">Out of Stock</option>
-            <option value="discontinued">Discontinued</option>
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="prod-qty" className="block text-xs font-semibold text-ink-primary">
-            Stock Qty (Optional)
-          </label>
-          <input
-            id="prod-qty"
-            type="number"
-            min={0}
-            value={inventoryQuantity}
-            onChange={(e) => setInventoryQuantity(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
-          />
-        </div>
-      </div>
-
-      {/* Product Images Upload */}
-      <div className="space-y-3 rounded border border-border bg-background p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-ink-primary">Product Images</h2>
-            <p className="text-xs text-ink-secondary">JPEG, PNG, or WebP up to 5MB each (max 3 images)</p>
-          </div>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-secondary">
-            <ImagePlus className="h-4 w-4" aria-hidden="true" />
-            {uploading ? 'Uploading...' : 'Upload Images'}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              disabled={uploading || images.length >= 3}
-              onChange={handleImageUpload}
-              className="hidden"
-            />
-          </label>
-        </div>
-
-        {images.length > 0 && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {images.map((img, idx) => (
-              <div key={`${img.url}-${idx}`} className="relative overflow-hidden rounded border border-border bg-surface p-1.5">
-                <img
-                  src={resolveAssetUrl(img.variants?.thumb || img.url)}
-                  alt={img.alt || 'Upload preview'}
-                  className="aspect-square w-full rounded object-cover"
+              <div>
+                <label htmlFor="prod-short" className="block text-xs font-semibold text-ink-primary">
+                  Short Summary * (10–400 chars)
+                </label>
+                <input
+                  id="prod-short"
+                  required
+                  minLength={10}
+                  maxLength={400}
+                  value={shortDescription}
+                  onChange={(e) => setShortDescription(e.target.value)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
                 />
-                <div className="mt-1.5 flex items-center justify-between gap-1 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setImages((prev) =>
-                        prev.map((item, i) => ({ ...item, isMain: i === idx }))
+              </div>
+
+              <div>
+                <label htmlFor="prod-desc" className="block text-xs font-semibold text-ink-primary">
+                  Detailed Description * (min 20 chars)
+                </label>
+                <textarea
+                  id="prod-desc"
+                  required
+                  minLength={20}
+                  rows={6}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-border bg-background p-3.5 text-sm leading-relaxed focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Category & Location Card */}
+          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
+            <div className="mb-5 flex items-center gap-2 border-b border-border pb-3">
+              <Layers className="h-4 w-4 text-brand-primary" />
+              <h2 className="text-sm font-bold text-ink-primary">Category &amp; Regional Placement</h2>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div>
+                <label htmlFor="prod-cat" className="block text-xs font-semibold text-ink-primary">
+                  Category *
+                </label>
+                <select
+                  id="prod-cat"
+                  required
+                  value={categoryId}
+                  onChange={(e) => {
+                    setCategoryId(e.target.value);
+                    setSubcategoryId('');
+                  }}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  <option value="">Select category</option>
+                  {parentCats.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="prod-subcat" className="block text-xs font-semibold text-ink-primary">
+                  Subcategory
+                </label>
+                <select
+                  id="prod-subcat"
+                  value={subcategoryId}
+                  onChange={(e) => setSubcategoryId(e.target.value)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  <option value="">None</option>
+                  {subCats.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="prod-district" className="block text-xs font-semibold text-ink-primary">
+                  Location District
+                </label>
+                <select
+                  id="prod-district"
+                  value={locationDistrict}
+                  onChange={(e) => setLocationDistrict(e.target.value)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  {BD_DISTRICTS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* Specifications Card */}
+          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
+            <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <Tag className="h-4 w-4 text-brand-primary" />
+                <h2 className="text-sm font-bold text-ink-primary">Specifications &amp; Attributes</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSpecs((prev) => [...prev, { key: '', value: '' }])}
+                className="inline-flex items-center gap-1 rounded-lg border border-brand-primary/30 bg-brand-primary/5 px-3 py-1.5 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Attribute
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {specs.map((row, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-2.5">
+                  <input
+                    type="text"
+                    placeholder="Attribute (e.g. Material)"
+                    value={row.key}
+                    onChange={(e) =>
+                      setSpecs((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
                       )
                     }
-                    className={`rounded px-2 py-0.5 font-medium ${
-                      img.isMain ? 'bg-brand-primary text-white' : 'bg-surface-warm text-ink-secondary'
-                    }`}
-                  >
-                    {img.isMain ? 'Main' : 'Set Main'}
-                  </button>
+                    className="col-span-5 min-h-[40px] rounded-lg border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Value (e.g. Half-Silk Cotton)"
+                    value={row.value}
+                    onChange={(e) =>
+                      setSpecs((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
+                      )
+                    }
+                    className="col-span-6 min-h-[40px] rounded-lg border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
+                  />
                   <button
                     type="button"
-                    aria-label="Remove image"
-                    onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                    className="rounded p-1 text-danger hover:bg-rose-50"
+                    aria-label="Remove specification"
+                    onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
+                    className="col-span-1 flex items-center justify-center rounded-lg border border-border text-danger hover:bg-rose-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
+              ))}
+            </div>
+          </section>
+
+          {/* SEO & Discovery Card */}
+          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
+            <div className="mb-4 flex items-center gap-2 border-b border-border pb-3">
+              <Search className="h-4 w-4 text-brand-primary" />
+              <h2 className="text-sm font-bold text-ink-primary">Search &amp; SEO Metadata</h2>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div>
+                <label htmlFor="prod-kw" className="block text-xs font-semibold text-ink-primary">
+                  Search Keywords (comma separated)
+                </label>
+                <input
+                  id="prod-kw"
+                  value={keywordsText}
+                  onChange={(e) => setKeywordsText(e.target.value)}
+                  placeholder="jamdani, saree, handloom"
+                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
               </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Dynamic Category Specifications */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-ink-primary">Specifications</h2>
-          <button
-            type="button"
-            onClick={() => setSpecs((prev) => [...prev, { key: '', value: '' }])}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary"
-          >
-            <Plus className="h-3.5 w-3.5" /> Add Attribute
-          </button>
+              <div>
+                <label htmlFor="prod-seotitle" className="block text-xs font-semibold text-ink-primary">
+                  SEO Title (Optional)
+                </label>
+                <input
+                  id="prod-seotitle"
+                  value={seoTitle}
+                  onChange={(e) => setSeoTitle(e.target.value)}
+                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="prod-seodesc" className="block text-xs font-semibold text-ink-primary">
+                  SEO Description (Optional)
+                </label>
+                <input
+                  id="prod-seodesc"
+                  value={seoDescription}
+                  onChange={(e) => setSeoDescription(e.target.value)}
+                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+            </div>
+          </section>
         </div>
-        {specs.map((row, idx) => (
-          <div key={idx} className="grid grid-cols-12 gap-2">
-            <input
-              type="text"
-              placeholder="Attribute (e.g. Material)"
-              value={row.key}
-              onChange={(e) =>
-                setSpecs((prev) =>
-                  prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
-                )
-              }
-              className="col-span-5 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
-            />
-            <input
-              type="text"
-              placeholder="Value (e.g. Half-Silk Cotton)"
-              value={row.value}
-              onChange={(e) =>
-                setSpecs((prev) =>
-                  prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
-                )
-              }
-              className="col-span-6 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
-            />
-            <button
-              type="button"
-              aria-label="Remove specification"
-              onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
-              className="col-span-1 flex items-center justify-center rounded border border-border text-danger hover:bg-rose-50"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
-      </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div>
-          <label htmlFor="prod-kw" className="block text-xs font-semibold text-ink-primary">
-            Search Keywords (comma separated)
-          </label>
-          <input
-            id="prod-kw"
-            value={keywordsText}
-            onChange={(e) => setKeywordsText(e.target.value)}
-            placeholder="jamdani, saree, handloom"
-            className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm"
-          />
+        {/* Right Sidebar (4/12) */}
+        <div className="space-y-6 xl:col-span-4">
+          {/* Pricing & Inventory Card */}
+          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
+            <div className="mb-4 flex items-center gap-2 border-b border-border pb-3">
+              <Globe className="h-4 w-4 text-brand-primary" />
+              <h2 className="text-sm font-bold text-ink-primary">Pricing &amp; Inventory</h2>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+              <div>
+                <label htmlFor="prod-pricetype" className="block text-xs font-semibold text-ink-primary">
+                  Pricing Model
+                </label>
+                <select
+                  id="prod-pricetype"
+                  value={priceType}
+                  onChange={(e) => setPriceType(e.target.value as any)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  <option value="fixed">Fixed Price (৳)</option>
+                  <option value="starting">Starting Price (From ৳)</option>
+                  <option value="on_request">Price on Request</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="prod-price" className="block text-xs font-semibold text-ink-primary">
+                  Price (BDT ৳)
+                </label>
+                <input
+                  id="prod-price"
+                  type="number"
+                  min={0}
+                  disabled={priceType === 'on_request'}
+                  required={priceType !== 'on_request'}
+                  value={priceType === 'on_request' ? '' : price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="prod-avail" className="block text-xs font-semibold text-ink-primary">
+                  Availability
+                </label>
+                <select
+                  id="prod-avail"
+                  value={availability}
+                  onChange={(e) => setAvailability(e.target.value)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  <option value="in_stock">In Stock</option>
+                  <option value="made_to_order">Made to Order</option>
+                  <option value="out_of_stock">Out of Stock</option>
+                  <option value="discontinued">Discontinued</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="prod-qty" className="block text-xs font-semibold text-ink-primary">
+                  Stock Qty (Optional)
+                </label>
+                <input
+                  id="prod-qty"
+                  type="number"
+                  min={0}
+                  value={inventoryQuantity}
+                  onChange={(e) => setInventoryQuantity(e.target.value)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Product Media Card */}
+          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-ink-primary">Product Images</h2>
+                <p className="text-[11px] text-ink-secondary">JPEG, PNG, or WebP up to 5MB (max 3)</p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-secondary">
+                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                {uploading ? 'Uploading...' : 'Upload'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={uploading || images.length >= 3}
+                  onChange={handleImageUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {images.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2.5">
+                {images.map((img, idx) => (
+                  <div
+                    key={`${img.url}-${idx}`}
+                    className="relative overflow-hidden rounded-lg border border-border bg-background p-1.5"
+                  >
+                    <img
+                      src={resolveAssetUrl(img.variants?.thumb || img.url)}
+                      alt={img.alt || 'Upload preview'}
+                      className="aspect-square w-full rounded object-cover"
+                    />
+                    <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setImages((prev) =>
+                            prev.map((item, i) => ({ ...item, isMain: i === idx }))
+                          )
+                        }
+                        className={`rounded px-1.5 py-0.5 font-semibold ${
+                          img.isMain
+                            ? 'bg-brand-primary text-white'
+                            : 'bg-surface-warm text-ink-secondary'
+                        }`}
+                      >
+                        {img.isMain ? 'Main' : 'Set Main'}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Remove image"
+                        onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                        className="rounded p-1 text-danger hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-xs text-ink-secondary">
+                No images uploaded yet. Add up to 3 product photos.
+              </div>
+            )}
+          </section>
+
+          {/* Publishing & Visibility Card */}
+          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
+            <div className="mb-4 flex items-center gap-2 border-b border-border pb-3">
+              <Truck className="h-4 w-4 text-brand-primary" />
+              <h2 className="text-sm font-bold text-ink-primary">Visibility &amp; Actions</h2>
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <label className="flex items-center gap-2.5 rounded-lg border border-border bg-background px-3.5 py-2.5">
+                <input
+                  type="checkbox"
+                  checked={deliveryAvailable}
+                  onChange={(e) => setDeliveryAvailable(e.target.checked)}
+                  className="h-4 w-4 accent-brand-primary"
+                />
+                <span className="text-xs font-medium text-ink-primary">
+                  Courier / Delivery Eligible
+                </span>
+              </label>
+
+              {isAdmin && (
+                <label className="flex items-center gap-2.5 rounded-lg border border-border bg-background px-3.5 py-2.5">
+                  <input
+                    type="checkbox"
+                    checked={isFeatured}
+                    onChange={(e) => setIsFeatured(e.target.checked)}
+                    className="h-4 w-4 accent-brand-primary"
+                  />
+                  <span className="text-xs font-medium text-ink-primary">
+                    Feature on Homepage
+                  </span>
+                </label>
+              )}
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2.5 border-t border-border pt-4">
+              <button
+                type="submit"
+                disabled={saving}
+                className="min-h-[42px] w-full rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-secondary disabled:opacity-50"
+              >
+                {saving
+                  ? 'Saving...'
+                  : isAdmin
+                  ? mode === 'admin_create'
+                    ? 'Publish Official Product'
+                    : 'Save Changes'
+                  : initialProduct?.status === 'approved'
+                  ? 'Submit Revision for Re-Approval'
+                  : 'Submit for Admin Approval'}
+              </button>
+
+              {!isAdmin && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void submitForm('draft')}
+                  className="min-h-[40px] w-full rounded-lg border border-border bg-surface-warm px-4 text-sm font-medium text-ink-primary hover:border-brand-primary disabled:opacity-50"
+                >
+                  Save Draft
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => router.back()}
+                className="min-h-[40px] w-full rounded-lg border border-border bg-background px-4 text-sm font-medium text-ink-secondary hover:bg-surface-warm"
+              >
+                Back
+              </button>
+            </div>
+          </section>
         </div>
-        <div>
-          <label htmlFor="prod-seotitle" className="block text-xs font-semibold text-ink-primary">
-            SEO Title (Optional)
-          </label>
-          <input
-            id="prod-seotitle"
-            value={seoTitle}
-            onChange={(e) => setSeoTitle(e.target.value)}
-            className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm"
-          />
-        </div>
-        <div>
-          <label htmlFor="prod-seodesc" className="block text-xs font-semibold text-ink-primary">
-            SEO Description (Optional)
-          </label>
-          <input
-            id="prod-seodesc"
-            value={seoDescription}
-            onChange={(e) => setSeoDescription(e.target.value)}
-            className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm"
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-6 text-sm">
-        <label className="inline-flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={deliveryAvailable}
-            onChange={(e) => setDeliveryAvailable(e.target.checked)}
-            className="h-4 w-4 accent-brand-primary"
-          />
-          Courier / Delivery Eligible
-        </label>
-
-        {isAdmin && (
-          <label className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={isFeatured}
-              onChange={(e) => setIsFeatured(e.target.checked)}
-              className="h-4 w-4 accent-brand-primary"
-            />
-            Feature on Homepage
-          </label>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="min-h-[42px] rounded border border-border px-4 text-sm font-medium text-ink-primary hover:bg-surface-warm"
-        >
-          Back
-        </button>
-
-        {!isAdmin && (
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => void submitForm('draft')}
-            className="min-h-[42px] rounded border border-border bg-surface-warm px-4 text-sm font-medium text-ink-primary hover:border-brand-primary disabled:opacity-50"
-          >
-            Save Draft
-          </button>
-        )}
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="min-h-[42px] rounded bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-secondary disabled:opacity-50"
-        >
-          {saving
-            ? 'Saving...'
-            : isAdmin
-            ? mode === 'admin_create'
-              ? 'Publish Official Product'
-              : 'Save Changes'
-            : initialProduct?.status === 'approved'
-            ? 'Submit Revision for Re-Approval'
-            : 'Submit for Admin Approval'}
-        </button>
       </div>
     </form>
   );

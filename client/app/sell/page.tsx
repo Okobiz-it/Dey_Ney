@@ -12,9 +12,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { API_BASE_URL, apiFetch, BD_DISTRICTS, resolveAssetUrl } from '@/lib/api';
+import { useLanguage } from '@/lib/i18n';
 import { CategoryItem, ListingType, ProductCondition, ProductImageItem } from '@/types/marketplace';
 
 export default function PublicSellPage() {
+  const { lang, t } = useLanguage();
   const categoriesQuery = useQuery({
     queryKey: ['categories', 'sell-page'],
     queryFn: () =>
@@ -135,18 +137,14 @@ export default function PublicSellPage() {
     return (
       <div className="mx-auto max-w-2xl rounded border border-border bg-surface p-8 text-center shadow-sm">
         <CheckCircle2 className="mx-auto h-12 w-12 text-brand-primary" aria-hidden="true" />
-        <h1 className="mt-4 text-2xl font-bold text-ink-primary">Listing Submitted for Review!</h1>
-        <p className="mt-2 text-sm text-ink-secondary">
-          Thank you! <strong>{submittedTitle}</strong> has been sent to the DeyNey admin review
-          queue. Once approved, it will go live on the marketplace automatically for{' '}
-          <strong>2 months</strong>.
-        </p>
+        <h1 className="mt-4 text-2xl font-bold text-ink-primary">{t.sell.successTitle}</h1>
+        <p className="mt-2 text-sm text-ink-secondary">{t.sell.successBody}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             href="/products"
             className="inline-flex min-h-[40px] items-center rounded bg-brand-primary px-5 text-xs font-bold text-white hover:bg-brand-secondary"
           >
-            Browse Marketplace
+            {t.sell.browseBtn}
           </Link>
           <button
             type="button"
@@ -159,7 +157,7 @@ export default function PublicSellPage() {
             }}
             className="inline-flex min-h-[40px] items-center rounded border border-border bg-surface-warm px-5 text-xs font-bold text-ink-primary hover:border-brand-primary"
           >
-            Post Another Item
+            {t.sell.postAnotherBtn}
           </button>
         </div>
       </div>
@@ -173,13 +171,9 @@ export default function PublicSellPage() {
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold text-ink-primary">
               <Tag className="h-6 w-6 text-brand-primary" aria-hidden="true" />
-              Sell or Share a Product on DeyNey
+              {t.sell.heading}
             </h1>
-            <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-              No account needed. Fill out your contact and product details below — just like Facebook
-              Marketplace. Admin approves listings before publication, and approved listings remain
-              active for 2 months.
-            </p>
+            <p className="mt-1 text-xs text-ink-secondary sm:text-sm">{t.sell.subheading}</p>
           </div>
         </div>
       </div>
@@ -546,7 +540,7 @@ export default function PublicSellPage() {
             disabled={submitting || uploading}
             className="inline-flex min-h-[44px] items-center gap-2 rounded bg-brand-primary px-8 text-sm font-bold text-white shadow hover:bg-brand-secondary disabled:opacity-50"
           >
-            {submitting ? 'Submitting Listing...' : 'Submit Listing for Admin Review'}
+            {submitting ? t.sell.submitting : t.sell.submitBtn}
           </button>
         </div>
       </form>

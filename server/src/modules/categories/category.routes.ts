@@ -35,11 +35,15 @@ router.get(
       .sort({ displayOrder: 1, name: 1 })
       .lean();
 
-    const parents = categories.filter((c) => !c.parentId);
-    const tree = parents.map((parent) => ({
-      ...parent,
-      children: categories.filter((c) => String(c.parentId) === String(parent._id)),
-    }));
+    const buildTree = (parentId: string | null): any[] =>
+      categories
+        .filter((c) => (parentId === null ? !c.parentId : String(c.parentId) === parentId))
+        .map((c) => ({
+          ...c,
+          children: buildTree(String(c._id)),
+        }));
+
+    const tree = buildTree(null);
 
     return sendSuccess(res, { categories, tree }, 'Categories retrieved');
   })

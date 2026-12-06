@@ -1,11 +1,36 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ImagePlus } from 'lucide-react';
+import {
+  ChevronRight,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  FolderTree,
+  ImagePlus,
+  Layers,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { portalFetch, resolveAssetUrl } from '@/lib/api';
+
+interface CategoryItem {
+  _id: string;
+  name: string;
+  nameBn?: string;
+  slug: string;
+  parentId?: string | null;
+  description?: string;
+  imageUrl?: string;
+  displayOrder?: number;
+  isActive: boolean;
+  attributeSchema?: string[];
+}
 
 export default function AdminCategoriesPage() {
   const qc = useQueryClient();
@@ -17,48 +42,126 @@ export default function AdminCategoriesPage() {
   const [displayOrder, setDisplayOrder] = useState('0');
   const [imageUrl, setImageUrl] = useState('');
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
 
   const { data } = useQuery({
     queryKey: ['admin-categories'],
-    queryFn: () => portalFetch<{ categories: any[] }>('/categories?includeInactive=true').then((r) => r.data.categories),
+    queryFn: () =>
+      portalFetch<{ categories: CategoryItem[] }>('/categories?includeInactive=true').then(
+        (r) => r.data.categories
+      ),
   });
 
-  const createCategory = async (e: React.FormEvent) => {
+  const categories = useMemo(() => data || [], [data]);
+
+  const { topLevel, subcategories, childCategories, byId, childrenByParent } = useMemo(() => {
+    const map = new Map<string, CategoryItem>();
+    categories.forEach((c) => map.set(String(c._id), c));
+
+    const grouped = new Map<string, CategoryItem[]>();
+    categories.forEach((c) => {
+      const key = c.parentId ? String(c.parentId) : 'root';
+      const list = grouped.get(key) || [];
+      list.push(c);
+      grouped.set(key, list);
+    });
+
+    const roots = grouped.get('root') || [];
+    const subs: CategoryItem[] = [];
+    const children: CategoryItem[] = [];
+
+    roots.forEach((r) => {
+      const subList = grouped.get(String(r._id)) || [];
+      subList.forEach((s) => {
+        subs.push(s);
+        const childList = grouped.get(String(s._id)) || [];
+        childList.forEach((ch) => children.push(ch));
+      });
+    });
+
+    return {
+      topLevel: roots,
+      subcategories: subs,
+      childCategories: children,
+      byId: map,
+      childrenByParent: grouped,
+    };
+  }, [categories]);
+
+  const selectedParent = parentId ? byId.get(parentId) : null;
+  const selectedLevelLabel = !selectedParent
+    ? 'Level 1 · Main Category'
+    : !selectedParent.parentId
+    ? 'Level 2 · Subcategory'
+    : 'Level 3 · Child Category';
+
+  const resetForm = () => {
+    setEditingId(null);
+    setName('');
+    setNameBn('');
+    setParentId('');
+    setDisplayOrder('0');
+    setDescription('');
+    setAttrs('');
+    setImageUrl('');
+  };
+
+  const startEdit = (cat: CategoryItem) => {
+    setEditingId(String(cat._id));
+    setName(cat.name || '');
+    setNameBn(cat.nameBn || '');
+    setParentId(cat.parentId ? String(cat.parentId) : '');
+    setDisplayOrder(String(cat.displayOrder ?? 0));
+    setDescription(cat.description || '');
+    setAttrs(Array.isArray(cat.attributeSchema) ? cat.attributeSchema.join(', ') : '');
+    setImageUrl(cat.imageUrl || '');
+    setMsg(null);
+    setErr(null);
+  };
+
+  const submitCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
     setErr(null);
+    const payload = {
+      name,
+      nameBn: nameBn || undefined,
+      parentId: parentId || null,
+      description: description || undefined,
+      imageUrl: imageUrl || undefined,
+      displayOrder: Number(displayOrder) || 0,
+      attributeSchema: attrs
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    };
     try {
-      await portalFetch('/categories', {
-        method: 'POST',
-        body: JSON.stringify({
-          name,
-          nameBn: nameBn || undefined,
-          parentId: parentId || null,
-          description: description || undefined,
-          imageUrl: imageUrl || undefined,
-          displayOrder: Number(displayOrder) || 0,
-          attributeSchema: attrs
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-        }),
-      });
-      setName('');
-      setNameBn('');
-      setDescription('');
-      setAttrs('');
-      setImageUrl('');
-      setMsg('Category created.');
+      if (editingId) {
+        await portalFetch(`/categories/${editingId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        setMsg(`${selectedLevelLabel.split('·')[1]?.trim() || 'Category'} updated successfully.`);
+        resetForm();
+      } else {
+        await portalFetch('/categories', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        resetForm();
+        setMsg(`${selectedLevelLabel.split('·')[1]?.trim() || 'Category'} created successfully.`);
+      }
       void qc.invalidateQueries({ queryKey: ['admin-categories'] });
     } catch (error) {
       setErr((error as Error).message);
     }
   };
 
-  const toggleActive = async (cat: any) => {
+  const toggleActive = async (cat: CategoryItem) => {
     await portalFetch(`/categories/${cat._id}`, {
       method: 'PATCH',
       body: JSON.stringify({ isActive: !cat.isActive }),
@@ -79,174 +182,403 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const categories = data || [];
-  const parents = categories.filter((c) => !c.parentId);
+  const matchesSearch = (cat: CategoryItem): boolean => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    if (
+      cat.name.toLowerCase().includes(q) ||
+      (cat.nameBn || '').toLowerCase().includes(q) ||
+      cat.slug.toLowerCase().includes(q)
+    ) {
+      return true;
+    }
+    const kids = childrenByParent.get(String(cat._id)) || [];
+    return kids.some(matchesSearch);
+  };
+
+  const renderCategoryRow = (cat: CategoryItem, depth: 0 | 1 | 2) => {
+    if (!matchesSearch(cat)) return null;
+    const children = childrenByParent.get(String(cat._id)) || [];
+
+    const levelBadge =
+      depth === 0
+        ? 'bg-emerald-50 text-brand-primary border-emerald-200'
+        : depth === 1
+        ? 'bg-amber-50 text-amber-800 border-amber-200'
+        : 'bg-sky-50 text-sky-800 border-sky-200';
+    const levelText = depth === 0 ? 'Category' : depth === 1 ? 'Subcategory' : 'Child Category';
+
+    return (
+      <div key={cat._id} className="space-y-2">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-surface px-4 py-3 transition-colors hover:border-brand-primary/50 ${
+            depth === 0
+              ? 'border-border shadow-sm'
+              : depth === 1
+              ? 'ml-6 border-border/80 bg-background/70'
+              : 'ml-12 border-dashed border-border bg-surface-warm/50'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            {depth > 0 && (
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
+            )}
+            {cat.imageUrl ? (
+              <img
+                src={resolveAssetUrl(cat.imageUrl)}
+                alt={cat.name}
+                className="h-10 w-10 shrink-0 rounded-lg border border-border bg-background object-cover"
+              />
+            ) : (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-brand-primary">
+                {depth === 0 ? (
+                  <FolderOpen className="h-4 w-4" />
+                ) : depth === 1 ? (
+                  <Folder className="h-4 w-4 text-amber-600" />
+                ) : (
+                  <Layers className="h-4 w-4 text-sky-600" />
+                )}
+              </span>
+            )}
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="truncate text-sm font-bold text-ink-primary">
+                  {cat.name}
+                  {cat.nameBn ? (
+                    <span className="ml-1.5 font-medium text-ink-secondary">({cat.nameBn})</span>
+                  ) : null}
+                </p>
+                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${levelBadge}`}>
+                  {levelText}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    cat.isActive
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-surface-warm text-ink-secondary'
+                  }`}
+                >
+                  {cat.isActive ? 'Active' : 'Archived'}
+                </span>
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-secondary">
+                <span>/{cat.slug}</span>
+                {cat.attributeSchema && cat.attributeSchema.length > 0 && (
+                  <span>• {cat.attributeSchema.length} spec attributes</span>
+                )}
+                {children.length > 0 && <span>• {children.length} nested</span>}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {depth < 2 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setParentId(String(cat._id));
+                  setMsg(null);
+                  setErr(null);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-brand-primary hover:bg-emerald-100"
+              >
+                <Plus className="h-3 w-3" />
+                {depth === 0 ? 'Add Subcategory' : 'Add Child'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => startEdit(cat)}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1.5 font-semibold text-ink-primary hover:border-brand-primary hover:text-brand-primary"
+            >
+              <Pencil className="h-3 w-3" />
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => void toggleActive(cat)}
+              className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-semibold text-ink-primary hover:border-brand-primary"
+            >
+              {cat.isActive ? 'Deactivate' : 'Activate'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteId(cat._id)}
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-danger hover:bg-rose-600 hover:text-white"
+            >
+              <Trash2 className="h-3 w-3" />
+              Delete
+            </button>
+          </div>
+        </div>
+
+        {children.length > 0 && (
+          <div className="space-y-2">
+            {children.map((child) => renderCategoryRow(child, (depth + 1) as 0 | 1 | 2))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <PortalShell portalKind="admin">
-      <div className="grid gap-6 lg:grid-cols-12">
-        <form onSubmit={createCategory} className="space-y-3 rounded border border-border bg-surface p-5 lg:col-span-4 lg:self-start">
-          <h1 className="text-lg font-bold text-ink-primary">Add Category</h1>
-          {msg && <p className="rounded bg-emerald-50 p-2 text-xs text-emerald-900">{msg}</p>}
-          {err && <p className="rounded bg-rose-50 p-2 text-xs text-rose-800">{err}</p>}
+      <div className="w-full space-y-6">
+        {/* Header & Summary */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-6 py-4 shadow-sm">
+          <div>
+            <h1 className="flex items-center gap-2 text-xl font-bold text-ink-primary">
+              <FolderTree className="h-5 w-5 text-brand-primary" />
+              Category Hierarchy Manager
+            </h1>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              Organize marketplace taxonomy across 3 levels: Main Categories, Subcategories, and Child Categories.
+            </p>
+          </div>
 
-          <div>
-            <label className="block text-xs font-semibold">Category Name *</label>
-            <input
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
-            />
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-semibold text-brand-primary">
+              {topLevel.length} Categories
+            </span>
+            <span className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 font-semibold text-amber-800">
+              {subcategories.length} Subcategories
+            </span>
+            <span className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 font-semibold text-sky-800">
+              {childCategories.length} Child Categories
+            </span>
           </div>
-          <div>
-            <label className="block text-xs font-semibold">Bangla Name</label>
-            <input
-              value={nameBn}
-              onChange={(e) => setNameBn(e.target.value)}
-              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold">Parent Category</label>
-            <select
-              value={parentId}
-              onChange={(e) => setParentId(e.target.value)}
-              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
-            >
-              <option value="">Top-Level Category</option>
-              {parents.map((p) => (
-                <option key={p._id} value={p._id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold">Display Order</label>
-            <input
-              type="number"
-              value={displayOrder}
-              onChange={(e) => setDisplayOrder(e.target.value)}
-              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold">Suggested Spec Attributes (comma-separated)</label>
-            <input
-              value={attrs}
-              onChange={(e) => setAttrs(e.target.value)}
-              placeholder="Material, Origin, Warranty"
-              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold">Category Image</label>
-            <div className="mt-1 flex items-center gap-3">
-              {imageUrl && (
-                <img
-                  src={resolveAssetUrl(imageUrl)}
-                  alt="Category preview"
-                  className="h-11 w-11 rounded border border-border object-cover"
-                />
-              )}
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-border bg-background px-3 py-2 text-xs font-semibold text-ink-primary hover:border-brand-primary">
-                <ImagePlus className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-                {uploadingImg ? 'Uploading...' : 'Upload Image'}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  disabled={uploadingImg}
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setUploadingImg(true);
-                    setErr(null);
-                    try {
-                      const fd = new FormData();
-                      fd.append('images', file);
-                      const res = await portalFetch<{ url: string }[]>('/uploads/images', {
-                        method: 'POST',
-                        body: fd,
-                      });
-                      if (res.data?.[0]?.url) setImageUrl(res.data[0].url);
-                    } catch (error) {
-                      setErr((error as Error).message);
-                    } finally {
-                      setUploadingImg(false);
-                      e.target.value = '';
-                    }
-                  }}
-                />
-              </label>
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold">Description</label>
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full rounded border border-border bg-background p-2.5 text-sm"
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full rounded bg-brand-primary py-2.5 text-xs font-semibold text-white"
+        </div>
+
+        <div className="grid gap-6 xl:grid-cols-12">
+          {/* Creation / Edit Form (4/12) */}
+          <form
+            onSubmit={submitCategory}
+            className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm xl:col-span-4 xl:self-start"
           >
-            Create Category
-          </button>
-        </form>
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                {editingId ? (
+                  <Pencil className="h-4 w-4 text-brand-primary" />
+                ) : (
+                  <FolderPlus className="h-4 w-4 text-brand-primary" />
+                )}
+                <h2 className="text-sm font-bold text-ink-primary">
+                  {editingId ? 'Edit Taxonomy Node' : 'Create Taxonomy Node'}
+                </h2>
+              </div>
+              <span className="rounded-full bg-surface-warm px-2.5 py-0.5 text-[10px] font-bold text-brand-primary">
+                {selectedLevelLabel}
+              </span>
+            </div>
 
-        <div className="portal-table-wrap rounded border border-border bg-surface lg:col-span-8">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-border text-ink-secondary">
-                <th scope="col" className="p-3">Category</th>
-                <th scope="col" className="p-3">Slug</th>
-                <th scope="col" className="p-3">Type</th>
-                <th scope="col" className="p-3">Status</th>
-                <th scope="col" className="p-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {categories.map((cat) => (
-                <tr key={cat._id}>
-                  <td className="p-3 font-semibold text-ink-primary">
-                    {cat.name} {cat.nameBn ? `(${cat.nameBn})` : ''}
-                  </td>
-                  <td className="p-3 text-ink-secondary">{cat.slug}</td>
-                  <td className="p-3">{cat.parentId ? 'Subcategory' : 'Parent'}</td>
-                  <td className="p-3">{cat.isActive ? 'Active' : 'Archived'}</td>
-                  <td className="p-3 text-right space-x-2">
-                    <button
-                      type="button"
-                      onClick={() => void toggleActive(cat)}
-                      className="font-semibold text-brand-primary hover:underline"
-                    >
-                      {cat.isActive ? 'Deactivate' : 'Activate'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteId(cat._id)}
-                      className="font-semibold text-danger hover:underline"
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            {msg && (
+              <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900">
+                {msg}
+              </p>
+            )}
+            {err && (
+              <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
+                {err}
+              </p>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-ink-primary">
+                Parent Placement
+              </label>
+              <select
+                value={parentId}
+                onChange={(e) => setParentId(e.target.value)}
+                className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-xs font-medium focus:border-brand-primary focus:outline-none"
+              >
+                <option value="">None — Create Top-Level Category</option>
+                {topLevel.length > 0 && (
+                  <optgroup label="Under Main Category (Creates Subcategory)">
+                    {topLevel
+                      .filter((p) => String(p._id) !== editingId)
+                      .map((p) => (
+                        <option key={p._id} value={p._id}>
+                          ↳ {p.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                )}
+                {subcategories.length > 0 && (
+                  <optgroup label="Under Subcategory (Creates Child Category)">
+                    {subcategories
+                      .filter((sub) => String(sub._id) !== editingId && String(sub.parentId) !== editingId)
+                      .map((sub) => {
+                        const parentName = sub.parentId ? byId.get(String(sub.parentId))?.name : '';
+                        return (
+                          <option key={sub._id} value={sub._id}>
+                            {parentName ? `${parentName} → ` : ''}
+                            {sub.name}
+                          </option>
+                        );
+                      })}
+                  </optgroup>
+                )}
+              </select>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <div>
+                <label className="block text-xs font-semibold text-ink-primary">Name (English) *</label>
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Jamdani Sarees"
+                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink-primary">Bangla Name</label>
+                <input
+                  value={nameBn}
+                  onChange={(e) => setNameBn(e.target.value)}
+                  placeholder="যেমন: জামদানি শাড়ি"
+                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-ink-primary">Display Order</label>
+                <input
+                  type="number"
+                  value={displayOrder}
+                  onChange={(e) => setDisplayOrder(e.target.value)}
+                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink-primary">Category Image</label>
+                <div className="mt-1.5 flex items-center gap-2">
+                  {imageUrl && (
+                    <img
+                      src={resolveAssetUrl(imageUrl)}
+                      alt="Category preview"
+                      className="h-10 w-10 rounded-lg border border-border object-cover"
+                    />
+                  )}
+                  <label className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-ink-primary hover:border-brand-primary">
+                    <ImagePlus className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+                    {uploadingImg ? 'Uploading...' : 'Upload'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={uploadingImg}
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setUploadingImg(true);
+                        setErr(null);
+                        try {
+                          const fd = new FormData();
+                          fd.append('images', file);
+                          const res = await portalFetch<{ url: string }[]>('/uploads/images', {
+                            method: 'POST',
+                            body: fd,
+                          });
+                          if (res.data?.[0]?.url) setImageUrl(res.data[0].url);
+                        } catch (error) {
+                          setErr((error as Error).message);
+                        } finally {
+                          setUploadingImg(false);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink-primary">
+                Suggested Spec Attributes (comma-separated)
+              </label>
+              <input
+                value={attrs}
+                onChange={(e) => setAttrs(e.target.value)}
+                placeholder="Material, Origin, Warranty"
+                className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink-primary">Description</label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-border bg-background p-2.5 text-sm focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="flex-1 rounded-lg bg-brand-primary py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-secondary"
+              >
+                {editingId
+                  ? 'Save Changes'
+                  : `+ Create ${selectedParent ? (selectedParent.parentId ? 'Child Category' : 'Subcategory') : 'Category'}`}
+              </button>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-3 py-2.5 text-xs font-semibold text-ink-secondary hover:bg-surface-warm"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+
+          {/* Category Tree (8/12) */}
+          <div className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm xl:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+              <div>
+                <h2 className="text-sm font-bold text-ink-primary">Category &amp; Subcategory Tree</h2>
+                <p className="text-[11px] text-ink-secondary">
+                  Click &ldquo;Add Subcategory&rdquo; or &ldquo;Add Child&rdquo; on any item to nest directly underneath it.
+                </p>
+              </div>
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter categories..."
+                className="min-h-[38px] w-full rounded-lg border border-border bg-background px-3 text-xs sm:w-64 focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+
+            {topLevel.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border bg-background p-10 text-center text-xs text-ink-secondary">
+                No categories found. Create your first main category on the left.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {topLevel.map((root) => renderCategoryRow(root, 0))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       <ConfirmDialog
         open={Boolean(deleteId)}
         title="Delete Category?"
-        description="Categories referenced by products or subcategories cannot be deleted until products are reassigned."
+        description="Categories referenced by products or nested subcategories/child categories cannot be deleted until products or children are reassigned."
         confirmLabel="Delete Category"
+        tone="danger"
         onConfirm={() => void deleteCat()}
         onCancel={() => setDeleteId(null)}
       />

@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, Plus, Search } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Plus, RotateCcw, Search, Star, Trash2 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
-import { formatBdt, portalFetch } from '@/lib/api';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { formatBdt, portalFetch, resolveAssetUrl } from '@/lib/api';
 
 const STATUS_BADGE: Record<string, string> = {
   approved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -21,6 +22,7 @@ export default function AdminProductsPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [ownership, setOwnership] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
 
   const { data } = useQuery({
     queryKey: ['admin-products', q, status, ownership],
@@ -41,6 +43,21 @@ export default function AdminProductsPage() {
     void qc.invalidateQueries({ queryKey: ['admin-products'] });
   };
 
+  const toggleFeatured = async (id: string, currentFeatured: boolean) => {
+    await portalFetch(`/products/admin/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isFeatured: !currentFeatured }),
+    });
+    void qc.invalidateQueries({ queryKey: ['admin-products'] });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    await portalFetch(`/products/admin/${deleteTarget.id}`, { method: 'DELETE' });
+    setDeleteTarget(null);
+    void qc.invalidateQueries({ queryKey: ['admin-products'] });
+  };
+
   return (
     <PortalShell portalKind="admin">
       <div className="space-y-4">
@@ -48,7 +65,7 @@ export default function AdminProductsPage() {
           <div>
             <h1 className="text-xl font-bold text-ink-primary">Marketplace Products</h1>
             <p className="text-xs text-ink-secondary">
-              Manage DeyNey official products and community-submitted listings.
+              Inspect, unlist, or delete community seller listings and official DeyNey products.
             </p>
           </div>
           <Link
@@ -89,7 +106,7 @@ export default function AdminProductsPage() {
             <option value="approved">Approved</option>
             <option value="pending_review">Pending Review</option>
             <option value="rejected">Rejected</option>
-            <option value="suspended">Suspended</option>
+            <option value="suspended">Unlisted</option>
             <option value="archived">Archived</option>
           </select>
         </div>
@@ -98,8 +115,8 @@ export default function AdminProductsPage() {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-border text-ink-secondary">
-                <th scope="col" className="p-3">Title</th>
-                <th scope="col" className="p-3">Owner / Seller</th>
+                <th scope="col" className="p-3">Product</th>
+                <th scope="col" className="p-3">Seller / Type</th>
                 <th scope="col" className="p-3">Category</th>
                 <th scope="col" className="p-3">Price</th>
                 <th scope="col" className="p-3">Status</th>
@@ -107,63 +124,159 @@ export default function AdminProductsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {(data || []).map((p) => (
-                <tr key={p._id} className="hover:bg-surface-warm">
-                  <td className="p-3 font-semibold text-ink-primary">{p.title}</td>
-                  <td className="p-3">
-                    {p.ownershipType === 'admin'
-                      ? 'DeyNey Official'
-                      : p.sellerInfo?.name || p.vendorId?.businessName || 'Community Seller'}
-                  </td>
-                  <td className="p-3 text-ink-secondary">{p.categoryId?.name || '—'}</td>
-                  <td className="p-3 font-semibold tabular-nums">
-                    {p.listingType === 'donate' || p.price === 0
-                      ? 'Give for Free'
-                      : formatBdt(p.price, p.priceType)}
-                  </td>
-                  <td className="p-3">
-                    <span
-                      className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold capitalize ${
-                        STATUS_BADGE[p.status] || 'border-border bg-surface-warm text-ink-secondary'
-                      }`}
-                    >
-                      {String(p.status).replace('_', ' ')}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right space-x-3">
-                    <Link
-                      href={`/admin/approvals/${p._id}`}
-                      className="inline-flex items-center gap-1 font-semibold text-ink-secondary hover:text-brand-primary"
-                    >
-                      <Eye className="h-3 w-3" />
-                      Details
-                    </Link>
-                    <Link href={`/admin/products/${p._id}/edit`} className="font-semibold text-brand-primary hover:underline">
-                      Edit
-                    </Link>
-                    {p.status !== 'suspended' ? (
-                      <button
-                        type="button"
-                        onClick={() => void updateStatus(p._id, 'suspended')}
-                        className="font-semibold text-danger hover:underline"
+              {(data || []).map((p) => {
+                const thumbUrl = p.images?.[0]?.variants?.thumb || p.images?.[0]?.url;
+                const isAdminProduct = p.ownershipType === 'admin';
+                const sellerName = isAdminProduct
+                  ? 'DeyNey Official'
+                  : p.sellerInfo?.name || p.vendorId?.businessName || 'Community Seller';
+
+                return (
+                  <tr key={p._id} className="transition-colors hover:bg-surface-warm">
+                    {/* Beautified Product Column */}
+                    <td className="p-3">
+                      <Link
+                        href={`/admin/approvals/${p._id}`}
+                        className="group flex items-center gap-3"
                       >
-                        Suspend
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void updateStatus(p._id, 'approved')}
-                        className="font-semibold text-success hover:underline"
+                        <img
+                          src={resolveAssetUrl(thumbUrl)}
+                          alt={p.title}
+                          className="h-11 w-11 shrink-0 rounded border border-border bg-background object-cover"
+                        />
+                        <div className="min-w-0">
+                          <p className="max-w-[260px] truncate font-bold text-ink-primary group-hover:text-brand-primary">
+                            {p.title}
+                          </p>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-secondary">
+                            {p.condition && (
+                              <span className="rounded border border-border bg-background px-1.5 py-0.2 capitalize">
+                                {String(p.condition).replace('_', ' ')}
+                              </span>
+                            )}
+                            {p.locationDistrict && <span>{p.locationDistrict}</span>}
+                          </div>
+                        </div>
+                      </Link>
+                    </td>
+
+                    {/* Identical Seller/Type structure with clear Official vs Community distinction */}
+                    <td className="p-3">
+                      {isAdminProduct ? (
+                        <span className="inline-flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 font-bold text-brand-primary">
+                          <img
+                            src="/images/dnm-badge.png"
+                            alt="DeyNey Official"
+                            className="h-3.5 w-auto object-contain"
+                          />
+                          DeyNey Official
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded border border-border bg-background px-2 py-1 font-medium text-ink-primary">
+                          {sellerName}
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="p-3 text-ink-secondary">{p.categoryId?.name || '—'}</td>
+
+                    <td className="p-3 font-bold tabular-nums text-brand-primary">
+                      {p.listingType === 'donate' || p.price === 0
+                        ? 'Give for Free'
+                        : formatBdt(p.price, p.priceType)}
+                    </td>
+
+                    <td className="p-3">
+                      <span
+                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                          STATUS_BADGE[p.status] || 'border-border bg-surface-warm text-ink-secondary'
+                        }`}
                       >
-                        Restore
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                        {p.status === 'suspended' ? 'Unlisted' : String(p.status).replace('_', ' ')}
+                      </span>
+                    </td>
+
+                    <td className="p-3 text-right">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void toggleFeatured(p._id, Boolean(p.isFeatured))}
+                          title={p.isFeatured ? 'Remove from featured products' : 'Feature this product on homepage'}
+                          className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 font-semibold transition-colors ${
+                            p.isFeatured
+                              ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                              : 'border-border bg-background text-ink-secondary hover:border-amber-300 hover:text-amber-700'
+                          }`}
+                        >
+                          <Star className={`h-3.5 w-3.5 ${p.isFeatured ? 'fill-amber-500 text-amber-500' : ''}`} />
+                          {p.isFeatured ? 'Featured' : 'Feature'}
+                        </button>
+                        {isAdminProduct && (
+                          <Link
+                            href={`/admin/products/${p._id}/edit`}
+                            title="Edit official product & inventory"
+                            className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-brand-primary hover:bg-emerald-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </Link>
+                        )}
+                        <Link
+                          href={`/admin/approvals/${p._id}`}
+                          title="View Details"
+                          className="inline-flex items-center gap-1 rounded border border-border bg-background px-2.5 py-1.5 font-semibold text-ink-primary hover:border-brand-primary hover:text-brand-primary"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Details
+                        </Link>
+                        {p.status !== 'suspended' ? (
+                          <button
+                            type="button"
+                            onClick={() => void updateStatus(p._id, 'suspended')}
+                            title="Unlist product from public marketplace"
+                            className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-800 hover:bg-amber-100"
+                          >
+                            <EyeOff className="h-3.5 w-3.5" />
+                            Unlist
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void updateStatus(p._id, 'approved')}
+                            title="Relist product"
+                            className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Relist
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ id: p._id, title: p.title })}
+                          title="Delete product permanently"
+                          className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-danger hover:bg-rose-600 hover:text-white"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
+
+        <ConfirmDialog
+          open={Boolean(deleteTarget)}
+          title="Delete Product Permanently?"
+          description={`Are you sure you want to permanently delete "${deleteTarget?.title || ''}"? Seller contact profiles will still be preserved.`}
+          confirmLabel="Delete Product"
+          tone="danger"
+          onConfirm={() => void confirmDelete()}
+          onCancel={() => setDeleteTarget(null)}
+        />
       </div>
     </PortalShell>
   );

@@ -26,6 +26,7 @@ import {
   saveLocalMessages,
 } from '@/lib/chatDb';
 import { useMarketplaceUi } from './Providers';
+import { useLanguage } from '@/lib/i18n';
 
 const CHAT_DOODLE_SVG = encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140" fill="none">
@@ -48,6 +49,7 @@ const CHAT_DOODLE_BG_STYLE: React.CSSProperties = {
 
 export function LiveChatWidget() {
   const { isChatOpen, closeChat, activeChatProduct } = useMarketplaceUi();
+  const { t } = useLanguage();
   const socketRef = useRef<Socket | null>(null);
   const selectedConvIdRef = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -396,7 +398,7 @@ export function LiveChatWidget() {
   }
 
   const currentConv = conversations.find((c) => c._id === selectedConvId);
-  const sellerLabel = 'DeyNey Official Support';
+  const sellerLabel = t.chat.title;
 
   return (
     <aside
@@ -417,11 +419,11 @@ export function LiveChatWidget() {
               ) : (
                 <WifiOff className="h-3 w-3" aria-hidden="true" />
               )}
-              {vendorOnline ? 'Admin Online' : 'Admin Offline · Messages saved'}
+              {vendorOnline ? t.chat.adminOnline : t.chat.adminOffline}
             </span>
             <span className="inline-flex items-center gap-1 text-emerald-200">
               <Clock className="h-3 w-3" aria-hidden="true" />
-              24h auto-clear
+              {t.chat.autoClear}
             </span>
           </div>
         </div>
@@ -439,7 +441,7 @@ export function LiveChatWidget() {
       {/* Offline non-blocking notice */}
       {selectedConvId && !vendorOnline && (
         <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3.5 py-2 text-[11px] text-amber-900">
-          <span>Seller is offline. Send your message anytime—it is saved for them.</span>
+          <span>{t.chat.offlineNotice}</span>
           {!offlineSent && (
             <button
               type="button"
@@ -447,7 +449,7 @@ export function LiveChatWidget() {
               className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-300 bg-white px-2 py-0.5 font-semibold text-amber-900 hover:bg-amber-100"
             >
               <PhoneCall className="h-3 w-3" aria-hidden="true" />
-              {showCallbackForm ? 'Hide' : 'Callback'}
+              {showCallbackForm ? 'Hide' : t.chat.callback}
             </button>
           )}
         </div>
@@ -509,7 +511,7 @@ export function LiveChatWidget() {
           <>
             {(activeChatProduct?.title || currentConv?.productTitleSnapshot) && (
               <div className="rounded border border-border bg-surface px-3 py-2 text-xs text-ink-secondary shadow-sm">
-                Current product:{' '}
+                {t.chat.currentProduct}{' '}
                 <strong className="text-ink-primary">
                   {activeChatProduct?.title || currentConv?.productTitleSnapshot}
                 </strong>
@@ -518,7 +520,7 @@ export function LiveChatWidget() {
 
             {messages.length === 0 && (
               <p className="rounded border border-border bg-surface px-3 py-5 text-center text-xs text-ink-secondary shadow-sm">
-                Say hello! Ask about specs, pricing, or delivery across Bangladesh.
+                {t.chat.sayHello}
               </p>
             )}
 
@@ -622,7 +624,7 @@ export function LiveChatWidget() {
               }
             }}
             placeholder={
-              vendorOnline ? 'Write a message...' : 'Leave a message for when seller is online...'
+              vendorOnline ? t.chat.placeholderOnline : t.chat.placeholderOffline
             }
             className="min-h-[40px] flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
           />

@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, ExternalLink, Package } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { ProductForm } from '@/components/ProductForm';
 import { portalFetch } from '@/lib/api';
@@ -13,12 +15,52 @@ export default function AdminEditProductPage() {
     queryFn: () => portalFetch<any>(`/products/${params.id}`).then((r) => r.data),
   });
 
+  const isOfficial = !data?.ownershipType || data?.ownershipType === 'admin';
+
   return (
     <PortalShell portalKind="admin">
-      <div className="mx-auto max-w-4xl space-y-4">
-        <h1 className="text-xl font-bold text-ink-primary">Edit Marketplace Product</h1>
+      <div className="w-full space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-6 py-4 shadow-sm">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+              <Link
+                href="/admin/products"
+                className="inline-flex items-center gap-1.5 font-semibold text-brand-primary hover:underline"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to All Products
+              </Link>
+              <span>•</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-surface-warm px-2.5 py-0.5 text-[11px] font-semibold text-ink-primary">
+                <Package className="h-3 w-3 text-brand-primary" />
+                {isOfficial ? 'DeyNey Official' : 'Community Listing'}
+              </span>
+              {data?.status && (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-emerald-700">
+                  {data.status}
+                </span>
+              )}
+            </div>
+            <h1 className="text-xl font-bold text-ink-primary">
+              {data?.title ? `Edit: ${data.title}` : 'Edit Marketplace Product'}
+            </h1>
+          </div>
+
+          {data?._id && (
+            <Link
+              href={`/admin/approvals/${data._id}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3.5 py-2 text-xs font-semibold text-ink-primary hover:bg-surface-warm"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              View Full Details
+            </Link>
+          )}
+        </div>
+
         {isLoading ? (
-          <p className="text-sm text-ink-secondary">Loading...</p>
+          <div className="rounded-xl border border-border bg-surface p-8 text-sm text-ink-secondary shadow-sm">
+            Loading product details...
+          </div>
         ) : (
           <ProductForm mode="admin_edit" initialProduct={data} />
         )}

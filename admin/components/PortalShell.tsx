@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 import {
   BarChart3,
   Bell,
-  Boxes,
   CheckSquare,
   ExternalLink,
   FolderTree,
@@ -16,9 +15,7 @@ import {
   MessageSquare,
   MessagesSquare,
   Package,
-  ScrollText,
   Settings,
-  Sliders,
   Store,
   Truck,
   Users,
@@ -49,14 +46,11 @@ const ADMIN_NAV: NavItem[] = [
   { href: '/admin/approvals', label: 'Listing Approvals', icon: CheckSquare },
   { href: '/admin/products', label: 'All Products', icon: Package },
   { href: '/admin/categories', label: 'Categories', icon: FolderTree },
-  { href: '/admin/customers', label: 'Customer Visitors', icon: Users },
+  { href: '/admin/sellers', label: 'Sellers', icon: Users },
   { href: '/admin/inquiries', label: 'Inquiries', icon: MessageSquare },
   { href: '/admin/chats', label: 'Live Chats', icon: MessagesSquare },
-  { href: '/admin/inventory', label: 'Inventory', icon: Boxes },
   { href: '/admin/couriers', label: 'Couriers (Steadfast/Pathao)', icon: Truck },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/admin/recommendations', label: 'Recommendations', icon: Sliders },
-  { href: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -129,7 +123,10 @@ export function PortalShell({
         </button>
       </div>
 
-      <nav aria-label="Portal navigation" className="flex-1 space-y-1 overflow-y-auto p-3">
+      <nav
+        aria-label="Portal navigation"
+        className="flex-1 space-y-1 overflow-y-auto p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -177,8 +174,10 @@ export function PortalShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="hidden w-64 shrink-0 lg:block">{sidebarContent}</aside>
+    <div className="flex min-h-screen overflow-x-hidden bg-background">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 overflow-hidden lg:block">
+        {sidebarContent}
+      </aside>
 
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
