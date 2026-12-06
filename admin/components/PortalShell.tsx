@@ -122,7 +122,7 @@ export function PortalShell({
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
-          className="rounded-lg p-1 text-emerald-200 hover:bg-white/10 lg:hidden"
+          className="rounded p-1 text-emerald-200 hover:bg-white/10 lg:hidden"
           aria-label="Close navigation"
         >
           <X className="h-5 w-5" />
@@ -138,7 +138,7 @@ export function PortalShell({
               key={item.href}
               href={item.href}
               onClick={() => setSidebarOpen(false)}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
+              className={`flex items-center gap-3 rounded px-3 py-2.5 text-xs font-semibold transition-all ${
                 active
                   ? 'bg-accent text-ink-primary shadow-sm'
                   : 'text-emerald-100/80 hover:bg-white/10 hover:text-white'
@@ -156,7 +156,7 @@ export function PortalShell({
           href={CLIENT_SITE_URL}
           target="_blank"
           rel="noreferrer"
-          className="flex items-center justify-between rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 font-semibold text-white transition-colors hover:bg-white/10"
+          className="flex items-center justify-between rounded border border-white/15 bg-white/5 px-3 py-2.5 font-semibold text-white transition-colors hover:bg-white/10"
         >
           <span>Public Marketplace</span>
           <ExternalLink className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
@@ -167,7 +167,7 @@ export function PortalShell({
             await logout();
             router.push(portalKind === 'admin' ? '/admin/login' : '/vendor/login');
           }}
-          className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 hover:text-white"
+          className="flex w-full items-center gap-2 rounded px-3 py-2.5 font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 hover:text-white"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           Sign Out
@@ -194,7 +194,7 @@ export function PortalShell({
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open sidebar navigation"
-              className="rounded-xl border border-border bg-background p-2 text-ink-primary lg:hidden"
+              className="rounded border border-border bg-background p-2 text-ink-primary lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>

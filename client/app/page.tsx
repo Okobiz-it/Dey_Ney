@@ -63,33 +63,35 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-10">
-      {/* Hero Banner matching laptop mockup with Bangla text + CTA */}
-      <section className="relative overflow-hidden rounded border border-border bg-[#FAF8F2] shadow-sm">
-        <div className="relative min-h-[250px] sm:min-h-[300px] lg:min-h-[330px]">
+      {/* Full-bleed Hero Banner matching laptop mockup */}
+      <section className="relative left-1/2 -ml-[50vw] -mt-5 w-screen overflow-hidden border-b border-border bg-[#FAF8F2]">
+        <div className="relative min-h-[290px] sm:min-h-[360px] lg:min-h-[420px]">
           <img
             src="/images/hero-banner.jpg"
-            alt="DeyNey — কিনুন, বেচুন, শেয়ার করুন, যত্ন নিন"
-            className="absolute inset-0 h-full w-full object-cover object-right"
+            alt="DeyNey — Buy. Sell. Share. Care."
+            className="absolute inset-0 h-full w-full object-cover object-right contrast-[1.03] saturate-[1.06]"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#FAF8F2] via-[#FAF8F2]/92 to-transparent sm:via-[#FAF8F2]/75"
+            className="absolute inset-0 bg-gradient-to-r from-[#FAF8F2]/75 via-[#FAF8F2]/35 to-transparent sm:bg-none"
           />
-          <div className="relative z-10 flex h-full min-h-[250px] flex-col justify-center px-6 py-8 sm:min-h-[300px] sm:px-10 lg:min-h-[330px] lg:max-w-2xl">
-            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[#0D5B42] sm:text-4xl">
-              কিনুন। বেচুন। শেয়ার করুন। যত্ন নিন।
-            </h1>
-            <p className="mt-2.5 max-w-md text-sm font-medium text-[#1F2C38] sm:text-base">
-              হৃদয় থেকে গড়ে ওঠা একটি মার্কেটপ্লেস।
-            </p>
-            <div className="mt-5">
-              <Link
-                href="/products"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded bg-[#0D5B42] px-6 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#136F52]"
-              >
-                এখনই দেখুন
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+          <div className="relative z-10 mx-auto flex h-full min-h-[290px] max-w-7xl flex-col justify-center px-4 py-10 sm:min-h-[360px] sm:px-6 lg:min-h-[420px]">
+            <div className="max-w-xl">
+              <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-[#0D5B42] sm:text-5xl">
+                Buy. Sell. Share. Care.
+              </h1>
+              <p className="mt-3 text-base font-medium text-[#1F2C38] sm:text-xl">
+                A marketplace with a heart.
+              </p>
+              <div className="mt-6">
+                <Link
+                  href="/products"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded bg-[#0D5B42] px-6 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#136F52]"
+                >
+                  Explore Now
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           </div>
         </div>

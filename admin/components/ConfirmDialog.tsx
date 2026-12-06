@@ -49,11 +49,11 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className="w-[min(92vw,28rem)] rounded-2xl border border-border bg-surface p-6 text-ink-primary shadow-xl"
+      className="w-[min(92vw,28rem)] rounded border border-border bg-surface p-6 text-ink-primary shadow-xl"
     >
       <div className="flex items-start gap-3">
         <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded ${
             tone === 'danger' ? 'bg-rose-50 text-danger' : 'bg-emerald-50 text-brand-primary'
           }`}
         >
@@ -72,7 +72,7 @@ export function ConfirmDialog({
           type="button"
           autoFocus
           onClick={onCancel}
-          className="min-h-[40px] rounded-lg border border-border bg-surface px-4 text-sm font-medium text-ink-primary hover:bg-surface-warm"
+          className="min-h-[40px] rounded border border-border bg-surface px-4 text-sm font-medium text-ink-primary hover:bg-surface-warm"
         >
           Cancel
         </button>
@@ -80,7 +80,7 @@ export function ConfirmDialog({
           type="button"
           disabled={busy}
           onClick={onConfirm}
-          className={`min-h-[40px] rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-50 ${
+          className={`min-h-[40px] rounded px-4 text-sm font-semibold text-white disabled:opacity-50 ${
             tone === 'danger' ? 'bg-danger hover:opacity-90' : 'bg-brand-primary hover:bg-brand-secondary'
           }`}
         >

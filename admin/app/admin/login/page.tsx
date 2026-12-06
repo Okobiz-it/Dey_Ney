@@ -36,7 +36,7 @@ export default function AdminLoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface-warm p-4">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border bg-surface shadow-xl md:grid-cols-12">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded border border-border bg-surface shadow-xl md:grid-cols-12">
         <div className="portal-auth-bg hidden flex-col justify-between p-8 text-white md:col-span-5 md:flex">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded bg-white p-1">
@@ -65,7 +65,7 @@ export default function AdminLoginPage() {
           </div>
 
           {error && (
-            <div role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-xs text-rose-800">
+            <div role="alert" className="mt-4 rounded bg-rose-50 p-3 text-xs text-rose-800">
               {error}
             </div>
           )}
@@ -82,7 +82,7 @@ export default function AdminLoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-border bg-background px-3.5 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded border border-border bg-background px-3.5 text-sm"
               />
             </div>
 
@@ -98,7 +98,7 @@ export default function AdminLoginPage() {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-border bg-background px-3.5 pr-10 text-sm"
+                  className="min-h-[44px] w-full rounded border border-border bg-background px-3.5 pr-10 text-sm"
                 />
                 <button
                   type="button"

@@ -38,12 +38,12 @@ export default function AdminRecommendationsPage() {
           </p>
         </div>
 
-        {msg && <div className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900">{msg}</div>}
+        {msg && <div className="rounded bg-emerald-50 p-3 text-xs text-emerald-900">{msg}</div>}
 
         {!config ? (
           <p className="text-sm text-ink-secondary">Loading configuration...</p>
         ) : (
-          <form onSubmit={saveConfig} className="space-y-6 rounded-xl border border-border bg-surface p-6 text-sm">
+          <form onSubmit={saveConfig} className="space-y-6 rounded border border-border bg-surface p-6 text-sm">
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="block text-xs font-semibold">Decay Half-Life (Days)</label>
@@ -53,7 +53,7 @@ export default function AdminRecommendationsPage() {
                   max={90}
                   value={config.decayHalfLifeDays}
                   onChange={(e) => setConfig({ ...config, decayHalfLifeDays: Number(e.target.value) })}
-                  className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-background px-3"
+                  className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3"
                 />
               </div>
               <div>
@@ -64,7 +64,7 @@ export default function AdminRecommendationsPage() {
                   max={10}
                   value={config.maxPerVendorInTop10}
                   onChange={(e) => setConfig({ ...config, maxPerVendorInTop10: Number(e.target.value) })}
-                  className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-background px-3"
+                  className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3"
                 />
               </div>
               <div>
@@ -77,7 +77,7 @@ export default function AdminRecommendationsPage() {
                   onChange={(e) =>
                     setConfig({ ...config, minSignalsForPersonalization: Number(e.target.value) })
                   }
-                  className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-background px-3"
+                  className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3"
                 />
               </div>
             </div>
@@ -102,7 +102,7 @@ export default function AdminRecommendationsPage() {
                           rankingWeights: { ...config.rankingWeights, [k]: Number(e.target.value) },
                         })
                       }
-                      className="mt-1 min-h-[36px] w-full rounded-lg border border-border bg-background px-2.5 text-xs"
+                      className="mt-1 min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs"
                     />
                   </div>
                 ))}
@@ -127,7 +127,7 @@ export default function AdminRecommendationsPage() {
                           signalWeights: { ...config.signalWeights, [k]: Number(e.target.value) },
                         })
                       }
-                      className="mt-1 min-h-[36px] w-full rounded-lg border border-border bg-background px-2.5 text-xs"
+                      className="mt-1 min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs"
                     />
                   </div>
                 ))}
@@ -136,7 +136,7 @@ export default function AdminRecommendationsPage() {
 
             <button
               type="submit"
-              className="rounded-lg bg-brand-primary px-5 py-2.5 text-xs font-semibold text-white"
+              className="rounded bg-brand-primary px-5 py-2.5 text-xs font-semibold text-white"
             >
               Save Recommendation Settings
             </button>

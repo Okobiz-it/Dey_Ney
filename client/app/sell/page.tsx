@@ -53,7 +53,7 @@ export default function PublicSellPage() {
     setUploading(true);
     try {
       const formData = new FormData();
-      const remaining = Math.max(1, 6 - images.length);
+      const remaining = Math.max(1, 3 - images.length);
       Array.from(files)
         .slice(0, remaining)
         .forEach((f) => formData.append('images', f));
@@ -491,7 +491,7 @@ export default function PublicSellPage() {
         {/* Section 3: Product Images */}
         <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-border pb-2.5">
-            <h2 className="text-base font-bold text-ink-primary">3. Product Photos * (Up to 6)</h2>
+            <h2 className="text-base font-bold text-ink-primary">3. Product Photos * (Up to 3)</h2>
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-brand-primary px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-secondary">
               {uploading ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -503,7 +503,7 @@ export default function PublicSellPage() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 multiple
-                disabled={uploading || images.length >= 6}
+                disabled={uploading || images.length >= 3}
                 onChange={(e) => void handleImageUpload(e.target.files)}
                 className="hidden"
               />
@@ -512,10 +512,10 @@ export default function PublicSellPage() {
 
           {images.length === 0 ? (
             <p className="rounded border border-dashed border-border bg-background p-8 text-center text-xs text-ink-secondary">
-              Click <strong>Add Photos</strong> to upload clear JPEG, PNG, or WebP photos of your product.
+              Click <strong>Add Photos</strong> to upload clear JPEG, PNG, or WebP photos (maximum 3 photos).
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
+            <div className="grid grid-cols-3 gap-3">
               {images.map((img, i) => (
                 <div
                   key={`${img.url}-${i}`}

@@ -86,7 +86,7 @@ const publicSubmitSchema = z.object({
   price: z.number().min(0).nullable().optional(),
   shortDescription: z.string().max(400).optional(),
   description: z.string().min(10).max(10000),
-  images: z.array(productImageSchema).min(1, 'At least one product photo is required').max(6),
+  images: z.array(productImageSchema).min(1, 'At least one product photo is required').max(3, 'Maximum 3 photos allowed'),
   deliveryAvailable: z.boolean().default(true),
   locationDistrict: z.string().min(2).max(80).default('Dhaka'),
 });

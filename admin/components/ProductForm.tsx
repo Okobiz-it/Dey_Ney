@@ -106,7 +106,10 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
 
     try {
       const formData = new FormData();
-      Array.from(files).forEach((f) => formData.append('images', f));
+      const remaining = Math.max(1, 3 - images.length);
+      Array.from(files)
+        .slice(0, remaining)
+        .forEach((f) => formData.append('images', f));
       const res = await portalFetch<{ key: string; url: string; variants?: any }[]>(
         '/uploads/images',
         { method: 'POST', body: formData }
@@ -120,7 +123,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
           isMain: !hasMain && idx === 0,
           variants: u.variants,
         }));
-        return [...prev, ...added].slice(0, 8);
+        return [...prev, ...added].slice(0, 3);
       });
     } catch (err) {
       setErrorMsg((err as Error).message);
@@ -201,28 +204,28 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
         e.preventDefault();
         void submitForm(isAdmin ? 'publish' : 'review');
       }}
-      className="space-y-6 rounded-xl border border-border bg-surface p-6"
+      className="space-y-6 rounded border border-border bg-surface p-6"
     >
       {initialProduct?.status === 'rejected' && initialProduct.rejectionReason && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
           <strong>Moderation Rejection Reason:</strong> {initialProduct.rejectionReason}
         </div>
       )}
 
       {initialProduct?.hasPendingRevision && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           A revision of this approved listing is currently awaiting administrator re-approval. Your
           previously approved version remains live on the marketplace until reviewed.
         </div>
       )}
 
       {errorMsg && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
+        <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
           {errorMsg}
         </div>
       )}
       {successMsg && (
-        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
+        <div role="status" className="rounded border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
           {successMsg}
         </div>
       )}
@@ -237,7 +240,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
           />
         </div>
 
@@ -249,7 +252,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             id="prod-title-bn"
             value={titleBn}
             onChange={(e) => setTitleBn(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
           />
         </div>
       </div>
@@ -267,7 +270,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
               setCategoryId(e.target.value);
               setSubcategoryId('');
             }}
-            className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
           >
             <option value="">Select category</option>
             {parentCats.map((c) => (
@@ -286,7 +289,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             id="prod-subcat"
             value={subcategoryId}
             onChange={(e) => setSubcategoryId(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
           >
             <option value="">None</option>
             {subCats.map((c) => (
@@ -305,7 +308,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             id="prod-district"
             value={locationDistrict}
             onChange={(e) => setLocationDistrict(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
           >
             {BD_DISTRICTS.map((d) => (
               <option key={d} value={d}>
@@ -327,7 +330,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
           maxLength={400}
           value={shortDescription}
           onChange={(e) => setShortDescription(e.target.value)}
-          className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+          className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
         />
       </div>
 
@@ -342,7 +345,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
           rows={5}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm"
+          className="mt-1 w-full rounded border border-border bg-background p-3 text-sm"
         />
       </div>
 
@@ -355,7 +358,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             id="prod-pricetype"
             value={priceType}
             onChange={(e) => setPriceType(e.target.value as any)}
-            className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
           >
             <option value="fixed">Fixed Price (৳)</option>
             <option value="starting">Starting Price (From ৳)</option>
@@ -375,7 +378,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             required={priceType !== 'on_request'}
             value={priceType === 'on_request' ? '' : price}
             onChange={(e) => setPrice(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50"
+            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm disabled:opacity-50"
           />
         </div>
 
@@ -387,7 +390,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             id="prod-avail"
             value={availability}
             onChange={(e) => setAvailability(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
           >
             <option value="in_stock">In Stock</option>
             <option value="made_to_order">Made to Order</option>
@@ -406,26 +409,26 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             min={0}
             value={inventoryQuantity}
             onChange={(e) => setInventoryQuantity(e.target.value)}
-            className="mt-1 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[42px] w-full rounded border border-border bg-background px-3 text-sm"
           />
         </div>
       </div>
 
       {/* Product Images Upload */}
-      <div className="space-y-3 rounded-xl border border-border bg-background p-4">
+      <div className="space-y-3 rounded border border-border bg-background p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-ink-primary">Product Images</h2>
-            <p className="text-xs text-ink-secondary">JPEG, PNG, or WebP up to 5MB each (max 8 images)</p>
+            <p className="text-xs text-ink-secondary">JPEG, PNG, or WebP up to 5MB each (max 3 images)</p>
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-secondary">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-secondary">
             <ImagePlus className="h-4 w-4" aria-hidden="true" />
             {uploading ? 'Uploading...' : 'Upload Images'}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              disabled={uploading}
+              disabled={uploading || images.length >= 3}
               onChange={handleImageUpload}
               className="hidden"
             />
@@ -435,7 +438,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
         {images.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {images.map((img, idx) => (
-              <div key={`${img.url}-${idx}`} className="relative overflow-hidden rounded-lg border border-border bg-surface p-1.5">
+              <div key={`${img.url}-${idx}`} className="relative overflow-hidden rounded border border-border bg-surface p-1.5">
                 <img
                   src={resolveAssetUrl(img.variants?.thumb || img.url)}
                   alt={img.alt || 'Upload preview'}
@@ -493,7 +496,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
                 )
               }
-              className="col-span-5 min-h-[38px] rounded-lg border border-border bg-background px-2.5 text-xs"
+              className="col-span-5 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
             />
             <input
               type="text"
@@ -504,13 +507,13 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
                 )
               }
-              className="col-span-6 min-h-[38px] rounded-lg border border-border bg-background px-2.5 text-xs"
+              className="col-span-6 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
             />
             <button
               type="button"
               aria-label="Remove specification"
               onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
-              className="col-span-1 flex items-center justify-center rounded-lg border border-border text-danger hover:bg-rose-50"
+              className="col-span-1 flex items-center justify-center rounded border border-border text-danger hover:bg-rose-50"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -528,7 +531,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             value={keywordsText}
             onChange={(e) => setKeywordsText(e.target.value)}
             placeholder="jamdani, saree, handloom"
-            className="mt-1 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm"
           />
         </div>
         <div>
@@ -539,7 +542,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             id="prod-seotitle"
             value={seoTitle}
             onChange={(e) => setSeoTitle(e.target.value)}
-            className="mt-1 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm"
           />
         </div>
         <div>
@@ -550,7 +553,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             id="prod-seodesc"
             value={seoDescription}
             onChange={(e) => setSeoDescription(e.target.value)}
-            className="mt-1 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm"
           />
         </div>
       </div>
@@ -583,7 +586,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
         <button
           type="button"
           onClick={() => router.back()}
-          className="min-h-[42px] rounded-lg border border-border px-4 text-sm font-medium text-ink-primary hover:bg-surface-warm"
+          className="min-h-[42px] rounded border border-border px-4 text-sm font-medium text-ink-primary hover:bg-surface-warm"
         >
           Back
         </button>
@@ -593,7 +596,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             type="button"
             disabled={saving}
             onClick={() => void submitForm('draft')}
-            className="min-h-[42px] rounded-lg border border-border bg-surface-warm px-4 text-sm font-medium text-ink-primary hover:border-brand-primary disabled:opacity-50"
+            className="min-h-[42px] rounded border border-border bg-surface-warm px-4 text-sm font-medium text-ink-primary hover:border-brand-primary disabled:opacity-50"
           >
             Save Draft
           </button>
@@ -602,7 +605,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
         <button
           type="submit"
           disabled={saving}
-          className="min-h-[42px] rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-secondary disabled:opacity-50"
+          className="min-h-[42px] rounded bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-secondary disabled:opacity-50"
         >
           {saving
             ? 'Saving...'

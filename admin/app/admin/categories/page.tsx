@@ -85,7 +85,7 @@ export default function AdminCategoriesPage() {
   return (
     <PortalShell portalKind="admin">
       <div className="grid gap-6 lg:grid-cols-12">
-        <form onSubmit={createCategory} className="space-y-3 rounded-xl border border-border bg-surface p-5 lg:col-span-4 lg:self-start">
+        <form onSubmit={createCategory} className="space-y-3 rounded border border-border bg-surface p-5 lg:col-span-4 lg:self-start">
           <h1 className="text-lg font-bold text-ink-primary">Add Category</h1>
           {msg && <p className="rounded bg-emerald-50 p-2 text-xs text-emerald-900">{msg}</p>}
           {err && <p className="rounded bg-rose-50 p-2 text-xs text-rose-800">{err}</p>}
@@ -96,7 +96,7 @@ export default function AdminCategoriesPage() {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
             />
           </div>
           <div>
@@ -104,7 +104,7 @@ export default function AdminCategoriesPage() {
             <input
               value={nameBn}
               onChange={(e) => setNameBn(e.target.value)}
-              className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
             />
           </div>
           <div>
@@ -112,7 +112,7 @@ export default function AdminCategoriesPage() {
             <select
               value={parentId}
               onChange={(e) => setParentId(e.target.value)}
-              className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
             >
               <option value="">Top-Level Category</option>
               {parents.map((p) => (
@@ -128,7 +128,7 @@ export default function AdminCategoriesPage() {
               type="number"
               value={displayOrder}
               onChange={(e) => setDisplayOrder(e.target.value)}
-              className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
             />
           </div>
           <div>
@@ -137,7 +137,7 @@ export default function AdminCategoriesPage() {
               value={attrs}
               onChange={(e) => setAttrs(e.target.value)}
               placeholder="Material, Origin, Warranty"
-              className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-sm"
             />
           </div>
           <div>
@@ -188,18 +188,18 @@ export default function AdminCategoriesPage() {
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-background p-2.5 text-sm"
+              className="mt-1 w-full rounded border border-border bg-background p-2.5 text-sm"
             />
           </div>
           <button
             type="submit"
-            className="w-full rounded-lg bg-brand-primary py-2.5 text-xs font-semibold text-white"
+            className="w-full rounded bg-brand-primary py-2.5 text-xs font-semibold text-white"
           >
             Create Category
           </button>
         </form>
 
-        <div className="portal-table-wrap rounded-xl border border-border bg-surface lg:col-span-8">
+        <div className="portal-table-wrap rounded border border-border bg-surface lg:col-span-8">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-border text-ink-secondary">

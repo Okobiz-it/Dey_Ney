@@ -14,7 +14,7 @@ export default function AdminAuditLogsPage() {
     <PortalShell portalKind="admin">
       <div className="space-y-4">
         <h1 className="text-xl font-bold text-ink-primary">Administrative Audit Logs</h1>
-        <div className="portal-table-wrap rounded-xl border border-border bg-surface">
+        <div className="portal-table-wrap rounded border border-border bg-surface">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-border text-ink-secondary">

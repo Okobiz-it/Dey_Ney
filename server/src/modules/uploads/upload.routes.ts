@@ -101,7 +101,7 @@ async function processAndStoreImage(buffer: Buffer, folder: string) {
 router.post(
   '/public-images',
   resolveAnonymousVisitor,
-  upload.array('images', 6),
+  upload.array('images', 3),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const files = (req.files as Express.Multer.File[]) || [];
     if (files.length === 0) {

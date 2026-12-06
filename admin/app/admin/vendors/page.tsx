@@ -36,18 +36,18 @@ export default function AdminVendorsPage() {
       <div className="space-y-4">
         <h1 className="text-xl font-bold text-ink-primary">Vendor Accounts</h1>
 
-        <div className="flex flex-wrap gap-3 rounded-xl border border-border bg-surface p-3.5 text-sm">
+        <div className="flex flex-wrap gap-3 rounded border border-border bg-surface p-3.5 text-sm">
           <input
             type="search"
             placeholder="Search vendor name, email, district..."
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="min-h-[38px] flex-1 min-w-[200px] rounded-lg border border-border bg-background px-3"
+            className="min-h-[38px] flex-1 min-w-[200px] rounded border border-border bg-background px-3"
           />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[38px] rounded-lg border border-border bg-background px-3"
+            className="min-h-[38px] rounded border border-border bg-background px-3"
           >
             <option value="">All Statuses</option>
             <option value="pending">Pending</option>
@@ -57,9 +57,9 @@ export default function AdminVendorsPage() {
           </select>
         </div>
 
-        {msg && <div className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900">{msg}</div>}
+        {msg && <div className="rounded bg-emerald-50 p-3 text-xs text-emerald-900">{msg}</div>}
 
-        <div className="portal-table-wrap rounded-xl border border-border bg-surface">
+        <div className="portal-table-wrap rounded border border-border bg-surface">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-border text-ink-secondary">
