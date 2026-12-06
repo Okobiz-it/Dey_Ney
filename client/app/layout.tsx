@@ -1,0 +1,67 @@
+import type { Metadata } from 'next';
+import './globals.css';
+import { Providers } from '@/components/Providers';
+import { Header } from '@/components/Header';
+import { Footer } from '@/components/Footer';
+import { PrivacyDialog } from '@/components/PrivacyDialog';
+import { LiveChatWidget } from '@/components/LiveChatWidget';
+import { API_BASE_URL } from '@/lib/api';
+import { CategoryItem } from '@/types/marketplace';
+
+export const metadata: Metadata = {
+  title: {
+    default: 'DeyNey | Buy. Sell. Share. Care.',
+    template: '%s | DeyNey',
+  },
+  description:
+    'DeyNey — কিনুন, বেচুন, শেয়ার করুন, যত্ন নিন। A Bangladeshi community marketplace to buy, sell, discover great deals, and donate freely across 64 districts.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+  icons: {
+    icon: '/images/deyney-icon.png',
+    apple: '/images/deyney-icon.png',
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'en_BD',
+    siteName: 'DeyNey',
+  },
+};
+
+async function fetchNavCategories(): Promise<CategoryItem[]> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/categories`, { next: { revalidate: 60 } });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return json?.data?.categories || [];
+  } catch {
+    return [];
+  }
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const categories = await fetchNavCategories();
+
+  return (
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Noto+Sans+Bengali:wght@100..900&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-h-screen font-sans antialiased">
+        <Providers>
+          <Header categories={categories} />
+          <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 pb-6 pt-5">
+            {children}
+          </main>
+          <Footer />
+          <PrivacyDialog />
+          <LiveChatWidget />
+        </Providers>
+      </body>
+    </html>
+  );
+}

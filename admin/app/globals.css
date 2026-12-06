@@ -1,0 +1,127 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: #135D4F;
+  --brand-secondary: #1E7564;
+  --surface: #FFFFFF;
+  --surface-warm: #E9ECEF;
+  --background: #F1F2F4;
+  --text-primary: #17202A;
+  --text-secondary: #535E6B;
+  --border: #D8DCE3;
+  --accent: #F3921F;
+  --danger: #C94B4B;
+  --success: #1F7A54;
+  --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--text-primary);
+  font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(a:any-link, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.25s;
+  transition-timing-function: var(--spring-ease);
+  transition-behavior: allow-discrete;
+}
+
+dialog[open] {
+  opacity: 1;
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    transform: translateY(8px) scale(0.97);
+  }
+  dialog[open] {
+    transform: translateY(0) scale(1);
+    @starting-style {
+      transform: translateY(10px) scale(0.96);
+    }
+  }
+}
+
+dialog::backdrop {
+  background-color: rgba(15, 29, 25, 0);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.22s;
+  transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop {
+  background-color: rgba(15, 29, 25, 0.5);
+  backdrop-filter: blur(3px);
+  @starting-style {
+    background-color: rgba(15, 29, 25, 0);
+  }
+}
+
+.portal-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.portal-table-wrap thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--surface-warm);
+}
+
+.portal-auth-bg {
+  background:
+    radial-gradient(circle at 80% 15%, rgba(217, 154, 74, 0.24) 0%, transparent 45%),
+    linear-gradient(155deg, #0B3B32 0%, #135D4F 58%, #1F7060 100%);
+}
+
+@keyframes panelFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-animate-in {
+    animation: panelFadeUp 0.4s var(--spring-ease) both;
+  }
+
+  .kpi-card {
+    transition: transform 0.28s var(--spring-ease), box-shadow 0.28s ease, border-color 0.25s ease;
+  }
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -10px rgba(19, 93, 79, 0.16);
+  }
+}

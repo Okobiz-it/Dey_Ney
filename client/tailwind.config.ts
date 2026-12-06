@@ -1,0 +1,49 @@
+import type { Config } from 'tailwindcss';
+
+const config: Config = {
+  content: [
+    './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './components/**/*.{js,ts,jsx,tsx,mdx}',
+    './features/**/*.{js,ts,jsx,tsx,mdx}',
+  ],
+  theme: {
+    borderRadius: {
+      none: '0px',
+      sm: '4px',
+      DEFAULT: '4px',
+      md: '4px',
+      lg: '4px',
+      xl: '4px',
+      '2xl': '4px',
+      '3xl': '4px',
+      full: '4px',
+    },
+    extend: {
+      colors: {
+        brand: {
+          primary: 'var(--brand-primary)',
+          secondary: 'var(--brand-secondary)',
+        },
+        surface: {
+          DEFAULT: 'var(--surface)',
+          warm: 'var(--surface-warm)',
+        },
+        background: 'var(--background)',
+        ink: {
+          primary: 'var(--text-primary)',
+          secondary: 'var(--text-secondary)',
+        },
+        border: 'var(--border)',
+        accent: 'var(--accent)',
+        danger: 'var(--danger)',
+        success: 'var(--success)',
+      },
+      fontFamily: {
+        sans: ['Hind Siliguri', 'Noto Sans Bengali', 'system-ui', 'sans-serif'],
+      },
+    },
+  },
+  plugins: [],
+};
+
+export default config;

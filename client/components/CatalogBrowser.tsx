@@ -1,0 +1,858 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Filter,
+  MapPin,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { apiFetch } from '@/lib/api';
+import { CategoryItem, ProductItem } from '@/types/marketplace';
+import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
+import { EmptySearchIllustration } from '@/components/VectorArt';
+import { LocationPickerModal } from '@/components/LocationPickerModal';
+import { trackEvent } from '@/lib/tracker';
+
+interface CatalogBrowserProps {
+  basePath: string;
+  lockedCategory?: CategoryItem;
+  subcategories?: CategoryItem[];
+  sourceSection?: string;
+  heading?: string;
+  subheading?: string;
+}
+
+const PRICE_PRESETS = [
+  { id: 'all', label: 'All Prices', min: '', max: '' },
+  { id: 'under-1000', label: 'Under ৳1,000', min: '', max: '1000' },
+  { id: '1000-5000', label: '৳1,000 - ৳5,000', min: '1000', max: '5000' },
+  { id: '5000-20000', label: '৳5,000 - ৳20,000', min: '5000', max: '20000' },
+  { id: '20000-50000', label: '৳20,000 - ৳50,000', min: '20000', max: '50000' },
+  { id: 'over-50000', label: 'More than ৳50,000', min: '50000', max: '' },
+];
+
+export function CatalogBrowser({
+  basePath,
+  lockedCategory,
+  subcategories = [],
+  sourceSection = 'catalog',
+  heading,
+  subheading,
+}: CatalogBrowserProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [q, setQ] = useState(searchParams.get('q') || '');
+  const [category, setCategory] = useState(
+    lockedCategory ? lockedCategory.slug : searchParams.get('category') || ''
+  );
+  const [district, setDistrict] = useState(searchParams.get('district') || '');
+  const [availability, setAvailability] = useState(searchParams.get('availability') || '');
+  const [priceType, setPriceType] = useState(searchParams.get('priceType') || '');
+  const [ownershipType, setOwnershipType] = useState(searchParams.get('ownershipType') || '');
+  const [condition, setCondition] = useState(searchParams.get('condition') || '');
+  const [listingType, setListingType] = useState(searchParams.get('listingType') || '');
+  const [deliveryAvailable, setDeliveryAvailable] = useState(
+    searchParams.get('deliveryAvailable') === 'true'
+  );
+  const [minPrice, setMinPrice] = useState(searchParams.get('minPrice') || '');
+  const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
+  const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
+  const [page, setPage] = useState(Number(searchParams.get('page')) || 1);
+
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [showAllCats, setShowAllCats] = useState(false);
+
+  const [openSections, setOpenSections] = useState({
+    price: true,
+    seller: true,
+    condition: true,
+    listingType: true,
+    availability: false,
+    pricing: false,
+  });
+
+  useEffect(() => {
+    setQ(searchParams.get('q') || '');
+    setCategory(lockedCategory ? lockedCategory.slug : searchParams.get('category') || '');
+    setDistrict(searchParams.get('district') || '');
+    setAvailability(searchParams.get('availability') || '');
+    setPriceType(searchParams.get('priceType') || '');
+    setOwnershipType(searchParams.get('ownershipType') || '');
+    setCondition(searchParams.get('condition') || '');
+    setListingType(searchParams.get('listingType') || '');
+    setDeliveryAvailable(searchParams.get('deliveryAvailable') === 'true');
+    setMinPrice(searchParams.get('minPrice') || '');
+    setMaxPrice(searchParams.get('maxPrice') || '');
+    setSort(searchParams.get('sort') || 'newest');
+    setPage(Number(searchParams.get('page')) || 1);
+  }, [searchParams, lockedCategory]);
+
+  const categoriesQuery = useQuery({
+    queryKey: ['categories', 'all'],
+    queryFn: () =>
+      apiFetch<{ categories: CategoryItem[] }>('/categories').then((r) => r.data.categories),
+    enabled: !lockedCategory,
+  });
+
+  const effectiveCategory = lockedCategory ? lockedCategory.slug : category;
+
+  const queryString = new URLSearchParams({
+    ...(q ? { q } : {}),
+    ...(effectiveCategory ? { category: effectiveCategory } : {}),
+    ...(district ? { district } : {}),
+    ...(availability ? { availability } : {}),
+    ...(priceType ? { priceType } : {}),
+    ...(ownershipType ? { ownershipType } : {}),
+    ...(condition ? { condition } : {}),
+    ...(listingType ? { listingType } : {}),
+    ...(deliveryAvailable ? { deliveryAvailable: 'true' } : {}),
+    ...(minPrice ? { minPrice } : {}),
+    ...(maxPrice ? { maxPrice } : {}),
+    sort,
+    page: String(page),
+    limit: '20',
+  }).toString();
+
+  const productsQuery = useQuery({
+    queryKey: ['products', 'public', queryString],
+    queryFn: () => apiFetch<ProductItem[]>(`/products/public?${queryString}`),
+  });
+
+  const applyFiltersToUrl = (overrides: Record<string, string> = {}) => {
+    const next = new URLSearchParams({
+      ...(q ? { q } : {}),
+      ...(!lockedCategory && category ? { category } : {}),
+      ...(district ? { district } : {}),
+      ...(availability ? { availability } : {}),
+      ...(priceType ? { priceType } : {}),
+      ...(ownershipType ? { ownershipType } : {}),
+      ...(condition ? { condition } : {}),
+      ...(listingType ? { listingType } : {}),
+      ...(deliveryAvailable ? { deliveryAvailable: 'true' } : {}),
+      ...(minPrice ? { minPrice } : {}),
+      ...(maxPrice ? { maxPrice } : {}),
+      sort,
+      page: '1',
+      ...overrides,
+    });
+    for (const [k, v] of Array.from(next.entries())) {
+      if (!v) next.delete(k);
+    }
+    const qs = next.toString();
+    router.push(qs ? `${basePath}?${qs}` : basePath);
+  };
+
+  const clearAllFilters = () => {
+    setQ('');
+    if (!lockedCategory) setCategory('');
+    setDistrict('');
+    setAvailability('');
+    setPriceType('');
+    setOwnershipType('');
+    setCondition('');
+    setListingType('');
+    setDeliveryAvailable(false);
+    setMinPrice('');
+    setMaxPrice('');
+    setSort('newest');
+    router.push(basePath);
+  };
+
+  const activeChips: { label: string; clear: () => void }[] = [];
+  if (q) activeChips.push({ label: `Search: "${q}"`, clear: () => applyFiltersToUrl({ q: '' }) });
+  if (!lockedCategory && category) {
+    activeChips.push({ label: `Category: ${category}`, clear: () => applyFiltersToUrl({ category: '' }) });
+  }
+  if (district) {
+    activeChips.push({ label: `Location: ${district}`, clear: () => applyFiltersToUrl({ district: '' }) });
+  }
+  if (minPrice || maxPrice) {
+    const label =
+      minPrice && maxPrice
+        ? `Price: ৳${minPrice} - ৳${maxPrice}`
+        : minPrice
+        ? `Price: From ৳${minPrice}`
+        : `Price: Under ৳${maxPrice}`;
+    activeChips.push({
+      label,
+      clear: () => {
+        setMinPrice('');
+        setMaxPrice('');
+        applyFiltersToUrl({ minPrice: '', maxPrice: '' });
+      },
+    });
+  }
+  if (ownershipType) {
+    activeChips.push({
+      label: ownershipType === 'admin' ? 'DeyNey Official' : 'Community Sellers',
+      clear: () => applyFiltersToUrl({ ownershipType: '' }),
+    });
+  }
+  if (listingType) {
+    const typeMap: Record<string, string> = {
+      sell: 'For Sale',
+      deal: 'Great Deals',
+      donate: 'Give for Free',
+    };
+    activeChips.push({
+      label: `Type: ${typeMap[listingType] || listingType}`,
+      clear: () => applyFiltersToUrl({ listingType: '' }),
+    });
+  }
+  if (condition) {
+    activeChips.push({
+      label: `Condition: ${condition.replace('_', ' ')}`,
+      clear: () => applyFiltersToUrl({ condition: '' }),
+    });
+  }
+  if (availability) {
+    const availMap: Record<string, string> = {
+      in_stock: 'In Stock',
+      made_to_order: 'Made to Order',
+      out_of_stock: 'Out of Stock',
+    };
+    activeChips.push({
+      label: `Availability: ${availMap[availability] || availability}`,
+      clear: () => applyFiltersToUrl({ availability: '' }),
+    });
+  }
+  if (priceType) {
+    activeChips.push({
+      label: `Pricing: ${priceType.replace('_', ' ')}`,
+      clear: () => applyFiltersToUrl({ priceType: '' }),
+    });
+  }
+  if (deliveryAvailable) {
+    activeChips.push({
+      label: 'Delivery Available',
+      clear: () => applyFiltersToUrl({ deliveryAvailable: '' }),
+    });
+  }
+
+  const allCategories = categoriesQuery.data || [];
+  const visibleCategories = showAllCats ? allCategories : allCategories.slice(0, 7);
+
+  const toggleSection = (key: keyof typeof openSections) => {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const filterSidebar = (
+    <div className="space-y-3 text-sm">
+      {/* Categories box (Bikroy style) */}
+      <div className="overflow-hidden rounded border border-border bg-surface">
+        <div className="bg-brand-primary px-4 py-2.5 text-sm font-bold text-white">
+          Categories
+        </div>
+        <div className="p-3.5">
+          {lockedCategory ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-bold text-brand-primary">
+                <span>{lockedCategory.name}</span>
+                <Link href="/products" className="font-medium text-ink-secondary hover:text-brand-primary hover:underline">
+                  All Categories
+                </Link>
+              </div>
+              {subcategories.length > 0 ? (
+                <ul className="mt-2 space-y-1.5 border-l-2 border-border pl-3">
+                  {subcategories.map((sub) => (
+                    <li key={sub._id}>
+                      <Link
+                        href={`/categories/${sub.slug}`}
+                        className="block text-xs text-ink-secondary transition-colors hover:text-brand-primary"
+                      >
+                        {sub.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="pt-1 text-xs text-ink-secondary">
+                  Viewing all listings in {lockedCategory.name}.
+                </p>
+              )}
+            </div>
+          ) : (
+            <ul className="space-y-1.5">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategory('');
+                    applyFiltersToUrl({ category: '' });
+                  }}
+                  className={`w-full rounded px-2 py-1 text-left text-xs transition-colors ${
+                    !category
+                      ? 'bg-emerald-50 font-bold text-brand-primary'
+                      : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
+                  }`}
+                >
+                  All Categories
+                </button>
+              </li>
+              {visibleCategories.map((c) => (
+                <li key={c._id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategory(c.slug);
+                      trackEvent({ eventType: 'filter_applied', categoryId: c.slug, sourceSection });
+                      applyFiltersToUrl({ category: c.slug });
+                    }}
+                    className={`w-full rounded px-2 py-1 text-left text-xs transition-colors ${
+                      category === c.slug
+                        ? 'bg-emerald-50 font-bold text-brand-primary'
+                        : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
+                    }`}
+                  >
+                    {c.name}
+                  </button>
+                </li>
+              ))}
+              {allCategories.length > 7 && (
+                <li className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCats((v) => !v)}
+                    className="px-2 text-xs font-semibold text-brand-primary hover:underline"
+                  >
+                    {showAllCats ? 'Show less' : `Show all ${allCategories.length}`}
+                  </button>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {/* Location selector card (Bikroy style) */}
+      <div className="rounded border border-border bg-surface p-3.5">
+        <button
+          type="button"
+          onClick={() => setLocationModalOpen(true)}
+          className="flex w-full items-center justify-between text-left"
+        >
+          <div>
+            <p className="text-xs font-bold text-ink-primary">Location</p>
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
+              <MapPin className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+              {district || 'All Bangladesh'}
+            </p>
+          </div>
+          <ChevronRight className="h-4 w-4 text-ink-secondary" aria-hidden="true" />
+        </button>
+        {district && (
+          <button
+            type="button"
+            onClick={() => {
+              setDistrict('');
+              applyFiltersToUrl({ district: '' });
+            }}
+            className="mt-2 text-[11px] font-semibold text-brand-primary hover:underline"
+          >
+            Clear location
+          </button>
+        )}
+      </div>
+
+      {/* Price, BDT card */}
+      <div className="rounded border border-border bg-surface p-3.5">
+        <button
+          type="button"
+          onClick={() => toggleSection('price')}
+          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
+        >
+          <span>Price, BDT (৳)</span>
+          {openSections.price ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {openSections.price && (
+          <div className="mt-3 space-y-3">
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                min={0}
+                aria-label="Minimum price in BDT"
+                placeholder="min"
+                value={minPrice}
+                onChange={(e) => setMinPrice(e.target.value)}
+                className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
+              />
+              <span className="text-xs text-ink-secondary">-</span>
+              <input
+                type="number"
+                min={0}
+                aria-label="Maximum price in BDT"
+                placeholder="max"
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+                className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              {PRICE_PRESETS.map((preset) => {
+                const checked = minPrice === preset.min && maxPrice === preset.max;
+                return (
+                  <label
+                    key={preset.id}
+                    className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
+                  >
+                    <input
+                      type="radio"
+                      name="price-preset"
+                      checked={checked}
+                      onChange={() => {
+                        setMinPrice(preset.min);
+                        setMaxPrice(preset.max);
+                        setMobileFiltersOpen(false);
+                        applyFiltersToUrl({ minPrice: preset.min, maxPrice: preset.max });
+                      }}
+                      className="h-3.5 w-3.5 accent-brand-primary"
+                    />
+                    <span>{preset.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-border pt-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMinPrice('');
+                  setMaxPrice('');
+                  applyFiltersToUrl({ minPrice: '', maxPrice: '' });
+                }}
+                className="text-[11px] font-bold uppercase tracking-wide text-ink-secondary hover:text-ink-primary"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileFiltersOpen(false);
+                  applyFiltersToUrl();
+                }}
+                className="rounded bg-brand-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-brand-secondary"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Seller Verification card */}
+      <div className="rounded border border-border bg-surface p-3.5">
+        <button
+          type="button"
+          onClick={() => toggleSection('seller')}
+          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
+        >
+          <span>Seller Type</span>
+          {openSections.seller ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {openSections.seller && (
+          <div className="mt-2.5 space-y-1.5">
+            {[
+              { value: '', label: 'All Sellers' },
+              { value: 'admin', label: 'DeyNey Official' },
+              { value: 'vendor', label: 'Community Sellers' },
+            ].map((opt) => (
+              <label
+                key={opt.value || 'all'}
+                className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
+              >
+                <input
+                  type="radio"
+                  name="seller-type"
+                  checked={ownershipType === opt.value}
+                  onChange={() => {
+                    setOwnershipType(opt.value);
+                    setMobileFiltersOpen(false);
+                    applyFiltersToUrl({ ownershipType: opt.value });
+                  }}
+                  className="h-3.5 w-3.5 accent-brand-primary"
+                />
+                <span>{opt.label}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Listing Type card */}
+      <div className="rounded border border-border bg-surface p-3.5">
+        <button
+          type="button"
+          onClick={() => toggleSection('listingType')}
+          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
+        >
+          <span>Listing Type</span>
+          {openSections.listingType ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {openSections.listingType && (
+          <div className="mt-2.5 space-y-1.5">
+            {[
+              { value: '', label: 'All Listings' },
+              { value: 'sell', label: 'For Sale' },
+              { value: 'deal', label: 'Great Deals' },
+              { value: 'donate', label: 'Give for Free' },
+            ].map((opt) => (
+              <label
+                key={opt.value || 'all-lt'}
+                className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
+              >
+                <input
+                  type="radio"
+                  name="listing-type"
+                  checked={listingType === opt.value}
+                  onChange={() => {
+                    setListingType(opt.value);
+                    setMobileFiltersOpen(false);
+                    applyFiltersToUrl({ listingType: opt.value });
+                  }}
+                  className="h-3.5 w-3.5 accent-brand-primary"
+                />
+                <span>{opt.label}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Product Condition card */}
+      <div className="rounded border border-border bg-surface p-3.5">
+        <button
+          type="button"
+          onClick={() => toggleSection('condition')}
+          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
+        >
+          <span>Condition</span>
+          {openSections.condition ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {openSections.condition && (
+          <div className="mt-2.5 space-y-1.5">
+            {[
+              { value: '', label: 'Any Condition' },
+              { value: 'new', label: 'Brand New' },
+              { value: 'like_new', label: 'Like New' },
+              { value: 'good', label: 'Good' },
+              { value: 'fair', label: 'Fair' },
+              { value: 'used', label: 'Used' },
+            ].map((opt) => (
+              <label
+                key={opt.value || 'any-cond'}
+                className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
+              >
+                <input
+                  type="radio"
+                  name="condition-filter"
+                  checked={condition === opt.value}
+                  onChange={() => {
+                    setCondition(opt.value);
+                    setMobileFiltersOpen(false);
+                    applyFiltersToUrl({ condition: opt.value });
+                  }}
+                  className="h-3.5 w-3.5 accent-brand-primary"
+                />
+                <span>{opt.label}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Availability card */}
+      <div className="rounded border border-border bg-surface p-3.5">
+        <button
+          type="button"
+          onClick={() => toggleSection('availability')}
+          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
+        >
+          <span>Availability</span>
+          {openSections.availability ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {openSections.availability && (
+          <div className="mt-2.5 space-y-1.5">
+            {[
+              { value: '', label: 'Any Availability' },
+              { value: 'in_stock', label: 'In Stock' },
+              { value: 'made_to_order', label: 'Made to Order' },
+              { value: 'out_of_stock', label: 'Out of Stock' },
+            ].map((opt) => (
+              <label
+                key={opt.value || 'any'}
+                className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
+              >
+                <input
+                  type="radio"
+                  name="availability-filter"
+                  checked={availability === opt.value}
+                  onChange={() => {
+                    setAvailability(opt.value);
+                    setMobileFiltersOpen(false);
+                    applyFiltersToUrl({ availability: opt.value });
+                  }}
+                  className="h-3.5 w-3.5 accent-brand-primary"
+                />
+                <span>{opt.label}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Pricing Type & Delivery */}
+      <div className="rounded border border-border bg-surface p-3.5">
+        <button
+          type="button"
+          onClick={() => toggleSection('pricing')}
+          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
+        >
+          <span>Pricing &amp; Delivery</span>
+          {openSections.pricing ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {openSections.pricing && (
+          <div className="mt-2.5 space-y-2">
+            <div className="space-y-1.5">
+              {[
+                { value: '', label: 'All Pricing Types' },
+                { value: 'fixed', label: 'Fixed Price (৳)' },
+                { value: 'starting', label: 'Starting Price (From ৳)' },
+                { value: 'on_request', label: 'Price on Request' },
+              ].map((opt) => (
+                <label
+                  key={opt.value || 'all-pt'}
+                  className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
+                >
+                  <input
+                    type="radio"
+                    name="pricetype-filter"
+                    checked={priceType === opt.value}
+                    onChange={() => {
+                      setPriceType(opt.value);
+                      setMobileFiltersOpen(false);
+                      applyFiltersToUrl({ priceType: opt.value });
+                    }}
+                    className="h-3.5 w-3.5 accent-brand-primary"
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 border-t border-border pt-2.5 text-xs font-medium text-ink-primary">
+              <input
+                type="checkbox"
+                checked={deliveryAvailable}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setDeliveryAvailable(checked);
+                  setMobileFiltersOpen(false);
+                  applyFiltersToUrl({ deliveryAvailable: checked ? 'true' : '' });
+                }}
+                className="h-3.5 w-3.5 rounded accent-brand-primary"
+              />
+              <span>Delivery Available Only</span>
+            </label>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const meta = productsQuery.data?.meta;
+
+  return (
+    <div className="space-y-5">
+      {/* Top results & sort bar */}
+      <div className="rounded border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            {heading && <h1 className="text-xl font-bold text-ink-primary sm:text-2xl">{heading}</h1>}
+            <p className="text-xs text-ink-secondary sm:text-sm">
+              {subheading ? `${subheading} · ` : ''}
+              {meta
+                ? `${meta.total} verified listing${meta.total === 1 ? '' : 's'} available`
+                : 'Loading listings...'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(true)}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-border bg-surface-warm px-3 text-xs font-semibold text-ink-primary lg:hidden"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+              Filters
+            </button>
+
+            <label htmlFor="catalog-sort" className="visually-hidden">
+              Sort listings
+            </label>
+            <select
+              id="catalog-sort"
+              value={sort}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSort(val);
+                trackEvent({ eventType: 'sort_changed', metadata: { sort: val } });
+                applyFiltersToUrl({ sort: val });
+              }}
+              className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium text-ink-primary focus:border-brand-primary focus:outline-none sm:text-sm"
+            >
+              <option value="newest">Sort: Newest</option>
+              <option value="popularity">Sort: Most Popular</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              {q && <option value="relevance">Sort: Relevance</option>}
+            </select>
+          </div>
+        </div>
+
+        {activeChips.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            {activeChips.map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={chip.clear}
+                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-brand-primary hover:bg-emerald-100"
+              >
+                {chip.label}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="ml-1 text-xs font-semibold text-ink-secondary hover:text-brand-primary hover:underline"
+            >
+              Reset all
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Main grid: Sidebar + Results */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <aside className="hidden lg:col-span-3 lg:block">{filterSidebar}</aside>
+
+        <section className="lg:col-span-9" aria-label="Filtered products">
+          {productsQuery.isLoading ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <ProductCardSkeleton key={i} />
+              ))}
+            </div>
+          ) : (productsQuery.data?.data || []).length === 0 ? (
+            <div className="flex flex-col items-center rounded border border-border bg-surface p-10 text-center">
+              <EmptySearchIllustration className="h-28 w-28" />
+              <p className="mt-4 text-base font-bold text-ink-primary">No matching listings found</p>
+              <p className="mt-1 max-w-md text-xs text-ink-secondary">
+                Try clearing a few filters, expanding your price range, or selecting All Bangladesh.
+              </p>
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="mt-4 rounded bg-brand-primary px-5 py-2 text-xs font-semibold text-white hover:bg-brand-secondary"
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {(productsQuery.data?.data || []).map((product) => (
+                  <ProductCard key={product._id} product={product} sourceSection={sourceSection} />
+                ))}
+              </div>
+
+              {meta && meta.totalPages > 1 && (
+                <nav aria-label="Pagination" className="mt-6 flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={page <= 1}
+                    onClick={() => applyFiltersToUrl({ page: String(page - 1) })}
+                    className="min-h-[38px] rounded border border-border bg-surface px-4 text-xs font-medium disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+                  <span className="px-3 text-xs text-ink-secondary">
+                    Page {meta.page} of {meta.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={page >= meta.totalPages}
+                    onClick={() => applyFiltersToUrl({ page: String(page + 1) })}
+                    className="min-h-[38px] rounded border border-border bg-surface px-4 text-xs font-medium disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </nav>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+
+      {/* Mobile Filter Drawer */}
+      {mobileFiltersOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile product filters"
+        >
+          <div className="h-full w-80 max-w-[88vw] overflow-y-auto bg-background p-4 shadow-xl">
+            <div className="mb-3 flex items-center justify-between border-b border-border pb-3">
+              <span className="flex items-center gap-1.5 text-sm font-bold text-ink-primary">
+                <Filter className="h-4 w-4 text-brand-primary" />
+                Filters
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                aria-label="Close filters"
+                className="rounded p-1.5 hover:bg-surface-warm"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {filterSidebar}
+          </div>
+        </div>
+      )}
+
+      {/* Location Picker Modal */}
+      <LocationPickerModal
+        open={locationModalOpen}
+        selectedDistrict={district}
+        onSelect={(selected) => {
+          setDistrict(selected);
+          setLocationModalOpen(false);
+          setMobileFiltersOpen(false);
+          trackEvent({ eventType: 'filter_applied', metadata: { district: selected } });
+          applyFiltersToUrl({ district: selected });
+        }}
+        onClose={() => setLocationModalOpen(false)}
+      />
+    </div>
+  );
+}

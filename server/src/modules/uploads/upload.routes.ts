@@ -1,0 +1,161 @@
+import { Router } from 'express';
+import multer from 'multer';
+import sharp from 'sharp';
+import { env } from '../../config/env';
+import { asyncHandler } from '../../middleware/errorMiddleware';
+import { AuthenticatedRequest, isAdminRole, requireAuth } from '../../middleware/authMiddleware';
+import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
+import { AppError, sendSuccess } from '../../utils/apiResponse';
+import { generateOpaqueToken } from '../../utils/crypto';
+import { createStorageAdapter } from './storageAdapter';
+
+const router = Router();
+const storageAdapter = createStorageAdapter();
+
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: env.MAX_UPLOAD_MB * 1024 * 1024,
+    files: 6,
+  },
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      return cb(new AppError(400, 'Only JPEG, PNG, and WebP images are allowed', 'INVALID_FILE_TYPE'));
+    }
+    const ext = file.originalname.split('.').pop()?.toLowerCase() || '';
+    if (!['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+      return cb(new AppError(400, 'Unsupported file extension', 'INVALID_FILE_EXT'));
+    }
+    cb(null, true);
+  },
+});
+
+function detectImageSignature(buffer: Buffer): 'jpeg' | 'png' | 'webp' | null {
+  if (buffer.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpeg';
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return 'png';
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return null;
+}
+
+async function processAndStoreImage(buffer: Buffer, folder: string) {
+  const sig = detectImageSignature(buffer);
+  if (!sig) {
+    throw new AppError(400, 'File content does not match a valid JPEG, PNG, or WebP image', 'INVALID_IMAGE_MAGIC');
+  }
+
+  const baseId = `${Date.now()}-${generateOpaqueToken(8)}`;
+  const safeFolder = folder.replace(/[^a-z0-9_-]/gi, '');
+
+  const [mainBuf, mediumBuf, thumbBuf] = await Promise.all([
+    sharp(buffer)
+      .rotate()
+      .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 84 })
+      .toBuffer(),
+    sharp(buffer)
+      .rotate()
+      .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer(),
+    sharp(buffer)
+      .rotate()
+      .resize({ width: 280, height: 280, fit: 'cover' })
+      .webp({ quality: 76 })
+      .toBuffer(),
+  ]);
+
+  const [mainRes, medRes, thumbRes] = await Promise.all([
+    storageAdapter.save(`${safeFolder}/${baseId}-main.webp`, mainBuf, 'image/webp'),
+    storageAdapter.save(`${safeFolder}/${baseId}-med.webp`, mediumBuf, 'image/webp'),
+    storageAdapter.save(`${safeFolder}/${baseId}-thumb.webp`, thumbBuf, 'image/webp'),
+  ]);
+
+  return {
+    key: mainRes.key,
+    url: mainRes.url,
+    variants: {
+      medium: medRes.url,
+      thumb: thumbRes.url,
+    },
+  };
+}
+
+router.post(
+  '/public-images',
+  resolveAnonymousVisitor,
+  upload.array('images', 6),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const files = (req.files as Express.Multer.File[]) || [];
+    if (files.length === 0) {
+      throw new AppError(400, 'At least one image file is required', 'NO_FILES');
+    }
+    const visitorSlug = req.visitor?.visitorId?.slice(0, 12) || 'guest';
+    const uploaded = await Promise.all(
+      files.map((f) => processAndStoreImage(f.buffer, `public-${visitorSlug}`))
+    );
+    return sendSuccess(res, uploaded, 'Images uploaded and optimized', 201);
+  })
+);
+
+router.post(
+  '/images',
+  requireAuth,
+  upload.array('images', 6),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    if (req.auth!.role === 'vendor' && req.auth!.vendorStatus !== 'active') {
+      throw new AppError(403, 'Active vendor account required to upload images', 'VENDOR_PENDING_APPROVAL');
+    }
+    const files = (req.files as Express.Multer.File[]) || [];
+    if (files.length === 0) {
+      throw new AppError(400, 'At least one image file is required', 'NO_FILES');
+    }
+
+    const folder = isAdminRole(req.auth!.role)
+      ? 'admin'
+      : `vendor-${req.auth!.vendorId || req.auth!.sub}`;
+
+    const uploaded = await Promise.all(files.map((f) => processAndStoreImage(f.buffer, folder)));
+    return sendSuccess(res, uploaded, 'Images uploaded and optimized', 201);
+  })
+);
+
+router.delete(
+  '/images',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const key = typeof req.body?.key === 'string' ? req.body.key : '';
+    if (!key) {
+      throw new AppError(400, 'Image key is required', 'MISSING_KEY');
+    }
+    if (!isAdminRole(req.auth!.role)) {
+      const expectedPrefix = `vendor-${req.auth!.vendorId || req.auth!.sub}/`;
+      if (!key.startsWith(expectedPrefix)) {
+        throw new AppError(403, 'Cannot delete another vendor’s uploaded image', 'FORBIDDEN');
+      }
+    }
+    await storageAdapter.delete(key);
+    await storageAdapter.delete(key.replace('-main.webp', '-med.webp'));
+    await storageAdapter.delete(key.replace('-main.webp', '-thumb.webp'));
+    return sendSuccess(res, { deleted: true }, 'Image deleted');
+  })
+);
+
+export default router;

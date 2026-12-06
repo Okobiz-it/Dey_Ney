@@ -1,0 +1,97 @@
+export interface CategoryItem {
+  _id: string;
+  name: string;
+  nameBn?: string;
+  slug: string;
+  parentId?: string | null;
+  description?: string;
+  imageUrl?: string;
+  isFeatured?: boolean;
+  seoTitle?: string;
+  seoDescription?: string;
+  children?: CategoryItem[];
+}
+
+export interface VendorSummary {
+  _id: string;
+  businessName: string;
+  slug: string;
+  district?: string;
+  area?: string;
+  address?: string;
+  description?: string;
+  logoUrl?: string;
+  publicContactPhone?: string;
+  publicContactEmail?: string;
+  whatsapp?: string;
+  businessHours?: string;
+  showPublicContact?: boolean;
+  isPopular?: boolean;
+  approvedProductCount?: number;
+}
+
+export interface SellerInfo {
+  name: string;
+  mobile: string;
+  email?: string;
+  whatsapp?: string;
+  messenger?: string;
+}
+
+export interface ProductImageItem {
+  url: string;
+  key?: string;
+  alt?: string;
+  isMain?: boolean;
+  variants?: {
+    thumb?: string;
+    medium?: string;
+  };
+}
+
+export type ProductCondition = 'new' | 'like_new' | 'good' | 'fair' | 'used';
+export type ListingType = 'sell' | 'deal' | 'donate';
+
+export interface ProductItem {
+  _id: string;
+  title: string;
+  titleBn?: string;
+  slug: string;
+  shortDescription: string;
+  description: string;
+  categoryId: CategoryItem | string;
+  subcategoryId?: CategoryItem | string | null;
+  vendorId?: VendorSummary | null;
+  sellerInfo?: SellerInfo | null;
+  ownershipType: 'vendor' | 'admin';
+  condition?: ProductCondition;
+  listingType?: ListingType;
+  priceType: 'fixed' | 'starting' | 'on_request';
+  price?: number | null;
+  currency: 'BDT';
+  specifications?: Record<string, string>;
+  images: ProductImageItem[];
+  availability: 'in_stock' | 'out_of_stock' | 'made_to_order' | 'discontinued';
+  inventoryQuantity?: number | null;
+  searchKeywords?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+  deliveryAvailable?: boolean;
+  locationDistrict?: string;
+  publishedAt?: string;
+  expiresAt?: string | null;
+  recommendationMeta?: {
+    score: number;
+    reasons: string[];
+  };
+}
+
+export interface PromotionItem {
+  _id: string;
+  title: string;
+  subtitle?: string;
+  badgeText?: string;
+  imageUrl?: string;
+  targetUrl: string;
+  placement: 'hero' | 'mid_banner' | 'sidebar';
+}

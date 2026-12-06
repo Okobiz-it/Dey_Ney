@@ -1,0 +1,147 @@
+'use client';
+
+import Link from 'next/link';
+import { ArrowUpRight, MapPin, User } from 'lucide-react';
+import { ProductItem } from '@/types/marketplace';
+import { formatBdtPrice, resolveAssetUrl } from '@/lib/api';
+import { trackEvent } from '@/lib/tracker';
+
+interface ProductCardProps {
+  product: ProductItem;
+  sourceSection?: string;
+  isRecommendation?: boolean;
+  index?: number;
+}
+
+function AdminDnmBadge() {
+  return (
+    <span
+      title="DeyNey Official Listing"
+      className="inline-flex shrink-0 items-center rounded border border-border bg-surface px-1.5 py-0.5 shadow-sm"
+    >
+      <img
+        src="/images/dnm-badge.png"
+        alt="DeyNey Official"
+        className="h-4 w-auto object-contain"
+      />
+    </span>
+  );
+}
+
+export function ProductCard({
+  product,
+  sourceSection = 'catalog',
+  isRecommendation = false,
+  index = 0,
+}: ProductCardProps) {
+  const mainImg = product.images?.find((i) => i.isMain) || product.images?.[0];
+  const imgSrc = resolveAssetUrl(mainImg?.variants?.medium || mainImg?.url);
+  const categoryObj = typeof product.categoryId === 'object' ? product.categoryId : null;
+
+  const handleClick = () => {
+    trackEvent({
+      eventType: isRecommendation ? 'recommendation_click' : 'product_click',
+      productId: product._id,
+      categoryId:
+        categoryObj?._id || (typeof product.categoryId === 'string' ? product.categoryId : undefined),
+      vendorId: product.vendorId?._id,
+      sourceSection,
+    });
+  };
+
+  const isFree = product.listingType === 'donate' || product.price === 0;
+  const priceDisplay = isFree
+    ? 'Give for Free'
+    : formatBdtPrice(product.price, product.priceType);
+
+  const sellerDisplayName =
+    product.ownershipType === 'admin'
+      ? 'DeyNey Official'
+      : product.sellerInfo?.name || product.vendorId?.businessName || 'Community Seller';
+
+  return (
+    <article
+      style={{ '--stagger': index % 8 } as React.CSSProperties}
+      className="reveal-stagger card-lift group flex flex-col overflow-hidden rounded border border-border bg-surface hover:border-brand-secondary"
+    >
+      <Link
+        href={`/products/${product.slug}`}
+        onClick={handleClick}
+        className="relative block aspect-[4/3] overflow-hidden bg-surface-warm"
+      >
+        <img
+          src={imgSrc}
+          alt={mainImg?.alt || product.title}
+          loading="lazy"
+          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+          onError={(e) => {
+            (e.currentTarget as HTMLImageElement).src = '/images/product-placeholder.svg';
+          }}
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+
+        <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex translate-y-2 items-center gap-1 rounded bg-surface px-2.5 py-1 text-[11px] font-semibold text-brand-primary opacity-0 shadow-md transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+          View Details
+          <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+        </span>
+      </Link>
+
+      <div className="flex flex-1 flex-col justify-between p-4">
+        <div>
+          {categoryObj && (
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-brand-secondary">
+              {categoryObj.name}
+            </p>
+          )}
+          <h3 className="truncate text-sm font-semibold leading-snug text-ink-primary transition-colors group-hover:text-brand-primary">
+            <Link href={`/products/${product.slug}`} onClick={handleClick} title={product.title}>
+              {product.title}
+            </Link>
+          </h3>
+        </div>
+
+        <div className="mt-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`text-base font-extrabold tabular-nums ${
+                isFree ? 'text-purple-700' : 'text-brand-primary'
+              }`}
+            >
+              {priceDisplay}
+            </span>
+            {product.ownershipType === 'admin' && <AdminDnmBadge />}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-ink-secondary">
+            <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-surface-warm text-brand-primary">
+                <User className="h-3 w-3" aria-hidden="true" />
+              </span>
+              <span className="truncate font-medium">{sellerDisplayName}</span>
+            </span>
+            {product.locationDistrict && (
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-surface-warm px-1.5 py-0.5 text-[11px] font-medium">
+                <MapPin className="h-3 w-3 text-accent" aria-hidden="true" />
+                {product.locationDistrict}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function ProductCardSkeleton() {
+  return (
+    <div className="overflow-hidden rounded border border-border bg-surface">
+      <div className="aspect-[4/3] animate-pulse bg-surface-warm" />
+      <div className="space-y-3 p-4">
+        <div className="h-3 w-1/3 animate-pulse rounded bg-surface-warm" />
+        <div className="h-4 w-4/5 animate-pulse rounded bg-surface-warm" />
+        <div className="h-5 w-2/5 animate-pulse rounded bg-surface-warm" />
+        <div className="h-3 w-full animate-pulse rounded bg-surface-warm" />
+      </div>
+    </div>
+  );
+}

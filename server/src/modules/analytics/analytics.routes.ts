@@ -1,0 +1,355 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { Types } from 'mongoose';
+import { ProductModel } from '../../database/models/Product';
+import { VendorProfileModel } from '../../database/models/VendorProfile';
+import { InquiryModel } from '../../database/models/Inquiry';
+import { ConversationModel } from '../../database/models/Conversation';
+import { CategoryModel } from '../../database/models/Category';
+import { AnonymousVisitorModel } from '../../database/models/AnonymousVisitor';
+import { AuditLogModel } from '../../database/models/AuditLog';
+import { PromotionModel } from '../../database/models/Promotion';
+import { MarketplaceSettingModel } from '../../database/models/MarketplaceSetting';
+import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
+import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
+import { parsePagination, sendSuccess } from '../../utils/apiResponse';
+import { sanitizePlainText } from '../../utils/sanitize';
+import { recordAuditLog } from '../../services/auditService';
+
+const router = Router();
+
+// Vendor dashboard overview (derived strictly from real DB records)
+router.get(
+  '/vendor',
+  requireAuth,
+  requireRole('vendor'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const vid = new Types.ObjectId(req.auth!.vendorId!);
+
+    const [
+      totalListings,
+      approvedListings,
+      pendingListings,
+      rejectedListings,
+      outOfStockListings,
+      viewAgg,
+      totalInquiries,
+      activeConversations,
+      recentInquiries,
+      topProducts,
+    ] = await Promise.all([
+      ProductModel.countDocuments({ vendorId: vid, ownershipType: 'vendor', status: { $ne: 'archived' } }),
+      ProductModel.countDocuments({ vendorId: vid, status: 'approved' }),
+      ProductModel.countDocuments({ vendorId: vid, status: 'pending_review' }),
+      ProductModel.countDocuments({ vendorId: vid, status: 'rejected' }),
+      ProductModel.countDocuments({ vendorId: vid, availability: 'out_of_stock', status: { $ne: 'archived' } }),
+      ProductModel.aggregate([
+        { $match: { vendorId: vid } },
+        { $group: { _id: null, totalViews: { $sum: '$viewCount' }, totalClicks: { $sum: '$clickCount' } } },
+      ]),
+      InquiryModel.countDocuments({ vendorId: vid }),
+      ConversationModel.countDocuments({ vendorId: vid, status: 'open' }),
+      InquiryModel.find({ vendorId: vid }).sort({ createdAt: -1 }).limit(5).lean(),
+      ProductModel.find({ vendorId: vid, status: 'approved' })
+        .select('title slug viewCount inquiryCount chatCount availability')
+        .sort({ viewCount: -1 })
+        .limit(5)
+        .lean(),
+    ]);
+
+    return sendSuccess(
+      res,
+      {
+        stats: {
+          totalListings,
+          approvedListings,
+          pendingListings,
+          rejectedListings,
+          outOfStockListings,
+          totalViews: viewAgg[0]?.totalViews ?? 0,
+          totalClicks: viewAgg[0]?.totalClicks ?? 0,
+          totalInquiries,
+          activeConversations,
+        },
+        recentInquiries,
+        topProducts,
+      },
+      'Vendor analytics retrieved'
+    );
+  })
+);
+
+// Admin dashboard overview
+router.get(
+  '/admin',
+  requireAuth,
+  requireRole('admin', 'super_admin', 'support_staff'),
+  asyncHandler(async (_req, res) => {
+    const [
+      totalProducts,
+      publishedProducts,
+      pendingApprovals,
+      rejectedProducts,
+      activeVendors,
+      pendingVendors,
+      totalInquiries,
+      activeConversations,
+      anonymousVisitorsCount,
+      topProducts,
+      popularCategories,
+      recentAuditLogs,
+    ] = await Promise.all([
+      ProductModel.countDocuments({ status: { $ne: 'archived' } }),
+      ProductModel.countDocuments({ status: 'approved' }),
+      ProductModel.countDocuments({
+        $or: [{ status: 'pending_review' }, { status: 'approved', hasPendingRevision: true }],
+      }),
+      ProductModel.countDocuments({ status: 'rejected' }),
+      VendorProfileModel.countDocuments({ status: 'active' }),
+      VendorProfileModel.countDocuments({ status: 'pending' }),
+      InquiryModel.countDocuments(),
+      ConversationModel.countDocuments({ status: 'open' }),
+      AnonymousVisitorModel.countDocuments(),
+      ProductModel.find({ status: 'approved' })
+        .select('title slug viewCount inquiryCount popularityScore ownershipType')
+        .populate('vendorId', 'businessName')
+        .sort({ popularityScore: -1, viewCount: -1 })
+        .limit(8)
+        .lean(),
+      ProductModel.aggregate([
+        { $match: { status: 'approved' } },
+        { $group: { _id: '$categoryId', productCount: { $sum: 1 }, totalViews: { $sum: '$viewCount' } } },
+        { $sort: { productCount: -1, totalViews: -1 } },
+        { $limit: 8 },
+        {
+          $lookup: {
+            from: 'categories',
+            localField: '_id',
+            foreignField: '_id',
+            as: 'category',
+          },
+        },
+        { $unwind: { path: '$category', preserveNullAndEmptyArrays: true } },
+        {
+          $project: {
+            categoryId: '$_id',
+            name: '$category.name',
+            productCount: 1,
+            totalViews: 1,
+          },
+        },
+      ]),
+      AuditLogModel.find()
+        .populate('actorId', 'name email role')
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean(),
+    ]);
+
+    return sendSuccess(
+      res,
+      {
+        stats: {
+          totalProducts,
+          publishedProducts,
+          pendingApprovals,
+          rejectedProducts,
+          activeVendors,
+          pendingVendors,
+          totalInquiries,
+          activeConversations,
+          anonymousVisitorsCount,
+        },
+        topProducts,
+        popularCategories,
+        recentAuditLogs,
+      },
+      'Admin analytics retrieved'
+    );
+  })
+);
+
+// Admin: Anonymous customer summaries (from inquiries & aggregate visitor sessions — never fake accounts)
+router.get(
+  '/customers',
+  requireAuth,
+  requireRole('admin', 'super_admin', 'support_staff'),
+  asyncHandler(async (req, res) => {
+    const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 20, 100);
+
+    const [inquiryCustomers, totalGroups] = await Promise.all([
+      InquiryModel.aggregate([
+        { $sort: { createdAt: -1 } },
+        {
+          $group: {
+            _id: '$visitorId',
+            latestName: { $first: '$customerName' },
+            latestPhone: { $first: '$customerPhone' },
+            latestEmail: { $first: '$customerEmail' },
+            inquiryCount: { $sum: 1 },
+            lastInquiryAt: { $first: '$createdAt' },
+          },
+        },
+        { $sort: { lastInquiryAt: -1 } },
+        { $skip: skip },
+        { $limit: limit },
+      ]),
+      InquiryModel.distinct('visitorId').then((ids) => ids.length),
+    ]);
+
+    const totalAnonymousVisitors = await AnonymousVisitorModel.countDocuments();
+    const optedOutVisitors = await AnonymousVisitorModel.countDocuments({ trackingOptOut: true });
+
+    return sendSuccess(
+      res,
+      {
+        summary: {
+          totalAnonymousVisitors,
+          optedOutVisitors,
+          inquiringVisitors: totalGroups,
+        },
+        inquiryCustomers,
+      },
+      'Anonymous customer summary retrieved',
+      200,
+      {
+        page,
+        limit,
+        total: totalGroups,
+        totalPages: Math.ceil(totalGroups / limit) || 1,
+      }
+    );
+  })
+);
+
+// Admin: Audit Logs
+router.get(
+  '/audit-logs',
+  requireAuth,
+  requireRole('admin', 'super_admin'),
+  asyncHandler(async (req, res) => {
+    const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 30, 100);
+    const filter: Record<string, unknown> = {};
+    if (typeof req.query.action === 'string' && req.query.action.trim()) {
+      filter.action = req.query.action.trim();
+    }
+
+    const [logs, total] = await Promise.all([
+      AuditLogModel.find(filter)
+        .populate('actorId', 'name email role')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      AuditLogModel.countDocuments(filter),
+    ]);
+
+    return sendSuccess(res, logs, 'Audit logs retrieved', 200, {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit) || 1,
+    });
+  })
+);
+
+// Promotions CRUD
+const promotionSchema = z.object({
+  title: z.string().min(2).max(160),
+  subtitle: z.string().max(300).optional(),
+  badgeText: z.string().max(50).optional(),
+  imageUrl: z.string().max(500).optional(),
+  targetUrl: z.string().min(1).max(300),
+  placement: z.enum(['hero', 'mid_banner', 'sidebar']).default('hero'),
+  displayOrder: z.number().int().min(0).default(0),
+  isActive: z.boolean().default(true),
+});
+
+router.get(
+  '/promotions',
+  asyncHandler(async (_req, res) => {
+    const promos = await PromotionModel.find({ isActive: true }).sort({ displayOrder: 1 }).lean();
+    return sendSuccess(res, promos, 'Promotions retrieved');
+  })
+);
+
+router.post(
+  '/promotions',
+  requireAuth,
+  requireRole('admin', 'super_admin'),
+  validateBody(promotionSchema),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const body = req.body as z.infer<typeof promotionSchema>;
+    const promo = await PromotionModel.create({
+      ...body,
+      title: sanitizePlainText(body.title, 160),
+      subtitle: body.subtitle ? sanitizePlainText(body.subtitle, 300) : undefined,
+      badgeText: body.badgeText ? sanitizePlainText(body.badgeText, 50) : undefined,
+    });
+    await recordAuditLog({
+      actorId: req.auth!.sub,
+      actorRole: req.auth!.role,
+      action: 'promotion_created',
+      targetType: 'Promotion',
+      targetId: String(promo._id),
+      req,
+    });
+    return sendSuccess(res, promo, 'Promotion created', 201);
+  })
+);
+
+// Marketplace Settings
+const settingsSchema = z.object({
+  siteName: z.string().min(2).max(100).optional(),
+  siteTagline: z.string().max(200).optional(),
+  supportEmail: z.string().email().optional(),
+  supportPhone: z.string().max(30).optional(),
+  requireVendorEmailVerification: z.boolean().optional(),
+  autoApproveVendors: z.boolean().optional(),
+  allowVendorCourierDispatch: z.boolean().optional(),
+  behaviorRetentionDays: z.number().int().min(7).max(365).optional(),
+});
+
+router.get(
+  '/settings',
+  requireAuth,
+  requireRole('admin', 'super_admin'),
+  asyncHandler(async (_req, res) => {
+    let settings = await MarketplaceSettingModel.findOne({ key: 'global' }).lean();
+    if (!settings) {
+      await MarketplaceSettingModel.create({ key: 'global' });
+      settings = await MarketplaceSettingModel.findOne({ key: 'global' }).lean();
+    }
+    return sendSuccess(res, settings, 'Settings retrieved');
+  })
+);
+
+router.put(
+  '/settings',
+  requireAuth,
+  requireRole('admin', 'super_admin'),
+  validateBody(settingsSchema),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const body = req.body as z.infer<typeof settingsSchema>;
+    const updated = await MarketplaceSettingModel.findOneAndUpdate(
+      { key: 'global' },
+      { $set: { ...body, updatedBy: req.auth!.sub } },
+      { upsert: true, new: true }
+    ).lean();
+    await recordAuditLog({
+      actorId: req.auth!.sub,
+      actorRole: req.auth!.role,
+      action: 'marketplace_settings_updated',
+      targetType: 'MarketplaceSetting',
+      targetId: 'global',
+      details: body,
+      req,
+    });
+    return sendSuccess(res, updated, 'Marketplace settings updated');
+  })
+);
+
+// Suppress unused CategoryModel import if needed later
+void CategoryModel;
+
+export default router;

@@ -1,0 +1,24 @@
+{
+  "name": "bd-multivendor-marketplace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-oriented Bangladeshi Multivendor Marketplace (Client Next.js, Admin/Vendor Next.js, Express + MongoDB + Socket.IO API)",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "dev:admin": "npm --prefix admin run dev",
+    "build:server": "npm --prefix server run build",
+    "build:client": "npm --prefix client run build",
+    "build:admin": "npm --prefix admin run build",
+    "build": "npm run build:server && npm run build:client && npm run build:admin",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck && npm --prefix admin run typecheck",
+    "test:server": "npm --prefix server test",
+    "test:client": "npm --prefix client test",
+    "test:admin": "npm --prefix admin test",
+    "test": "npm run test:server && npm run test:client && npm run test:admin",
+    "seed": "npm --prefix server run seed"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

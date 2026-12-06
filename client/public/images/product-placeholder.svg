@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="450" viewBox="0 0 600 450" fill="none">
+  <rect width="600" height="450" fill="#F7F6F1"/>
+  <rect x="24" y="24" width="552" height="402" rx="16" stroke="#E5EAE6" stroke-width="2"/>
+  <circle cx="300" cy="195" r="56" fill="#135D4F" fill-opacity="0.1"/>
+  <path d="M276 198L292 182L308 198L324 182" stroke="#135D4F" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="300" y="285" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#1D2925" text-anchor="middle">BongoHaat Product Image</text>
+  <text x="300" y="312" font-family="system-ui, sans-serif" font-size="13" fill="#68746F" text-anchor="middle">Preview unavailable</text>
+</svg>

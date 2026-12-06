@@ -1,0 +1,134 @@
+import fs from 'fs/promises';
+import path from 'path';
+import { v2 as cloudinary } from 'cloudinary';
+import { env } from '../../config/env';
+
+export interface StoredFileResult {
+  key: string;
+  url: string;
+}
+
+export interface StorageAdapter {
+  save(key: string, buffer: Buffer, contentType: string): Promise<StoredFileResult>;
+  delete(key: string): Promise<void>;
+}
+
+/**
+ * Local disk storage adapter for development or persistent-volume deployments.
+ * Prevents path traversal by resolving and checking against baseDir.
+ */
+export class LocalDiskStorageAdapter implements StorageAdapter {
+  private readonly baseDir: string;
+
+  constructor(baseDir = env.UPLOAD_DIR) {
+    this.baseDir = path.resolve(baseDir);
+  }
+
+  private resolveSafePath(key: string): string {
+    const normalizedKey = key.replace(/^[/\\]+/, '').replace(/\.\./g, '');
+    const target = path.resolve(this.baseDir, normalizedKey);
+    if (!target.startsWith(this.baseDir + path.sep) && target !== this.baseDir) {
+      throw new Error('Invalid storage key path');
+    }
+    return target;
+  }
+
+  async save(key: string, buffer: Buffer): Promise<StoredFileResult> {
+    const target = this.resolveSafePath(key);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, buffer);
+    const urlPath = `/uploads/${key.replace(/\\/g, '/')}`;
+    return { key, url: urlPath };
+  }
+
+  async delete(key: string): Promise<void> {
+    if (!key) return;
+    try {
+      const target = this.resolveSafePath(key);
+      await fs.unlink(target);
+    } catch {
+      // Ignore if file already removed
+    }
+  }
+}
+
+/**
+ * Cloudinary storage adapter configured via CLOUDINARY_URL.
+ */
+export class CloudinaryStorageAdapter implements StorageAdapter {
+  constructor() {
+    if (env.CLOUDINARY_URL) {
+      // cloudinary SDK automatically reads process.env.CLOUDINARY_URL, or we parse it cleanly
+      const match = env.CLOUDINARY_URL.match(/^cloudinary:\/\/([^:]+):([^@]+)@(.+)$/);
+      if (match) {
+        cloudinary.config({
+          cloud_name: match[3],
+          api_key: match[1],
+          api_secret: match[2],
+          secure: true,
+        });
+      }
+    }
+  }
+
+  async save(key: string, buffer: Buffer): Promise<StoredFileResult> {
+    if (!env.CLOUDINARY_URL) {
+      throw new Error('CLOUDINARY_URL is not configured.');
+    }
+    const cleanPublicId = key.replace(/\.[^.]+$/, '').replace(/\\/g, '/');
+    const result = await new Promise<{ public_id: string; secure_url: string }>((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          public_id: `bongohaat/${cleanPublicId}`,
+          resource_type: 'image',
+          format: 'webp',
+          overwrite: true,
+        },
+        (error, res) => {
+          if (error || !res) return reject(error || new Error('Cloudinary upload failed'));
+          resolve({ public_id: res.public_id, secure_url: res.secure_url });
+        }
+      );
+      stream.end(buffer);
+    });
+
+    return {
+      key: result.public_id,
+      url: result.secure_url,
+    };
+  }
+
+  async delete(key: string): Promise<void> {
+    if (!key || !env.CLOUDINARY_URL) return;
+    try {
+      await cloudinary.uploader.destroy(key, { resource_type: 'image' });
+    } catch {
+      // Ignore missing remote asset
+    }
+  }
+}
+
+/**
+ * Production S3-compatible object-storage adapter contract.
+ */
+export class ObjectStorageAdapter implements StorageAdapter {
+  async save(): Promise<StoredFileResult> {
+    throw new Error(
+      'Object storage provider (S3) is not configured with credentials in this environment.'
+    );
+  }
+
+  async delete(): Promise<void> {
+    // No-op when unconfigured
+  }
+}
+
+export function createStorageAdapter(): StorageAdapter {
+  if (env.STORAGE_PROVIDER === 'cloudinary' || (env.STORAGE_PROVIDER !== 's3' && env.CLOUDINARY_URL && env.NODE_ENV !== 'test')) {
+    return new CloudinaryStorageAdapter();
+  }
+  if (env.STORAGE_PROVIDER === 's3') {
+    return new ObjectStorageAdapter();
+  }
+  return new LocalDiskStorageAdapter(env.UPLOAD_DIR);
+}

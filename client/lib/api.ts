@@ -1,0 +1,85 @@
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+
+export const SOCKET_BASE_URL =
+  process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000';
+
+export const SERVER_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+
+export const ADMIN_PORTAL_URL =
+  process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001';
+
+export function resolveAssetUrl(pathOrUrl?: string | null): string {
+  if (!pathOrUrl) return '/images/product-placeholder.svg';
+  if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://') || pathOrUrl.startsWith('/images/')) {
+    return pathOrUrl;
+  }
+  return `${SERVER_ORIGIN}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
+}
+
+export function formatBdtPrice(price?: number | null, priceType: 'fixed' | 'starting' | 'on_request' = 'fixed'): string {
+  if (priceType === 'on_request' || price === null || price === undefined) {
+    return 'Price on request';
+  }
+  const formatted = new Intl.NumberFormat('en-BD', {
+    maximumFractionDigits: 0,
+  }).format(price);
+  return priceType === 'starting' ? `From ৳${formatted}` : `৳${formatted}`;
+}
+
+export function getAvailabilityLabel(status: string): { label: string; tone: 'success' | 'warning' | 'danger' } {
+  switch (status) {
+    case 'in_stock':
+      return { label: 'In Stock', tone: 'success' };
+    case 'made_to_order':
+      return { label: 'Made to Order', tone: 'warning' };
+    case 'out_of_stock':
+      return { label: 'Out of Stock', tone: 'danger' };
+    default:
+      return { label: 'Unavailable', tone: 'danger' };
+  }
+}
+
+export const BD_DISTRICTS = [
+  'Dhaka', 'Chattogram', 'Narayanganj', 'Gazipur', 'Sylhet', 'Rajshahi',
+  'Khulna', 'Barishal', 'Rangpur', 'Mymensingh', 'Cumilla', 'Bogura',
+  'Jashore', 'Cox\'s Bazar', 'Tangail',
+];
+
+export interface ApiEnvelope<T> {
+  success: boolean;
+  message: string;
+  data: T;
+  meta?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export async function apiFetch<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<ApiEnvelope<T>> {
+  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+  const res = await fetch(url, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(options.headers || {}),
+    },
+  });
+
+  const json = await res.json().catch(() => ({
+    success: false,
+    message: 'Unexpected response from server',
+  }));
+
+  if (!res.ok || json.success === false) {
+    throw new Error(json.message || `Request failed (${res.status})`);
+  }
+
+  return json as ApiEnvelope<T>;
+}

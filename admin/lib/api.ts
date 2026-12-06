@@ -1,0 +1,88 @@
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+
+export const SOCKET_BASE_URL =
+  process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000';
+
+export const SERVER_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+
+export const CLIENT_SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+
+export const BD_DISTRICTS = [
+  'Dhaka', 'Chattogram', 'Narayanganj', 'Gazipur', 'Sylhet', 'Rajshahi',
+  'Khulna', 'Barishal', 'Rangpur', 'Mymensingh', 'Cumilla', 'Bogura',
+  'Jashore', 'Cox\'s Bazar', 'Tangail',
+];
+
+export function resolveAssetUrl(pathOrUrl?: string | null): string {
+  if (!pathOrUrl) return '';
+  if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) return pathOrUrl;
+  return `${SERVER_ORIGIN}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
+}
+
+export function formatBdt(price?: number | null, priceType = 'fixed'): string {
+  if (priceType === 'on_request' || price === null || price === undefined) return 'Price on request';
+  const num = new Intl.NumberFormat('en-BD', { maximumFractionDigits: 0 }).format(price);
+  return priceType === 'starting' ? `From ৳${num}` : `৳${num}`;
+}
+
+export interface ApiEnvelope<T> {
+  success: boolean;
+  message: string;
+  data: T;
+  meta?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export async function portalFetch<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<ApiEnvelope<T>> {
+  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+  const res = await fetch(url, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(options.headers || {}),
+    },
+  });
+
+  if (res.status === 401 && !endpoint.includes('/auth/')) {
+    const refresh = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (refresh.ok) {
+      const retry = await fetch(url, {
+        ...options,
+        credentials: 'include',
+        headers: {
+          ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+          ...(options.headers || {}),
+        },
+      });
+      const retryJson = await retry.json().catch(() => ({ success: false, message: 'Request failed' }));
+      if (!retry.ok || retryJson.success === false) {
+        throw new Error(retryJson.message || `Request failed (${retry.status})`);
+      }
+      return retryJson as ApiEnvelope<T>;
+    }
+  }
+
+  const json = await res.json().catch(() => ({
+    success: false,
+    message: 'Unexpected response from API server',
+  }));
+
+  if (!res.ok || json.success === false) {
+    throw new Error(json.message || `Request failed (${res.status})`);
+  }
+
+  return json as ApiEnvelope<T>;
+}

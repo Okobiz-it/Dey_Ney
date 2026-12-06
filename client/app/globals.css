@@ -1,0 +1,206 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: #135D4F;
+  --brand-secondary: #1E7564;
+  --brand-deep: #0B3B32;
+  --surface: #FFFFFF;
+  --surface-warm: #E9ECEF;
+  --background: #F2F3F5;
+  --text-primary: #17202A;
+  --text-secondary: #535E6B;
+  --border: #D8DCE3;
+  --accent: #F3921F;
+  --accent-soft: #FEF4E6;
+  --danger: #C94B4B;
+  --success: #1F7A54;
+  --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring-bounce: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--text-primary);
+  font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(a:any-link, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Native top-layer <dialog> transitions per modern-web-guidance */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: var(--spring-ease);
+  transition-behavior: allow-discrete;
+}
+
+dialog[open] {
+  opacity: 1;
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    transform: translateY(10px) scale(0.97);
+  }
+  dialog[open] {
+    transform: translateY(0) scale(1);
+    @starting-style {
+      transform: translateY(12px) scale(0.96);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog {
+    transition-duration: 0.1s;
+  }
+}
+
+dialog::backdrop {
+  background-color: rgba(15, 29, 25, 0);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.25s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop {
+  background-color: rgba(15, 29, 25, 0.52);
+  backdrop-filter: blur(4px);
+  @starting-style {
+    background-color: rgba(15, 29, 25, 0);
+  }
+}
+
+/* Bangladeshi Nakshi-inspired architectural surface */
+.hero-canvas {
+  background:
+    radial-gradient(circle at 85% 18%, rgba(217, 154, 74, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 12% 85%, rgba(36, 124, 107, 0.45) 0%, transparent 50%),
+    linear-gradient(135deg, #0D4238 0%, #135D4F 52%, #1C705F 100%);
+}
+
+.nakshi-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(19, 93, 79, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(19, 93, 79, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Compositor-safe micro-interactions & reveal animations */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes gentleFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+@keyframes gentleFloatDelayed {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+@keyframes beaconPulse {
+  0%, 100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.15;
+    transform: scale(1.7);
+  }
+}
+
+.reveal-stagger {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-stagger {
+    animation: fadeSlideUp 0.55s var(--spring-ease) both;
+    animation-delay: calc(var(--stagger, 0) * 55ms);
+  }
+
+  .float-slow {
+    animation: gentleFloat 6s ease-in-out infinite;
+  }
+
+  .float-slow-alt {
+    animation: gentleFloatDelayed 7s ease-in-out infinite;
+  }
+
+  .beacon-ring {
+    animation: beaconPulse 2.4s ease-out infinite;
+  }
+
+  .card-lift {
+    transition: transform 0.35s ease-out, box-shadow 0.35s ease-out, border-color 0.25s ease;
+    transition-timing-function: var(--spring-bounce), ease-out, ease;
+  }
+
+  .card-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 30px -12px rgba(19, 93, 79, 0.16), 0 4px 10px -4px rgba(19, 93, 79, 0.08);
+  }
+}
+
+@supports not (animation-timing-function: linear(0, 1)) {
+  .card-lift {
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
