@@ -56,6 +56,7 @@ const productBaseSchema = z.object({
   subcategoryId: z.string().nullable().optional(),
   priceType: z.enum(['fixed', 'starting', 'on_request']).default('fixed'),
   price: z.number().min(0).nullable().optional(),
+  discountPercent: z.number().min(0).max(99).nullable().optional(),
   specifications: z.record(z.string().max(80), z.string().max(300)).optional(),
   images: z.array(productImageSchema).max(8).default([]),
   availability: z.enum(['in_stock', 'out_of_stock', 'made_to_order', 'discontinued']).default('in_stock'),
@@ -90,6 +91,7 @@ const publicSubmitSchema = z.object({
   listingType: z.enum(['sell', 'deal', 'donate']).default('sell'),
   priceType: z.enum(['fixed', 'starting', 'on_request']).default('fixed'),
   price: z.number().min(0).nullable().optional(),
+  discountPercent: z.number().min(0).max(99).nullable().optional(),
   availability: z.enum(['in_stock', 'out_of_stock', 'made_to_order', 'discontinued']).default('in_stock'),
   inventoryQuantity: z.number().int().min(0).nullable().optional(),
   specifications: z.record(z.string().max(80), z.string().max(300)).optional(),
@@ -372,7 +374,12 @@ router.get(
       filter.condition = condition;
     }
 
-    if (listingType && ['sell', 'deal', 'donate'].includes(listingType)) {
+    if (listingType === 'deal') {
+      filter.$and = [
+        ...(Array.isArray(filter.$and) ? filter.$and : []),
+        { $or: [{ listingType: 'deal' }, { discountPercent: { $gt: 0 } }] },
+      ];
+    } else if (listingType && ['sell', 'donate'].includes(listingType)) {
       filter.listingType = listingType;
     }
 
@@ -521,6 +528,7 @@ router.post(
       ownershipType: 'vendor',
       condition: body.condition,
       listingType: body.listingType,
+      discountPercent: body.listingType === 'donate' ? 0 : Math.min(99, Math.max(0, Number(body.discountPercent || 0))),
       priceType: body.listingType === 'donate' ? 'fixed' : body.priceType,
       price: finalPrice,
       currency: 'BDT',
@@ -845,6 +853,12 @@ router.patch(
     if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
     if (body.condition !== undefined) product.condition = body.condition;
     if (body.listingType !== undefined) product.listingType = body.listingType;
+    if (body.discountPercent !== undefined) {
+      product.discountPercent =
+        (body.listingType || product.listingType) === 'donate'
+          ? 0
+          : Math.min(99, Math.max(0, Number(body.discountPercent || 0)));
+    }
 
     if (body.submitForReview) {
       product.status = 'pending_review';
@@ -1048,6 +1062,7 @@ router.post(
       streetAddress: body.streetAddress ? sanitizePlainText(body.streetAddress, 300) : undefined,
       condition: body.condition,
       listingType: body.listingType,
+      discountPercent: body.listingType === 'donate' ? 0 : Math.min(99, Math.max(0, Number(body.discountPercent || 0))),
       isFeatured: body.isFeatured ?? false,
       isPromoted: body.isPromoted ?? false,
       status: shouldPublish ? 'approved' : 'draft',
@@ -1121,6 +1136,12 @@ router.patch(
     if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
     if (body.condition !== undefined) product.condition = body.condition;
     if (body.listingType !== undefined) product.listingType = body.listingType;
+    if (body.discountPercent !== undefined) {
+      product.discountPercent =
+        (body.listingType || product.listingType) === 'donate'
+          ? 0
+          : Math.min(99, Math.max(0, Number(body.discountPercent || 0)));
+    }
     if (body.status) {
       product.status = body.status as typeof product.status;
       if (body.status === 'approved' && !product.publishedAt) {

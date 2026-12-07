@@ -68,6 +68,9 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       ? String(initialProduct.price)
       : ''
   );
+  const [discountPercent, setDiscountPercent] = useState(
+    initialProduct?.discountPercent ? String(initialProduct.discountPercent) : ''
+  );
   const [availability, setAvailability] = useState(initialProduct?.availability || 'in_stock');
   const [inventoryQuantity, setInventoryQuantity] = useState(
     initialProduct?.inventoryQuantity !== null && initialProduct?.inventoryQuantity !== undefined
@@ -205,6 +208,10 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       listingType,
       priceType: listingType === 'donate' ? 'fixed' : priceType,
       price: listingType === 'donate' ? 0 : priceType === 'on_request' ? null : Number(price),
+      discountPercent:
+        listingType === 'donate' || priceType === 'on_request' || !discountPercent
+          ? 0
+          : Math.min(99, Math.max(0, Number(discountPercent))),
       availability,
       inventoryQuantity: inventoryQuantity !== '' ? Number(inventoryQuantity) : null,
       locationDivision,
@@ -656,6 +663,23 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   required={priceType !== 'on_request' && listingType !== 'donate'}
                   value={listingType === 'donate' ? '0' : priceType === 'on_request' ? '' : price}
                   onChange={(e) => setPrice(e.target.value)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="prod-discount" className="block text-xs font-semibold text-ink-primary">
+                  Discount % (Optional)
+                </label>
+                <input
+                  id="prod-discount"
+                  type="number"
+                  min={0}
+                  max={99}
+                  placeholder="e.g. 15"
+                  disabled={priceType === 'on_request' || listingType === 'donate'}
+                  value={listingType === 'donate' || priceType === 'on_request' ? '' : discountPercent}
+                  onChange={(e) => setDiscountPercent(e.target.value)}
                   className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
                 />
               </div>

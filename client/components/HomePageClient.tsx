@@ -49,7 +49,7 @@ export function HomePageClient({
     {
       title: t.quickCards.free,
       sub: t.quickCards.freeSub,
-      href: '/products?listingType=donate',
+      href: '/sell?listingType=donate',
       cardClass: 'bg-[#EFE6FD] border-[#DAC6F9] hover:border-[#7D3CCF]/50',
       iconWrap: 'bg-[#E2D0FA] text-[#6D2EC0]',
       Icon: Heart,

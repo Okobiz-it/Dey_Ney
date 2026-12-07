@@ -68,6 +68,7 @@ export interface IProduct extends Document {
   ownershipType: OwnershipType;
   priceType: PriceType;
   price?: number | null;
+  discountPercent?: number | null;
   currency: 'BDT';
   specifications: Map<string, string>;
   images: ProductImage[];
@@ -191,6 +192,7 @@ const productSchema = new Schema<IProduct>(
       default: 'sell',
       index: true,
     },
+    discountPercent: { type: Number, default: 0, min: 0, max: 99, index: true },
     sellerInfo: { type: sellerInfoSchema, default: null },
     submittedByVisitorId: { type: String, default: null, index: true },
     expiresAt: { type: Date, default: null },

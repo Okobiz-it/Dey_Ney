@@ -40,7 +40,7 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/products?listingType=donate" className="hover:text-white">
+              <Link href="/sell?listingType=donate" className="hover:text-white">
                 {t.footer.free}
               </Link>
             </li>

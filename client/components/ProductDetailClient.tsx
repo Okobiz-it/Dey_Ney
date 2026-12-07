@@ -395,9 +395,16 @@ export function ProductDetailClient({
           {/* Price & Callback Card */}
           <div className="rounded border border-border bg-surface p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2">
-              <p className={`text-2xl font-extrabold tabular-nums ${isFree ? 'text-purple-700' : 'text-brand-primary'}`}>
-                {isFree ? t.card.giveForFree : formatBdtPrice(product.price, product.priceType, lang)}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className={`text-2xl font-extrabold tabular-nums ${isFree ? 'text-purple-700' : 'text-brand-primary'}`}>
+                  {isFree ? t.card.giveForFree : formatBdtPrice(product.price, product.priceType, lang)}
+                </p>
+                {!isFree && typeof product.discountPercent === 'number' && product.discountPercent > 0 && (
+                  <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">
+                    -{product.discountPercent}%
+                  </span>
+                )}
+              </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {product.listingType === 'donate' && (
                   <img

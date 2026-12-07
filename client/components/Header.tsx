@@ -22,7 +22,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
     { href: '/products', label: t.nav.shop },
     { href: '/sell', label: t.nav.sell },
     { href: '/products?listingType=deal', label: t.nav.deals },
-    { href: '/products?listingType=donate', label: t.nav.donate },
+    { href: '/sell?listingType=donate', label: t.nav.donate },
   ];
 
   const [query, setQuery] = useState('');
@@ -117,7 +117,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
             <img
               src="/images/deyney-logo.png"
               alt="DeyNey — Buy. Sell. Share. Care."
-              className="h-9 w-auto object-contain sm:h-10"
+              className="h-11 w-auto object-contain sm:h-12"
             />
           </Link>
         </div>

@@ -122,13 +122,20 @@ export function ProductCard({
 
         <div className="mt-3.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span
-              className={`text-base font-extrabold tabular-nums ${
-                isFree ? 'text-purple-700' : 'text-brand-primary'
-              }`}
-            >
-              {priceDisplay}
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className={`text-base font-extrabold tabular-nums ${
+                  isFree ? 'text-purple-700' : 'text-brand-primary'
+                }`}
+              >
+                {priceDisplay}
+              </span>
+              {!isFree && typeof product.discountPercent === 'number' && product.discountPercent > 0 && (
+                <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                  -{product.discountPercent}%
+                </span>
+              )}
+            </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {product.listingType === 'donate' && <CsrDonateBadge />}
               {product.ownershipType === 'admin' && <AdminDnmBadge />}

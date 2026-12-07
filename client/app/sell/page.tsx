@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -28,8 +29,15 @@ interface FlatCategory extends CategoryItem {
   attributeSchema?: string[];
 }
 
-export default function PublicSellPage() {
+function PublicSellContent() {
   const { lang, t } = useLanguage();
+  const searchParams = useSearchParams();
+  const initialListingParam = searchParams.get('listingType');
+  const defaultType: ListingType =
+    initialListingParam === 'donate' || initialListingParam === 'deal' || initialListingParam === 'sell'
+      ? initialListingParam
+      : 'sell';
+
   const categoriesQuery = useQuery({
     queryKey: ['categories', 'sell-page'],
     queryFn: () =>
@@ -50,9 +58,22 @@ export default function PublicSellPage() {
   const [subcategoryId, setSubcategoryId] = useState('');
   const [childCategoryId, setChildCategoryId] = useState('');
   const [condition, setCondition] = useState<ProductCondition>('good');
-  const [listingType, setListingType] = useState<ListingType>('sell');
+  const [listingType, setListingType] = useState<ListingType>(defaultType);
   const [priceType, setPriceType] = useState<'fixed' | 'starting' | 'on_request'>('fixed');
-  const [price, setPrice] = useState('');
+  const [price, setPrice] = useState(defaultType === 'donate' ? '0' : '');
+  const [discountPercent, setDiscountPercent] = useState('');
+
+  useEffect(() => {
+    const paramType = searchParams.get('listingType');
+    if (paramType === 'donate') {
+      setListingType('donate');
+      setPriceType('fixed');
+      setPrice('0');
+      setDiscountPercent('');
+    } else if (paramType === 'deal' || paramType === 'sell') {
+      setListingType(paramType);
+    }
+  }, [searchParams]);
   const [availability, setAvailability] = useState<'in_stock' | 'made_to_order'>('in_stock');
   const [inventoryQuantity, setInventoryQuantity] = useState('1');
   const [shortDescription, setShortDescription] = useState('');
@@ -163,6 +184,10 @@ export default function PublicSellPage() {
           listingType,
           priceType: listingType === 'donate' ? 'fixed' : priceType,
           price: parsedPrice,
+          discountPercent:
+            listingType === 'donate' || priceType === 'on_request' || !discountPercent
+              ? 0
+              : Math.min(99, Math.max(0, Number(discountPercent))),
           availability,
           inventoryQuantity: inventoryQuantity !== '' ? Number(inventoryQuantity) : 1,
           shortDescription: shortDescription || undefined,
@@ -645,20 +670,37 @@ export default function PublicSellPage() {
                 </div>
 
                 {priceType !== 'on_request' && (
-                  <div>
-                    <label htmlFor="sell-price" className="block text-xs font-semibold text-ink-primary">
-                      {t.sell.priceBdt}
-                    </label>
-                    <input
-                      id="sell-price"
-                      type="number"
-                      min={0}
-                      required
-                      placeholder="4500"
-                      value={price}
-                      onChange={(e) => setPrice(e.target.value)}
-                      className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="sell-price" className="block text-xs font-semibold text-ink-primary">
+                        {t.sell.priceBdt}
+                      </label>
+                      <input
+                        id="sell-price"
+                        type="number"
+                        min={0}
+                        required
+                        placeholder="4500"
+                        value={price}
+                        onChange={(e) => setPrice(e.target.value)}
+                        className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="sell-discount" className="block text-xs font-semibold text-ink-primary">
+                        {lang === 'bn' ? 'ডিসকাউন্ট % (ঐচ্ছিক)' : 'Discount % (Optional)'}
+                      </label>
+                      <input
+                        id="sell-discount"
+                        type="number"
+                        min={0}
+                        max={99}
+                        placeholder="15"
+                        value={discountPercent}
+                        onChange={(e) => setDiscountPercent(e.target.value)}
+                        className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                      />
+                    </div>
                   </div>
                 )}
               </>
@@ -772,5 +814,19 @@ export default function PublicSellPage() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function PublicSellPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded border border-border bg-surface p-10 text-center text-sm text-ink-secondary">
+          Loading...
+        </div>
+      }
+    >
+      <PublicSellContent />
+    </Suspense>
   );
 }
