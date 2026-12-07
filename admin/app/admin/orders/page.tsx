@@ -17,6 +17,7 @@ import {
 import { PortalShell } from '@/components/PortalShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PaginationBar } from '@/components/PaginationBar';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { BD_DISTRICTS, formatBdt, portalFetch } from '@/lib/api';
 
 const ORDER_STATUS_STYLE: Record<string, string> = {
@@ -290,28 +291,29 @@ export default function AdminOrdersPage() {
             <div className="grid gap-4 md:grid-cols-3">
               <div>
                 <label className="block text-xs font-semibold text-ink-primary">Select Official Product (Optional)</label>
-                <select
+                <ScrollableSelect
                   value={form.productId}
-                  onChange={(e) => {
+                  onValueChange={(val) => {
                     const selected = (officialProductsQuery.data || []).find(
-                      (p) => String(p._id) === e.target.value
+                      (p) => String(p._id) === val
                     );
                     setForm((prev) => ({
                       ...prev,
-                      productId: e.target.value,
+                      productId: val,
                       productTitle: selected?.title || prev.productTitle,
                       unitPrice: selected?.price ? String(selected.price) : prev.unitPrice,
                     }));
                   }}
-                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-xs"
-                >
-                  <option value="">Custom Item</option>
-                  {(officialProductsQuery.data || []).map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.title} ({formatBdt(p.price, p.priceType)})
-                    </option>
-                  ))}
-                </select>
+                  className="mt-1.5"
+                  buttonClassName="min-h-[40px] bg-background text-xs"
+                  options={[
+                    { value: '', label: 'Custom Item' },
+                    ...(officialProductsQuery.data || []).map((p) => ({
+                      value: p._id,
+                      label: `${p.title} (${formatBdt(p.price, p.priceType)})`,
+                    })),
+                  ]}
+                />
               </div>
 
               <div>
@@ -372,29 +374,27 @@ export default function AdminOrdersPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink-primary">District *</label>
-                <select
+                <ScrollableSelect
                   value={form.customerDistrict}
-                  onChange={(e) => setForm({ ...form, customerDistrict: e.target.value })}
-                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-xs"
-                >
-                  {BD_DISTRICTS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(val) => setForm({ ...form, customerDistrict: val })}
+                  className="mt-1.5"
+                  buttonClassName="min-h-[40px] bg-background text-xs"
+                  options={BD_DISTRICTS.map((d) => ({ value: d, label: d }))}
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-ink-primary">Payment</label>
-                  <select
+                  <ScrollableSelect
                     value={form.paymentMethod}
-                    onChange={(e) => setForm({ ...form, paymentMethod: e.target.value as 'cod' | 'paid' })}
-                    className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-2 text-xs"
-                  >
-                    <option value="cod">COD</option>
-                    <option value="paid">Paid</option>
-                  </select>
+                    onValueChange={(val) => setForm({ ...form, paymentMethod: val as 'cod' | 'paid' })}
+                    className="mt-1.5"
+                    buttonClassName="min-h-[40px] bg-background px-2 text-xs"
+                    options={[
+                      { value: 'cod', label: 'COD' },
+                      { value: 'paid', label: 'Paid' },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-ink-primary">Weight (kg)</label>
@@ -464,22 +464,24 @@ export default function AdminOrdersPage() {
               className="min-h-[38px] w-full rounded-lg border border-border bg-background pl-8 pr-3 text-xs"
             />
           </div>
-          <select
+          <ScrollableSelect
             value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
+            onValueChange={(val) => {
+              setStatusFilter(val);
               setPage(1);
             }}
-            className="min-h-[38px] rounded-lg border border-border bg-background px-3 text-xs font-medium"
-          >
-            <option value="">All Order Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="packed">Packed</option>
-            <option value="dispatched">Dispatched</option>
-            <option value="delivered">Delivered</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+            className="w-48"
+            buttonClassName="min-h-[38px] bg-background text-xs font-medium"
+            options={[
+              { value: '', label: 'All Order Statuses' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'confirmed', label: 'Confirmed' },
+              { value: 'packed', label: 'Packed' },
+              { value: 'dispatched', label: 'Dispatched' },
+              { value: 'delivered', label: 'Delivered' },
+              { value: 'cancelled', label: 'Cancelled' },
+            ]}
+          />
         </div>
 
         {/* Orders Table */}
@@ -526,20 +528,22 @@ export default function AdminOrdersPage() {
                       </p>
                     </td>
                     <td className="p-3.5">
-                      <select
+                      <ScrollableSelect
                         value={o.status}
-                        onChange={(e) => void updateOrderStatus(o._id, e.target.value)}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold capitalize ${
+                        onValueChange={(val) => void updateOrderStatus(o._id, val)}
+                        className="w-32"
+                        buttonClassName={`min-h-[30px] px-2.5 py-1 text-[11px] font-bold capitalize ${
                           ORDER_STATUS_STYLE[o.status] || 'border-border bg-background'
                         }`}
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="packed">Packed</option>
-                        <option value="dispatched">Dispatched</option>
-                        <option value="delivered">Delivered</option>
-                        <option value="cancelled">Cancelled</option>
-                      </select>
+                        options={[
+                          { value: 'pending', label: 'Pending' },
+                          { value: 'confirmed', label: 'Confirmed' },
+                          { value: 'packed', label: 'Packed' },
+                          { value: 'dispatched', label: 'Dispatched' },
+                          { value: 'delivered', label: 'Delivered' },
+                          { value: 'cancelled', label: 'Cancelled' },
+                        ]}
+                      />
                     </td>
                     <td className="p-3.5">
                       {o.trackingCode ? (
@@ -632,15 +636,17 @@ export default function AdminOrdersPage() {
 
             <div>
               <label className="block text-xs font-semibold text-ink-primary">Courier Provider</label>
-              <select
+              <ScrollableSelect
                 value={dispatchProvider}
-                onChange={(e) => setDispatchProvider(e.target.value as 'auto' | 'steadfast' | 'pathao')}
-                className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-xs font-medium"
-              >
-                <option value="auto">Auto (Default Configured Provider)</option>
-                <option value="steadfast">Steadfast Courier</option>
-                <option value="pathao">Pathao Courier</option>
-              </select>
+                onValueChange={(val) => setDispatchProvider(val as 'auto' | 'steadfast' | 'pathao')}
+                className="mt-1.5"
+                buttonClassName="min-h-[40px] bg-background text-xs font-medium"
+                options={[
+                  { value: 'auto', label: 'Auto (Default Configured Provider)' },
+                  { value: 'steadfast', label: 'Steadfast Courier' },
+                  { value: 'pathao', label: 'Pathao Courier' },
+                ]}
+              />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

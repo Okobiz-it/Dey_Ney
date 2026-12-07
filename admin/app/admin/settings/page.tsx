@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Globe, MapPin, Save, ShieldCheck } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { BD_DIVISION_NAMES, BD_DIVISIONS, portalFetch } from '@/lib/api';
 
 export default function AdminSettingsPage() {
@@ -126,10 +127,9 @@ export default function AdminSettingsPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-ink-primary">Default Division</label>
-                    <select
+                    <ScrollableSelect
                       value={selectedDivision}
-                      onChange={(e) => {
-                        const nextDiv = e.target.value;
+                      onValueChange={(nextDiv) => {
                         const firstDist = (BD_DIVISIONS[nextDiv] || ['Dhaka'])[0];
                         setSettings({
                           ...settings,
@@ -137,29 +137,19 @@ export default function AdminSettingsPage() {
                           defaultDistrict: firstDist,
                         });
                       }}
-                      className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                    >
-                      {BD_DIVISION_NAMES.map((div) => (
-                        <option key={div} value={div}>
-                          {div}
-                        </option>
-                      ))}
-                    </select>
+                      options={BD_DIVISION_NAMES.map((div) => ({ value: div, label: div }))}
+                      className="mt-1.5"
+                    />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-ink-primary">Default District</label>
-                    <select
+                    <ScrollableSelect
                       value={settings.defaultDistrict || districtOptions[0]}
-                      onChange={(e) => setSettings({ ...settings, defaultDistrict: e.target.value })}
-                      className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                    >
-                      {districtOptions.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
+                      onValueChange={(val) => setSettings({ ...settings, defaultDistrict: val })}
+                      options={districtOptions.map((d) => ({ value: d, label: d }))}
+                      className="mt-1.5"
+                    />
                   </div>
                 </div>
 

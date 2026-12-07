@@ -15,6 +15,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { BD_DIVISION_NAMES, BD_DIVISIONS, getDivisionForDistrict, portalFetch, resolveAssetUrl } from '@/lib/api';
+import { ScrollableSelect } from './ScrollableSelect';
 
 interface CategoryOption {
   _id: string;
@@ -364,66 +365,58 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 <label htmlFor="prod-cat" className="block text-xs font-semibold text-ink-primary">
                   Category *
                 </label>
-                <select
+                <ScrollableSelect
                   id="prod-cat"
                   required
                   value={categoryId}
-                  onChange={(e) => {
-                    setCategoryId(e.target.value);
+                  onValueChange={(val) => {
+                    setCategoryId(val);
                     setSubcategoryId('');
                     setChildCategoryId('');
                   }}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="">Select category</option>
-                  {parentCats.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select category"
+                  options={[
+                    { value: '', label: 'Select category' },
+                    ...parentCats.map((c) => ({ value: c._id, label: c.name })),
+                  ]}
+                  className="mt-1.5"
+                />
               </div>
 
               <div>
                 <label htmlFor="prod-subcat" className="block text-xs font-semibold text-ink-primary">
                   Subcategory
                 </label>
-                <select
+                <ScrollableSelect
                   id="prod-subcat"
                   value={subcategoryId}
-                  onChange={(e) => {
-                    setSubcategoryId(e.target.value);
+                  onValueChange={(val) => {
+                    setSubcategoryId(val);
                     setChildCategoryId('');
                   }}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="">None</option>
-                  {subCats.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: 'None' },
+                    ...subCats.map((c) => ({ value: c._id, label: c.name })),
+                  ]}
+                  className="mt-1.5"
+                />
               </div>
 
               <div>
                 <label htmlFor="prod-childcat" className="block text-xs font-semibold text-ink-primary">
                   Child Category
                 </label>
-                <select
+                <ScrollableSelect
                   id="prod-childcat"
                   disabled={childCats.length === 0}
                   value={childCategoryId}
-                  onChange={(e) => setChildCategoryId(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="">{childCats.length === 0 ? 'No child categories' : 'None'}</option>
-                  {childCats.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(val) => setChildCategoryId(val)}
+                  options={[
+                    { value: '', label: childCats.length === 0 ? 'No child categories' : 'None' },
+                    ...childCats.map((c) => ({ value: c._id, label: c.name })),
+                  ]}
+                  className="mt-1.5"
+                />
               </div>
             </div>
 
@@ -432,41 +425,33 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 <label htmlFor="prod-division" className="block text-xs font-semibold text-ink-primary">
                   Division *
                 </label>
-                <select
+                <ScrollableSelect
                   id="prod-division"
                   value={locationDivision}
-                  onChange={(e) => {
-                    const nextDiv = e.target.value;
+                  onValueChange={(nextDiv) => {
                     setLocationDivision(nextDiv);
                     const firstDist = (BD_DIVISIONS[nextDiv] || ['Dhaka'])[0];
                     setLocationDistrict(firstDist);
                   }}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  {BD_DIVISION_NAMES.map((div) => (
-                    <option key={div} value={div}>
-                      {div}
-                    </option>
-                  ))}
-                </select>
+                  options={BD_DIVISION_NAMES.map((div) => ({ value: div, label: div }))}
+                  className="mt-1.5"
+                />
               </div>
 
               <div>
                 <label htmlFor="prod-district" className="block text-xs font-semibold text-ink-primary">
                   District *
                 </label>
-                <select
+                <ScrollableSelect
                   id="prod-district"
                   value={locationDistrict}
-                  onChange={(e) => setLocationDistrict(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  {(BD_DIVISIONS[locationDivision] || BD_DIVISIONS.Dhaka).map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(val) => setLocationDistrict(val)}
+                  options={(BD_DIVISIONS[locationDivision] || BD_DIVISIONS.Dhaka).map((d) => ({
+                    value: d,
+                    label: d,
+                  }))}
+                  className="mt-1.5"
+                />
               </div>
 
               <div>
@@ -488,41 +473,45 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 <label htmlFor="prod-condition" className="block text-xs font-semibold text-ink-primary">
                   Product Condition
                 </label>
-                <select
+                <ScrollableSelect
                   id="prod-condition"
                   value={condition}
-                  onChange={(e) => setCondition(e.target.value as any)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="new">Brand New</option>
-                  <option value="like_new">Used – Like New</option>
-                  <option value="good">Used – Good</option>
-                  <option value="fair">Used – Fair</option>
-                  <option value="used">Used</option>
-                </select>
+                  onValueChange={(val) => setCondition(val as any)}
+                  className="mt-1.5"
+                  buttonClassName="min-h-[42px] bg-background"
+                  options={[
+                    { value: 'new', label: 'Brand New' },
+                    { value: 'like_new', label: 'Used – Like New' },
+                    { value: 'good', label: 'Used – Good' },
+                    { value: 'fair', label: 'Used – Fair' },
+                    { value: 'used', label: 'Used' },
+                  ]}
+                />
               </div>
 
               <div>
                 <label htmlFor="prod-listingtype" className="block text-xs font-semibold text-ink-primary">
                   Listing Type
                 </label>
-                <select
+                <ScrollableSelect
                   id="prod-listingtype"
                   value={listingType}
-                  onChange={(e) => {
-                    const val = e.target.value as 'sell' | 'deal' | 'donate';
-                    setListingType(val);
-                    if (val === 'donate') {
+                  onValueChange={(val) => {
+                    const nextVal = val as 'sell' | 'deal' | 'donate';
+                    setListingType(nextVal);
+                    if (nextVal === 'donate') {
                       setPriceType('fixed');
                       setPrice('0');
                     }
                   }}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="sell">Sell Product</option>
-                  <option value="deal">Great Deal / Discounted</option>
-                  <option value="donate">Give for Free (Donate)</option>
-                </select>
+                  className="mt-1.5"
+                  buttonClassName="min-h-[42px] bg-background"
+                  options={[
+                    { value: 'sell', label: 'Sell Product' },
+                    { value: 'deal', label: 'Great Deal / Discounted' },
+                    { value: 'donate', label: 'Give for Free (Donate)' },
+                  ]}
+                />
               </div>
             </div>
           </section>
@@ -641,16 +630,18 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 <label htmlFor="prod-pricetype" className="block text-xs font-semibold text-ink-primary">
                   Pricing Model
                 </label>
-                <select
+                <ScrollableSelect
                   id="prod-pricetype"
                   value={priceType}
-                  onChange={(e) => setPriceType(e.target.value as any)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="fixed">Fixed Price (৳)</option>
-                  <option value="starting">Starting Price (From ৳)</option>
-                  <option value="on_request">Price on Request</option>
-                </select>
+                  onValueChange={(val) => setPriceType(val as any)}
+                  className="mt-1.5"
+                  buttonClassName="min-h-[42px] bg-background"
+                  options={[
+                    { value: 'fixed', label: 'Fixed Price (৳)' },
+                    { value: 'starting', label: 'Starting Price (From ৳)' },
+                    { value: 'on_request', label: 'Price on Request' },
+                  ]}
+                />
               </div>
 
               <div>
@@ -673,17 +664,19 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 <label htmlFor="prod-avail" className="block text-xs font-semibold text-ink-primary">
                   Availability
                 </label>
-                <select
+                <ScrollableSelect
                   id="prod-avail"
                   value={availability}
-                  onChange={(e) => setAvailability(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="in_stock">In Stock</option>
-                  <option value="made_to_order">Made to Order</option>
-                  <option value="out_of_stock">Out of Stock</option>
-                  <option value="discontinued">Discontinued</option>
-                </select>
+                  onValueChange={setAvailability}
+                  className="mt-1.5"
+                  buttonClassName="min-h-[42px] bg-background"
+                  options={[
+                    { value: 'in_stock', label: 'In Stock' },
+                    { value: 'made_to_order', label: 'Made to Order' },
+                    { value: 'out_of_stock', label: 'Out of Stock' },
+                    { value: 'discontinued', label: 'Discontinued' },
+                  ]}
+                />
               </div>
 
               <div>

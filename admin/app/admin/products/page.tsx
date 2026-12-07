@@ -7,6 +7,7 @@ import { Eye, EyeOff, Pencil, Plus, RotateCcw, Search, Star, Trash2 } from 'luci
 import { PortalShell } from '@/components/PortalShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PaginationBar } from '@/components/PaginationBar';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { formatBdt, portalFetch, resolveAssetUrl } from '@/lib/api';
 
 const STATUS_BADGE: Record<string, string> = {
@@ -96,33 +97,37 @@ export default function AdminProductsPage() {
               className="min-h-[38px] w-full rounded border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
             />
           </div>
-          <select
+          <ScrollableSelect
             value={ownership}
-            onChange={(e) => {
-              setOwnership(e.target.value);
+            onValueChange={(val) => {
+              setOwnership(val);
               setPage(1);
             }}
-            className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium"
-          >
-            <option value="">All Owners</option>
-            <option value="vendor">Community Sellers</option>
-            <option value="admin">DeyNey Official</option>
-          </select>
-          <select
+            className="w-44"
+            buttonClassName="min-h-[38px] bg-background text-xs font-medium"
+            options={[
+              { value: '', label: 'All Owners' },
+              { value: 'vendor', label: 'Community Sellers' },
+              { value: 'admin', label: 'DeyNey Official' },
+            ]}
+          />
+          <ScrollableSelect
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
+            onValueChange={(val) => {
+              setStatus(val);
               setPage(1);
             }}
-            className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium"
-          >
-            <option value="">All Statuses</option>
-            <option value="approved">Approved</option>
-            <option value="pending_review">Pending Review</option>
-            <option value="rejected">Rejected</option>
-            <option value="suspended">Unlisted</option>
-            <option value="archived">Archived</option>
-          </select>
+            className="w-44"
+            buttonClassName="min-h-[38px] bg-background text-xs font-medium"
+            options={[
+              { value: '', label: 'All Statuses' },
+              { value: 'approved', label: 'Approved' },
+              { value: 'pending_review', label: 'Pending Review' },
+              { value: 'rejected', label: 'Rejected' },
+              { value: 'suspended', label: 'Unlisted' },
+              { value: 'archived', label: 'Archived' },
+            ]}
+          />
         </div>
 
         <div className="portal-table-wrap rounded border border-border bg-surface shadow-sm">

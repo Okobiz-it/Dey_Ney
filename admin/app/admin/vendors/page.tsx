@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PortalShell } from '@/components/PortalShell';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { portalFetch } from '@/lib/api';
 
 export default function AdminVendorsPage() {
@@ -44,17 +45,19 @@ export default function AdminVendorsPage() {
             onChange={(e) => setQ(e.target.value)}
             className="min-h-[38px] flex-1 min-w-[200px] rounded border border-border bg-background px-3"
           />
-          <select
+          <ScrollableSelect
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[38px] rounded border border-border bg-background px-3"
-          >
-            <option value="">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="active">Active</option>
-            <option value="suspended">Suspended</option>
-            <option value="rejected">Rejected</option>
-          </select>
+            onValueChange={setStatusFilter}
+            className="w-40"
+            buttonClassName="min-h-[38px] bg-background text-sm"
+            options={[
+              { value: '', label: 'All Statuses' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'active', label: 'Active' },
+              { value: 'suspended', label: 'Suspended' },
+              { value: 'rejected', label: 'Rejected' },
+            ]}
+          />
         </div>
 
         {msg && <div className="rounded bg-emerald-50 p-3 text-xs text-emerald-900">{msg}</div>}

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { portalFetch, resolveAssetUrl } from '@/lib/api';
 
 interface CategoryItem {
@@ -502,41 +503,33 @@ export default function AdminCategoriesPage() {
 
             <div>
               <label className="block text-xs font-semibold text-ink-primary">Parent Placement</label>
-              <select
+              <ScrollableSelect
                 value={parentId}
-                onChange={(e) => setParentId(e.target.value)}
-                className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-xs font-medium focus:border-brand-primary focus:outline-none"
-              >
-                <option value="">None — Top-Level Category</option>
-                {topLevel.length > 0 && (
-                  <optgroup label="Under Main Category (Creates Subcategory)">
-                    {topLevel
-                      .filter((p) => String(p._id) !== editingId)
-                      .map((p) => (
-                        <option key={p._id} value={p._id}>
-                          ↳ {p.name}
-                        </option>
-                      ))}
-                  </optgroup>
-                )}
-                {subcategories.length > 0 && (
-                  <optgroup label="Under Subcategory (Creates Child Category)">
-                    {subcategories
-                      .filter(
-                        (sub) => String(sub._id) !== editingId && String(sub.parentId) !== editingId
-                      )
-                      .map((sub) => {
-                        const parentName = sub.parentId ? byId.get(String(sub.parentId))?.name : '';
-                        return (
-                          <option key={sub._id} value={sub._id}>
-                            {parentName ? `${parentName} → ` : ''}
-                            {sub.name}
-                          </option>
-                        );
-                      })}
-                  </optgroup>
-                )}
-              </select>
+                onValueChange={(val) => setParentId(val)}
+                options={[
+                  { value: '', label: 'None — Top-Level Category' },
+                  ...topLevel
+                    .filter((p) => String(p._id) !== editingId)
+                    .map((p) => ({
+                      value: p._id,
+                      label: `↳ ${p.name}`,
+                      group: 'Under Main Category (Creates Subcategory)',
+                    })),
+                  ...subcategories
+                    .filter(
+                      (sub) => String(sub._id) !== editingId && String(sub.parentId) !== editingId
+                    )
+                    .map((sub) => {
+                      const parentName = sub.parentId ? byId.get(String(sub.parentId))?.name : '';
+                      return {
+                        value: sub._id,
+                        label: `${parentName ? `${parentName} → ` : ''}${sub.name}`,
+                        group: 'Under Subcategory (Creates Child Category)',
+                      };
+                    }),
+                ]}
+                className="mt-1.5"
+              />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

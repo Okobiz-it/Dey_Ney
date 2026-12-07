@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Flag, MessageSquare, Phone, Search, User } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { PaginationBar } from '@/components/PaginationBar';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { portalFetch, resolveAssetUrl } from '@/lib/api';
 
 const INQ_BADGE: Record<string, string> = {
@@ -74,33 +75,37 @@ export default function AdminInquiriesPage() {
             />
           </div>
 
-          <select
+          <ScrollableSelect
             value={entryType}
-            onChange={(e) => {
-              setEntryType(e.target.value);
+            onValueChange={(val) => {
+              setEntryType(val);
               setPage(1);
             }}
-            className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium"
-          >
-            <option value="">All Types</option>
-            <option value="inquiry">Inquiries Only</option>
-            <option value="report">Seller Reports Only</option>
-          </select>
+            className="w-44"
+            buttonClassName="min-h-[38px] bg-background text-xs font-medium"
+            options={[
+              { value: '', label: 'All Types' },
+              { value: 'inquiry', label: 'Inquiries Only' },
+              { value: 'report', label: 'Seller Reports Only' },
+            ]}
+          />
 
-          <select
+          <ScrollableSelect
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
+            onValueChange={(val) => {
+              setStatus(val);
               setPage(1);
             }}
-            className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium"
-          >
-            <option value="">All Statuses</option>
-            <option value="new">New</option>
-            <option value="replied">Replied</option>
-            <option value="closed">Closed</option>
-            <option value="spam">Spam</option>
-          </select>
+            className="w-40"
+            buttonClassName="min-h-[38px] bg-background text-xs font-medium"
+            options={[
+              { value: '', label: 'All Statuses' },
+              { value: 'new', label: 'New' },
+              { value: 'replied', label: 'Replied' },
+              { value: 'closed', label: 'Closed' },
+              { value: 'spam', label: 'Spam' },
+            ]}
+          />
         </div>
 
         {items.length === 0 ? (

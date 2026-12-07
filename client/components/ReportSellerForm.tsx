@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CheckCircle2, Flag, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 
 const REPORT_REASONS = [
   'Fraud / Scam Attempt',
@@ -179,18 +180,14 @@ export function ReportSellerCard({
             <label htmlFor="rep-reason" className="block text-xs font-semibold text-ink-primary">
               {lang === 'bn' ? 'রিপোর্টের কারণ *' : 'Report Reason *'}
             </label>
-            <select
+            <ScrollableSelect
               id="rep-reason"
               value={reportReason}
-              onChange={(e) => setReportReason(e.target.value)}
-              className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
-            >
-              {REPORT_REASONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+              onValueChange={setReportReason}
+              className="mt-1"
+              buttonClassName="min-h-[38px] bg-background text-xs"
+              options={REPORT_REASONS.map((r) => ({ value: r, label: r }))}
+            />
           </div>
 
           <div>

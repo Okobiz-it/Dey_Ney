@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { BD_DISTRICTS, portalFetch } from '@/lib/api';
 
 export default function VendorProfilePage() {
@@ -74,15 +75,13 @@ export default function VendorProfilePage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="block text-xs font-semibold">District</label>
-                <select
+                <ScrollableSelect
                   value={form.district || 'Dhaka'}
-                  onChange={(e) => setForm({ ...form, district: e.target.value })}
-                  className="mt-1 min-h-[40px] w-full rounded-lg border border-border bg-background px-3"
-                >
-                  {BD_DISTRICTS.map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
+                  onValueChange={(val) => setForm({ ...form, district: val })}
+                  className="mt-1"
+                  buttonClassName="min-h-[40px] bg-background text-sm"
+                  options={BD_DISTRICTS.map((d) => ({ value: d, label: d }))}
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold">Area</label>

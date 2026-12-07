@@ -21,6 +21,7 @@ import {
   resolveAssetUrl,
 } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { CategoryItem, ListingType, ProductCondition, ProductImageItem } from '@/types/marketplace';
 
 interface FlatCategory extends CategoryItem {
@@ -319,41 +320,35 @@ export default function PublicSellPage() {
                 <label htmlFor="sell-division" className="block text-xs font-semibold text-ink-primary">
                   {lang === 'bn' ? 'বিভাগ *' : 'Division *'}
                 </label>
-                <select
+                <ScrollableSelect
                   id="sell-division"
                   value={locationDivision}
-                  onChange={(e) => {
-                    const nextDiv = e.target.value;
+                  onValueChange={(nextDiv) => {
                     setLocationDivision(nextDiv);
                     const firstDist = (BD_DIVISIONS[nextDiv] || ['Dhaka'])[0];
                     setLocationDistrict(firstDist);
                   }}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  {BD_DIVISION_NAMES.map((div) => (
-                    <option key={div} value={div}>
-                      {div}
-                    </option>
-                  ))}
-                </select>
+                  className="mt-1"
+                  buttonClassName="min-h-[40px] bg-background text-sm"
+                  options={BD_DIVISION_NAMES.map((div) => ({ value: div, label: div }))}
+                />
               </div>
 
               <div>
                 <label htmlFor="sell-district" className="block text-xs font-semibold text-ink-primary">
                   {lang === 'bn' ? 'জেলা *' : 'District *'}
                 </label>
-                <select
+                <ScrollableSelect
                   id="sell-district"
                   value={locationDistrict}
-                  onChange={(e) => setLocationDistrict(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  {(BD_DIVISIONS[locationDivision] || BD_DIVISIONS.Dhaka).map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setLocationDistrict}
+                  className="mt-1"
+                  buttonClassName="min-h-[40px] bg-background text-sm"
+                  options={(BD_DIVISIONS[locationDivision] || BD_DIVISIONS.Dhaka).map((d) => ({
+                    value: d,
+                    label: d,
+                  }))}
+                />
               </div>
 
               <div>
@@ -413,24 +408,26 @@ export default function PublicSellPage() {
                 <label htmlFor="sell-cat" className="block text-xs font-semibold text-ink-primary">
                   {t.sell.category}
                 </label>
-                <select
+                <ScrollableSelect
                   id="sell-cat"
                   required
                   value={categoryId}
-                  onChange={(e) => {
-                    setCategoryId(e.target.value);
+                  onValueChange={(val) => {
+                    setCategoryId(val);
                     setSubcategoryId('');
                     setChildCategoryId('');
                   }}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="">{t.sell.selectCategory}</option>
-                  {topCats.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {lang === 'bn' && c.nameBn ? c.nameBn : c.name}
-                    </option>
-                  ))}
-                </select>
+                  className="mt-1"
+                  buttonClassName="min-h-[40px] bg-background text-sm"
+                  placeholder={t.sell.selectCategory}
+                  options={[
+                    { value: '', label: t.sell.selectCategory },
+                    ...topCats.map((c) => ({
+                      value: c._id,
+                      label: lang === 'bn' && c.nameBn ? c.nameBn : c.name,
+                    })),
+                  ]}
+                />
               </div>
 
               {subcategories.length > 0 && (
@@ -438,22 +435,23 @@ export default function PublicSellPage() {
                   <label htmlFor="sell-subcat" className="block text-xs font-semibold text-ink-primary">
                     {t.sell.subcategory}
                   </label>
-                  <select
+                  <ScrollableSelect
                     id="sell-subcat"
                     value={subcategoryId}
-                    onChange={(e) => {
-                      setSubcategoryId(e.target.value);
+                    onValueChange={(val) => {
+                      setSubcategoryId(val);
                       setChildCategoryId('');
                     }}
-                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                  >
-                    <option value="">All in {selectedCat?.name}</option>
-                    {subcategories.map((sub) => (
-                      <option key={sub._id} value={sub._id}>
-                        {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
-                      </option>
-                    ))}
-                  </select>
+                    className="mt-1"
+                    buttonClassName="min-h-[40px] bg-background text-sm"
+                    options={[
+                      { value: '', label: `All in ${selectedCat?.name}` },
+                      ...subcategories.map((sub) => ({
+                        value: sub._id,
+                        label: lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name,
+                      })),
+                    ]}
+                  />
                 </div>
               )}
 
@@ -462,19 +460,20 @@ export default function PublicSellPage() {
                   <label htmlFor="sell-childcat" className="block text-xs font-semibold text-ink-primary">
                     {lang === 'bn' ? 'চাইল্ড ক্যাটাগরি (ঐচ্ছিক)' : 'Child Category (Optional)'}
                   </label>
-                  <select
+                  <ScrollableSelect
                     id="sell-childcat"
                     value={childCategoryId}
-                    onChange={(e) => setChildCategoryId(e.target.value)}
-                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                  >
-                    <option value="">{lang === 'bn' ? 'সবগুলো' : 'All'}</option>
-                    {childCategories.map((child) => (
-                      <option key={child._id} value={child._id}>
-                        {lang === 'bn' && child.nameBn ? child.nameBn : child.name}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={setChildCategoryId}
+                    className="mt-1"
+                    buttonClassName="min-h-[40px] bg-background text-sm"
+                    options={[
+                      { value: '', label: lang === 'bn' ? 'সবগুলো' : 'All' },
+                      ...childCategories.map((child) => ({
+                        value: child._id,
+                        label: lang === 'bn' && child.nameBn ? child.nameBn : child.name,
+                      })),
+                    ]}
+                  />
                 </div>
               )}
 
@@ -482,18 +481,20 @@ export default function PublicSellPage() {
                 <label htmlFor="sell-condition" className="block text-xs font-semibold text-ink-primary">
                   {t.sell.condition}
                 </label>
-                <select
+                <ScrollableSelect
                   id="sell-condition"
                   value={condition}
-                  onChange={(e) => setCondition(e.target.value as ProductCondition)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="new">Brand New</option>
-                  <option value="like_new">Used – Like New</option>
-                  <option value="good">Used – Good</option>
-                  <option value="fair">Used – Fair</option>
-                  <option value="used">Used</option>
-                </select>
+                  onValueChange={(val) => setCondition(val as ProductCondition)}
+                  className="mt-1"
+                  buttonClassName="min-h-[40px] bg-background text-sm"
+                  options={[
+                    { value: 'new', label: 'Brand New' },
+                    { value: 'like_new', label: 'Used – Like New' },
+                    { value: 'good', label: 'Used – Good' },
+                    { value: 'fair', label: 'Used – Fair' },
+                    { value: 'used', label: 'Used' },
+                  ]}
+                />
               </div>
 
               <div className="sm:col-span-2">
@@ -591,23 +592,25 @@ export default function PublicSellPage() {
               <label htmlFor="sell-type" className="block text-xs font-semibold text-ink-primary">
                 {t.sell.listingType}
               </label>
-              <select
+              <ScrollableSelect
                 id="sell-type"
                 value={listingType}
-                onChange={(e) => {
-                  const val = e.target.value as ListingType;
-                  setListingType(val);
-                  if (val === 'donate') {
+                onValueChange={(val) => {
+                  const nextVal = val as ListingType;
+                  setListingType(nextVal);
+                  if (nextVal === 'donate') {
                     setPriceType('fixed');
                     setPrice('0');
                   }
                 }}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              >
-                <option value="sell">Sell Product</option>
-                <option value="deal">Great Deal / Discounted</option>
-                <option value="donate">Give for Free (Donate)</option>
-              </select>
+                className="mt-1"
+                buttonClassName="min-h-[40px] bg-background text-sm"
+                options={[
+                  { value: 'sell', label: 'Sell Product' },
+                  { value: 'deal', label: 'Great Deal / Discounted' },
+                  { value: 'donate', label: 'Give for Free (Donate)' },
+                ]}
+              />
             </div>
 
             {listingType !== 'donate' && (
@@ -616,16 +619,20 @@ export default function PublicSellPage() {
                   <label htmlFor="sell-pricetype" className="block text-xs font-semibold text-ink-primary">
                     {t.sell.pricingOption}
                   </label>
-                  <select
+                  <ScrollableSelect
                     id="sell-pricetype"
                     value={priceType}
-                    onChange={(e) => setPriceType(e.target.value as 'fixed' | 'starting' | 'on_request')}
-                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                  >
-                    <option value="fixed">Fixed Price (৳)</option>
-                    <option value="starting">Starting Price (From ৳)</option>
-                    <option value="on_request">Negotiable / Price on Request</option>
-                  </select>
+                    onValueChange={(val) =>
+                      setPriceType(val as 'fixed' | 'starting' | 'on_request')
+                    }
+                    className="mt-1"
+                    buttonClassName="min-h-[40px] bg-background text-sm"
+                    options={[
+                      { value: 'fixed', label: 'Fixed Price (৳)' },
+                      { value: 'starting', label: 'Starting Price (From ৳)' },
+                      { value: 'on_request', label: 'Negotiable / Price on Request' },
+                    ]}
+                  />
                 </div>
 
                 {priceType !== 'on_request' && (
@@ -653,15 +660,19 @@ export default function PublicSellPage() {
                 <label htmlFor="sell-avail" className="block text-xs font-semibold text-ink-primary">
                   {lang === 'bn' ? 'স্টক অবস্থা' : 'Availability'}
                 </label>
-                <select
+                <ScrollableSelect
                   id="sell-avail"
                   value={availability}
-                  onChange={(e) => setAvailability(e.target.value as 'in_stock' | 'made_to_order')}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-2.5 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="in_stock">In Stock</option>
-                  <option value="made_to_order">Made to Order</option>
-                </select>
+                  onValueChange={(val) =>
+                    setAvailability(val as 'in_stock' | 'made_to_order')
+                  }
+                  className="mt-1"
+                  buttonClassName="min-h-[40px] bg-background px-2.5 text-sm"
+                  options={[
+                    { value: 'in_stock', label: 'In Stock' },
+                    { value: 'made_to_order', label: 'Made to Order' },
+                  ]}
+                />
               </div>
 
               <div>

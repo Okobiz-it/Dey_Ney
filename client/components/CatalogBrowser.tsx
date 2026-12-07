@@ -18,6 +18,7 @@ import { CategoryItem, ProductItem } from '@/types/marketplace';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { EmptySearchIllustration } from '@/components/VectorArt';
 import { LocationPickerModal } from '@/components/LocationPickerModal';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { trackEvent } from '@/lib/tracker';
 import { useLanguage } from '@/lib/i18n';
 
@@ -853,23 +854,25 @@ export function CatalogBrowser({
             <label htmlFor="catalog-sort" className="visually-hidden">
               Sort listings
             </label>
-            <select
+            <ScrollableSelect
               id="catalog-sort"
+              ariaLabel="Sort listings"
               value={sort}
-              onChange={(e) => {
-                const val = e.target.value;
+              onValueChange={(val) => {
                 setSort(val);
                 trackEvent({ eventType: 'sort_changed', metadata: { sort: val } });
                 applyFiltersToUrl({ sort: val });
               }}
-              className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium text-ink-primary focus:border-brand-primary focus:outline-none sm:text-sm"
-            >
-              <option value="newest">{t.catalog.sortNewest}</option>
-              <option value="popularity">{t.catalog.sortPopular}</option>
-              <option value="price_asc">{t.catalog.sortPriceAsc}</option>
-              <option value="price_desc">{t.catalog.sortPriceDesc}</option>
-              {q && <option value="relevance">{t.catalog.sortRelevance}</option>}
-            </select>
+              className="w-44 sm:w-48"
+              buttonClassName="min-h-[38px] bg-background text-xs font-medium sm:text-sm"
+              options={[
+                { value: 'newest', label: t.catalog.sortNewest },
+                { value: 'popularity', label: t.catalog.sortPopular },
+                { value: 'price_asc', label: t.catalog.sortPriceAsc },
+                { value: 'price_desc', label: t.catalog.sortPriceDesc },
+                ...(q ? [{ value: 'relevance', label: t.catalog.sortRelevance }] : []),
+              ]}
+            />
           </div>
         </div>
 

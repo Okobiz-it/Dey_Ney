@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PortalShell } from '@/components/PortalShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { formatBdt, portalFetch } from '@/lib/api';
 
 export default function VendorProductsPage() {
@@ -64,18 +65,20 @@ export default function VendorProductsPage() {
             onChange={(e) => setQ(e.target.value)}
             className="min-h-[38px] flex-1 min-w-[200px] rounded-lg border border-border bg-background px-3 text-sm"
           />
-          <select
+          <ScrollableSelect
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[38px] rounded-lg border border-border bg-background px-3 text-sm"
-          >
-            <option value="">All Statuses</option>
-            <option value="draft">Draft</option>
-            <option value="pending_review">Pending Review</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-            <option value="archived">Archived</option>
-          </select>
+            onValueChange={setStatusFilter}
+            className="w-44"
+            buttonClassName="min-h-[38px] bg-background text-sm"
+            options={[
+              { value: '', label: 'All Statuses' },
+              { value: 'draft', label: 'Draft' },
+              { value: 'pending_review', label: 'Pending Review' },
+              { value: 'approved', label: 'Approved' },
+              { value: 'rejected', label: 'Rejected' },
+              { value: 'archived', label: 'Archived' },
+            ]}
+          />
         </div>
 
         {actionMsg && (

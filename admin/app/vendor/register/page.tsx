@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { BD_DISTRICTS, portalFetch } from '@/lib/api';
 import { PortalAuthArtwork, PortalLogoMark } from '@/components/PortalArt';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 
 export default function VendorRegisterPage() {
   const [form, setForm] = useState({
@@ -179,18 +180,14 @@ export default function VendorRegisterPage() {
                 <label htmlFor="r-district" className="block text-xs font-semibold">
                   District *
                 </label>
-                <select
+                <ScrollableSelect
                   id="r-district"
                   value={form.district}
-                  onChange={(e) => setForm({ ...form, district: e.target.value })}
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-border bg-background px-3 text-sm"
-                >
-                  {BD_DISTRICTS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(val) => setForm({ ...form, district: val })}
+                  className="mt-1"
+                  buttonClassName="min-h-[42px] bg-background text-sm"
+                  options={BD_DISTRICTS.map((d) => ({ value: d, label: d }))}
+                />
               </div>
               <div>
                 <label htmlFor="r-area" className="block text-xs font-semibold">
