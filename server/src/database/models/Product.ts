@@ -92,7 +92,9 @@ export interface IProduct extends Document {
   isFeatured: boolean;
   isPromoted: boolean;
   deliveryAvailable: boolean;
+  locationDivision?: string;
   locationDistrict?: string;
+  streetAddress?: string;
   condition: ProductCondition;
   listingType: ListingType;
   sellerInfo?: SellerInfo | null;
@@ -174,7 +176,9 @@ const productSchema = new Schema<IProduct>(
     isFeatured: { type: Boolean, default: false, index: true },
     isPromoted: { type: Boolean, default: false },
     deliveryAvailable: { type: Boolean, default: true },
+    locationDivision: { type: String, trim: true, index: true },
     locationDistrict: { type: String, trim: true, index: true },
+    streetAddress: { type: String, trim: true, maxlength: 300 },
     condition: {
       type: String,
       enum: ['new', 'like_new', 'good', 'fair', 'used'],

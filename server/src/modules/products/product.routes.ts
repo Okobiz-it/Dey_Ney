@@ -23,6 +23,7 @@ import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse'
 import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText, slugify } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 import { deleteStoredImage } from '../uploads/storageAdapter';
+import { BD_DIVISIONS, BD_DIVISION_NAMES, getDivisionForDistrict } from '../../utils/bdLocations';
 
 function activePublicFilter(): Record<string, unknown> {
   return {
@@ -64,7 +65,9 @@ const productBaseSchema = z.object({
   seoTitle: z.string().max(160).optional(),
   seoDescription: z.string().max(320).optional(),
   deliveryAvailable: z.boolean().default(true),
+  locationDivision: z.string().max(80).optional(),
   locationDistrict: z.string().max(80).optional(),
+  streetAddress: z.string().max(300).optional(),
   condition: z.enum(['new', 'like_new', 'good', 'fair', 'used']).default('new'),
   listingType: z.enum(['sell', 'deal', 'donate']).default('sell'),
   submitForReview: z.boolean().optional(),
@@ -95,7 +98,9 @@ const publicSubmitSchema = z.object({
   description: z.string().min(10).max(10000),
   images: z.array(productImageSchema).min(1, 'At least one product photo is required').max(3, 'Maximum 3 photos allowed'),
   deliveryAvailable: z.boolean().default(true),
+  locationDivision: z.string().min(2).max(80).optional(),
   locationDistrict: z.string().min(2).max(80).default('Dhaka'),
+  streetAddress: z.string().max(300).optional(),
 });
 
 async function generateUniqueProductSlug(title: string, excludeId?: string): Promise<string> {
@@ -192,18 +197,57 @@ router.get(
     const [grouped, total] = await Promise.all([
       ProductModel.aggregate([
         { $match: { ...basePublic, locationDistrict: { $exists: true, $ne: '' } } },
-        { $group: { _id: '$locationDistrict', count: { $sum: 1 } } },
-        { $sort: { _id: 1 } },
+        {
+          $group: {
+            _id: {
+              division: '$locationDivision',
+              district: '$locationDistrict',
+            },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { '_id.district': 1 } },
       ]),
       ProductModel.countDocuments(basePublic),
     ]);
 
-    const locations = grouped.map((g) => ({
-      district: String(g._id),
-      count: Number(g.count),
-    }));
+    const districtCounts = new Map<string, number>();
+    const divisionMap = new Map<string, Map<string, number>>();
+    for (const div of BD_DIVISION_NAMES) {
+      divisionMap.set(div, new Map());
+    }
 
-    return sendSuccess(res, { total, locations }, 'Available locations retrieved');
+    for (const g of grouped) {
+      const dist = String(g._id?.district || '').trim();
+      if (!dist) continue;
+      const count = Number(g.count);
+      districtCounts.set(dist, (districtCounts.get(dist) || 0) + count);
+      const div = String(g._id?.division || '').trim() || getDivisionForDistrict(dist);
+      if (!divisionMap.has(div)) divisionMap.set(div, new Map());
+      const distMap = divisionMap.get(div)!;
+      distMap.set(dist, (distMap.get(dist) || 0) + count);
+    }
+
+    const divisions = BD_DIVISION_NAMES.map((divName) => {
+      const distMap = divisionMap.get(divName) || new Map<string, number>();
+      const allDistricts = Array.from(new Set([...(BD_DIVISIONS[divName] || []), ...distMap.keys()]));
+      const districts = allDistricts.map((d) => ({
+        district: d,
+        count: distMap.get(d) || 0,
+      }));
+      const divCount = districts.reduce((sum, d) => sum + d.count, 0);
+      return {
+        division: divName,
+        count: divCount,
+        districts,
+      };
+    });
+
+    const locations = Array.from(districtCounts.entries())
+      .map(([district, count]) => ({ district, count }))
+      .sort((a, b) => a.district.localeCompare(b.district));
+
+    return sendSuccess(res, { total, divisions, locations }, 'Available locations retrieved');
   })
 );
 
@@ -245,6 +289,7 @@ router.get(
     const categoryParam = typeof req.query.category === 'string' ? req.query.category.trim() : '';
     const vendorParam = typeof req.query.vendor === 'string' ? req.query.vendor.trim() : '';
     const availability = typeof req.query.availability === 'string' ? req.query.availability.trim() : '';
+    const division = typeof req.query.division === 'string' ? sanitizePlainText(req.query.division, 80) : '';
     const district = typeof req.query.district === 'string' ? sanitizePlainText(req.query.district, 80) : '';
     const priceType = typeof req.query.priceType === 'string' ? req.query.priceType.trim() : '';
     const ownershipType = typeof req.query.ownershipType === 'string' ? req.query.ownershipType.trim() : '';
@@ -296,6 +341,19 @@ router.get(
 
     if (availability && ['in_stock', 'out_of_stock', 'made_to_order'].includes(availability)) {
       filter.availability = availability;
+    }
+
+    if (division && !district) {
+      const divDistricts = BD_DIVISIONS[division] || [];
+      filter.$and = [
+        ...((filter.$and as unknown[]) || []),
+        {
+          $or: [
+            { locationDivision: new RegExp(`^${escapeRegex(division)}$`, 'i') },
+            ...(divDistricts.length > 0 ? [{ locationDistrict: { $in: divDistricts } }] : []),
+          ],
+        },
+      ];
     }
 
     if (district) {
@@ -474,7 +532,12 @@ router.post(
       availability: body.availability || 'in_stock',
       inventoryQuantity: body.inventoryQuantity ?? 1,
       deliveryAvailable: body.deliveryAvailable,
+      locationDivision: sanitizePlainText(
+        body.locationDivision || getDivisionForDistrict(body.locationDistrict),
+        80
+      ),
       locationDistrict: sanitizePlainText(body.locationDistrict, 80),
+      streetAddress: body.streetAddress ? sanitizePlainText(body.streetAddress, 300) : undefined,
       sellerInfo: {
         name: sanitizePlainText(body.sellerName, 120),
         mobile: normalizeBdPhone(body.sellerMobile),
@@ -777,7 +840,9 @@ router.patch(
     if (body.seoTitle !== undefined) product.seoTitle = sanitizePlainText(body.seoTitle, 160);
     if (body.seoDescription !== undefined) product.seoDescription = sanitizePlainText(body.seoDescription, 320);
     if (body.deliveryAvailable !== undefined) product.deliveryAvailable = body.deliveryAvailable;
+    if (body.locationDivision !== undefined) product.locationDivision = sanitizePlainText(body.locationDivision, 80);
     if (body.locationDistrict !== undefined) product.locationDistrict = sanitizePlainText(body.locationDistrict, 80);
+    if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
     if (body.condition !== undefined) product.condition = body.condition;
     if (body.listingType !== undefined) product.listingType = body.listingType;
 
@@ -975,7 +1040,12 @@ router.post(
       seoTitle: body.seoTitle ? sanitizePlainText(body.seoTitle, 160) : undefined,
       seoDescription: body.seoDescription ? sanitizePlainText(body.seoDescription, 320) : undefined,
       deliveryAvailable: body.deliveryAvailable,
+      locationDivision: sanitizePlainText(
+        body.locationDivision || getDivisionForDistrict(body.locationDistrict),
+        80
+      ),
       locationDistrict: body.locationDistrict || 'Dhaka',
+      streetAddress: body.streetAddress ? sanitizePlainText(body.streetAddress, 300) : undefined,
       condition: body.condition,
       listingType: body.listingType,
       isFeatured: body.isFeatured ?? false,
@@ -1046,7 +1116,9 @@ router.patch(
     if (body.isFeatured !== undefined) product.isFeatured = body.isFeatured;
     if (body.isPromoted !== undefined) product.isPromoted = body.isPromoted;
     if (body.deliveryAvailable !== undefined) product.deliveryAvailable = body.deliveryAvailable;
+    if (body.locationDivision !== undefined) product.locationDivision = sanitizePlainText(body.locationDivision, 80);
     if (body.locationDistrict !== undefined) product.locationDistrict = sanitizePlainText(body.locationDistrict, 80);
+    if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
     if (body.condition !== undefined) product.condition = body.condition;
     if (body.listingType !== undefined) product.listingType = body.listingType;
     if (body.status) {

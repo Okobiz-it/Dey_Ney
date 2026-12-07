@@ -13,7 +13,13 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react';
-import { API_BASE_URL, apiFetch, BD_DISTRICTS, resolveAssetUrl } from '@/lib/api';
+import {
+  API_BASE_URL,
+  apiFetch,
+  BD_DIVISION_NAMES,
+  BD_DIVISIONS,
+  resolveAssetUrl,
+} from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { CategoryItem, ListingType, ProductCondition, ProductImageItem } from '@/types/marketplace';
 
@@ -33,7 +39,9 @@ export default function PublicSellPage() {
   const [sellerMobile, setSellerMobile] = useState('');
   const [sellerWhatsapp, setSellerWhatsapp] = useState('');
   const [sellerEmail, setSellerEmail] = useState('');
+  const [locationDivision, setLocationDivision] = useState('Dhaka');
   const [locationDistrict, setLocationDistrict] = useState('Dhaka');
+  const [streetAddress, setStreetAddress] = useState('');
 
   const [title, setTitle] = useState('');
   const [titleBn, setTitleBn] = useState('');
@@ -143,7 +151,9 @@ export default function PublicSellPage() {
           sellerMobile,
           sellerWhatsapp: sellerWhatsapp || sellerMobile,
           sellerEmail,
+          locationDivision,
           locationDistrict,
+          streetAddress: streetAddress || undefined,
           title,
           titleBn: titleBn || undefined,
           categoryId,
@@ -204,28 +214,26 @@ export default function PublicSellPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="rounded border border-border bg-surface p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-ink-primary">
-              <Tag className="h-6 w-6 text-brand-primary" aria-hidden="true" />
-              {t.sell.heading}
-            </h1>
-            <p className="mt-1 text-xs text-ink-secondary sm:text-sm">{t.sell.subheading}</p>
-          </div>
+    <div className="w-full space-y-5">
+      {/* Header + 2-Month Auto-Unlist Warning */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className="rounded border border-border bg-surface p-5 shadow-sm lg:col-span-7">
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-ink-primary">
+            <Tag className="h-6 w-6 text-brand-primary" aria-hidden="true" />
+            {t.sell.heading}
+          </h1>
+          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">{t.sell.subheading}</p>
         </div>
-      </div>
 
-      {/* Auto-unlist after 2 months warning */}
-      <div
-        role="note"
-        className="flex items-start gap-3 rounded border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-sm"
-      >
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
-        <div className="text-xs leading-relaxed">
-          <p className="font-bold">{t.sell.expiryWarningTitle}</p>
-          <p className="mt-0.5 text-amber-900">{t.sell.expiryWarningBody}</p>
+        <div
+          role="note"
+          className="flex items-start gap-3 rounded border border-amber-300 bg-amber-50 p-5 text-amber-950 shadow-sm lg:col-span-5"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+          <div className="text-xs leading-relaxed">
+            <p className="font-bold">{t.sell.expiryWarningTitle}</p>
+            <p className="mt-0.5 text-amber-900">{t.sell.expiryWarningBody}</p>
+          </div>
         </div>
       </div>
 
@@ -236,216 +244,348 @@ export default function PublicSellPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Section 1: Seller Contact Details (WhatsApp only, Messenger removed) */}
-        <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
-          <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
-            {t.sell.step1}
-          </h2>
+      <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-12">
+        {/* Left Main Form (8 cols) */}
+        <div className="space-y-6 lg:col-span-8">
+          {/* Section 1: Seller Contact & Address */}
+          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+            <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
+              {t.sell.step1}
+            </h2>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="sell-name" className="block text-xs font-semibold text-ink-primary">
-                {t.sell.nameLabel}
-              </label>
-              <input
-                id="sell-name"
-                type="text"
-                required
-                placeholder="e.g. Tariqul Islam"
-                value={sellerName}
-                onChange={(e) => setSellerName(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="sell-mobile" className="block text-xs font-semibold text-ink-primary">
-                {t.sell.mobileLabel}
-              </label>
-              <input
-                id="sell-mobile"
-                type="tel"
-                required
-                placeholder="017XXXXXXXX"
-                value={sellerMobile}
-                onChange={(e) => setSellerMobile(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="sell-whatsapp" className="block text-xs font-semibold text-ink-primary">
-                {t.sell.whatsappLabel}
-              </label>
-              <input
-                id="sell-whatsapp"
-                type="tel"
-                required
-                placeholder="017XXXXXXXX"
-                value={sellerWhatsapp}
-                onChange={(e) => setSellerWhatsapp(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="sell-district" className="block text-xs font-semibold text-ink-primary">
-                {t.sell.districtLabel}
-              </label>
-              <select
-                id="sell-district"
-                value={locationDistrict}
-                onChange={(e) => setLocationDistrict(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              >
-                {BD_DISTRICTS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label htmlFor="sell-email" className="block text-xs font-semibold text-ink-primary">
-                {t.sell.emailLabel}
-              </label>
-              <input
-                id="sell-email"
-                type="email"
-                placeholder="you@example.com"
-                value={sellerEmail}
-                onChange={(e) => setSellerEmail(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Section 2: Aligned Product Details */}
-        <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
-          <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
-            {t.sell.step2}
-          </h2>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="sell-title" className="block text-xs font-semibold text-ink-primary">
-                {t.sell.productName}
-              </label>
-              <input
-                id="sell-title"
-                type="text"
-                required
-                minLength={3}
-                placeholder="e.g. Samsung Galaxy A54 5G (8/128GB)"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="sell-title-bn" className="block text-xs font-semibold text-ink-primary">
-                {lang === 'bn' ? 'বাংলা নাম (ঐচ্ছিক)' : 'Bangla Title (Optional)'}
-              </label>
-              <input
-                id="sell-title-bn"
-                type="text"
-                placeholder="যেমন: জামদানি শাড়ি"
-                value={titleBn}
-                onChange={(e) => setTitleBn(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="sell-cat" className="block text-xs font-semibold text-ink-primary">
-                {t.sell.category}
-              </label>
-              <select
-                id="sell-cat"
-                required
-                value={categoryId}
-                onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  setSubcategoryId('');
-                  setChildCategoryId('');
-                }}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              >
-                <option value="">{t.sell.selectCategory}</option>
-                {topCats.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {lang === 'bn' && c.nameBn ? c.nameBn : c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {subcategories.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="sell-subcat" className="block text-xs font-semibold text-ink-primary">
-                  {t.sell.subcategory}
+                <label htmlFor="sell-name" className="block text-xs font-semibold text-ink-primary">
+                  {t.sell.nameLabel}
+                </label>
+                <input
+                  id="sell-name"
+                  type="text"
+                  required
+                  placeholder="e.g. Tariqul Islam"
+                  value={sellerName}
+                  onChange={(e) => setSellerName(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sell-mobile" className="block text-xs font-semibold text-ink-primary">
+                  {t.sell.mobileLabel}
+                </label>
+                <input
+                  id="sell-mobile"
+                  type="tel"
+                  required
+                  placeholder="017XXXXXXXX"
+                  value={sellerMobile}
+                  onChange={(e) => setSellerMobile(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sell-whatsapp" className="block text-xs font-semibold text-ink-primary">
+                  {t.sell.whatsappLabel}
+                </label>
+                <input
+                  id="sell-whatsapp"
+                  type="tel"
+                  required
+                  placeholder="017XXXXXXXX"
+                  value={sellerWhatsapp}
+                  onChange={(e) => setSellerWhatsapp(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sell-email" className="block text-xs font-semibold text-ink-primary">
+                  {t.sell.emailLabel}
+                </label>
+                <input
+                  id="sell-email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={sellerEmail}
+                  onChange={(e) => setSellerEmail(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="sell-division" className="block text-xs font-semibold text-ink-primary">
+                  {lang === 'bn' ? 'বিভাগ *' : 'Division *'}
                 </label>
                 <select
-                  id="sell-subcat"
-                  value={subcategoryId}
+                  id="sell-division"
+                  value={locationDivision}
                   onChange={(e) => {
-                    setSubcategoryId(e.target.value);
+                    const nextDiv = e.target.value;
+                    setLocationDivision(nextDiv);
+                    const firstDist = (BD_DIVISIONS[nextDiv] || ['Dhaka'])[0];
+                    setLocationDistrict(firstDist);
+                  }}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  {BD_DIVISION_NAMES.map((div) => (
+                    <option key={div} value={div}>
+                      {div}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sell-district" className="block text-xs font-semibold text-ink-primary">
+                  {lang === 'bn' ? 'জেলা *' : 'District *'}
+                </label>
+                <select
+                  id="sell-district"
+                  value={locationDistrict}
+                  onChange={(e) => setLocationDistrict(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  {(BD_DIVISIONS[locationDivision] || BD_DIVISIONS.Dhaka).map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sell-street" className="block text-xs font-semibold text-ink-primary">
+                  {lang === 'bn' ? 'সড়ক / ঠিকানা' : 'Street Address'}
+                </label>
+                <input
+                  id="sell-street"
+                  type="text"
+                  placeholder={lang === 'bn' ? 'বাড়ি, রোড, এলাকা' : 'House, Road, Area'}
+                  value={streetAddress}
+                  onChange={(e) => setStreetAddress(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Section 2: Product Information & Specs */}
+          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+            <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
+              {t.sell.step2}
+            </h2>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="sell-title" className="block text-xs font-semibold text-ink-primary">
+                  {t.sell.productName}
+                </label>
+                <input
+                  id="sell-title"
+                  type="text"
+                  required
+                  minLength={3}
+                  placeholder="e.g. Samsung Galaxy A54 5G (8/128GB)"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sell-title-bn" className="block text-xs font-semibold text-ink-primary">
+                  {lang === 'bn' ? 'বাংলা নাম (ঐচ্ছিক)' : 'Bangla Title (Optional)'}
+                </label>
+                <input
+                  id="sell-title-bn"
+                  type="text"
+                  placeholder="যেমন: জামদানি শাড়ি"
+                  value={titleBn}
+                  onChange={(e) => setTitleBn(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sell-cat" className="block text-xs font-semibold text-ink-primary">
+                  {t.sell.category}
+                </label>
+                <select
+                  id="sell-cat"
+                  required
+                  value={categoryId}
+                  onChange={(e) => {
+                    setCategoryId(e.target.value);
+                    setSubcategoryId('');
                     setChildCategoryId('');
                   }}
                   className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
                 >
-                  <option value="">All in {selectedCat?.name}</option>
-                  {subcategories.map((sub) => (
-                    <option key={sub._id} value={sub._id}>
-                      {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
+                  <option value="">{t.sell.selectCategory}</option>
+                  {topCats.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {lang === 'bn' && c.nameBn ? c.nameBn : c.name}
                     </option>
                   ))}
                 </select>
               </div>
-            )}
 
-            {childCategories.length > 0 && (
+              {subcategories.length > 0 && (
+                <div>
+                  <label htmlFor="sell-subcat" className="block text-xs font-semibold text-ink-primary">
+                    {t.sell.subcategory}
+                  </label>
+                  <select
+                    id="sell-subcat"
+                    value={subcategoryId}
+                    onChange={(e) => {
+                      setSubcategoryId(e.target.value);
+                      setChildCategoryId('');
+                    }}
+                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  >
+                    <option value="">All in {selectedCat?.name}</option>
+                    {subcategories.map((sub) => (
+                      <option key={sub._id} value={sub._id}>
+                        {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {childCategories.length > 0 && (
+                <div>
+                  <label htmlFor="sell-childcat" className="block text-xs font-semibold text-ink-primary">
+                    {lang === 'bn' ? 'চাইল্ড ক্যাটাগরি (ঐচ্ছিক)' : 'Child Category (Optional)'}
+                  </label>
+                  <select
+                    id="sell-childcat"
+                    value={childCategoryId}
+                    onChange={(e) => setChildCategoryId(e.target.value)}
+                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  >
+                    <option value="">{lang === 'bn' ? 'সবগুলো' : 'All'}</option>
+                    {childCategories.map((child) => (
+                      <option key={child._id} value={child._id}>
+                        {lang === 'bn' && child.nameBn ? child.nameBn : child.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
-                <label htmlFor="sell-childcat" className="block text-xs font-semibold text-ink-primary">
-                  {lang === 'bn' ? 'চাইল্ড ক্যাটাগরি (ঐচ্ছিক)' : 'Child Category (Optional)'}
+                <label htmlFor="sell-condition" className="block text-xs font-semibold text-ink-primary">
+                  {t.sell.condition}
                 </label>
                 <select
-                  id="sell-childcat"
-                  value={childCategoryId}
-                  onChange={(e) => setChildCategoryId(e.target.value)}
+                  id="sell-condition"
+                  value={condition}
+                  onChange={(e) => setCondition(e.target.value as ProductCondition)}
                   className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
                 >
-                  <option value="">{lang === 'bn' ? 'সবগুলো' : 'All'}</option>
-                  {childCategories.map((child) => (
-                    <option key={child._id} value={child._id}>
-                      {lang === 'bn' && child.nameBn ? child.nameBn : child.name}
-                    </option>
-                  ))}
+                  <option value="new">Brand New</option>
+                  <option value="like_new">Used – Like New</option>
+                  <option value="good">Used – Good</option>
+                  <option value="fair">Used – Fair</option>
+                  <option value="used">Used</option>
                 </select>
               </div>
-            )}
 
-            <div>
-              <label htmlFor="sell-condition" className="block text-xs font-semibold text-ink-primary">
-                {t.sell.condition}
-              </label>
-              <select
-                id="sell-condition"
-                value={condition}
-                onChange={(e) => setCondition(e.target.value as ProductCondition)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              >
-                <option value="new">Brand New</option>
-                <option value="like_new">Used – Like New</option>
-                <option value="good">Used – Good</option>
-                <option value="fair">Used – Fair</option>
-                <option value="used">Used</option>
-              </select>
+              <div className="sm:col-span-2">
+                <label htmlFor="sell-short" className="block text-xs font-semibold text-ink-primary">
+                  {lang === 'bn' ? 'সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)' : 'Short Summary (Optional)'}
+                </label>
+                <input
+                  id="sell-short"
+                  type="text"
+                  maxLength={400}
+                  placeholder="One-line highlight of the product..."
+                  value={shortDescription}
+                  onChange={(e) => setShortDescription(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="sell-desc" className="block text-xs font-semibold text-ink-primary">
+                  {t.sell.description}
+                </label>
+                <textarea
+                  id="sell-desc"
+                  rows={5}
+                  required
+                  minLength={10}
+                  placeholder="Describe condition, brand, features, usage history, and meetup/delivery details..."
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="mt-1 w-full rounded border border-border bg-background p-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              {/* Specifications */}
+              <div className="space-y-2.5 sm:col-span-2 border-t border-border pt-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-ink-primary">
+                    {lang === 'bn' ? 'পণ্যের বৈশিষ্ট্য (ঐচ্ছিক)' : 'Specifications (Optional)'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSpecs((prev) => [...prev, { key: '', value: '' }])}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add Attribute
+                  </button>
+                </div>
+                {specs.map((row, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Attribute (e.g. Brand, Material)"
+                      value={row.key}
+                      onChange={(e) =>
+                        setSpecs((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
+                        )
+                      }
+                      className="col-span-5 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Value (e.g. Samsung, Cotton)"
+                      value={row.value}
+                      onChange={(e) =>
+                        setSpecs((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
+                        )
+                      }
+                      className="col-span-6 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Remove specification"
+                      onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
+                      className="col-span-1 flex items-center justify-center rounded border border-border text-danger hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
+          </section>
+        </div>
+
+        {/* Right Sidebar (4 cols): Pricing, Photos, Submit */}
+        <div className="space-y-6 lg:col-span-4">
+          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+            <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
+              {lang === 'bn' ? 'মূল্য ও স্টক' : 'Pricing & Availability'}
+            </h2>
 
             <div>
               <label htmlFor="sell-type" className="block text-xs font-semibold text-ink-primary">
@@ -508,190 +648,107 @@ export default function PublicSellPage() {
               </>
             )}
 
-            <div>
-              <label htmlFor="sell-avail" className="block text-xs font-semibold text-ink-primary">
-                {lang === 'bn' ? 'স্টক অবস্থা' : 'Availability'}
-              </label>
-              <select
-                id="sell-avail"
-                value={availability}
-                onChange={(e) => setAvailability(e.target.value as 'in_stock' | 'made_to_order')}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              >
-                <option value="in_stock">In Stock</option>
-                <option value="made_to_order">Made to Order</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="sell-qty" className="block text-xs font-semibold text-ink-primary">
-                {lang === 'bn' ? 'পরিমাণ (ঐচ্ছিক)' : 'Quantity / Stock (Optional)'}
-              </label>
-              <input
-                id="sell-qty"
-                type="number"
-                min={1}
-                value={inventoryQuantity}
-                onChange={(e) => setInventoryQuantity(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label htmlFor="sell-short" className="block text-xs font-semibold text-ink-primary">
-                {lang === 'bn' ? 'সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)' : 'Short Summary (Optional)'}
-              </label>
-              <input
-                id="sell-short"
-                type="text"
-                maxLength={400}
-                placeholder="One-line highlight of the product..."
-                value={shortDescription}
-                onChange={(e) => setShortDescription(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label htmlFor="sell-desc" className="block text-xs font-semibold text-ink-primary">
-                {t.sell.description}
-              </label>
-              <textarea
-                id="sell-desc"
-                rows={4}
-                required
-                minLength={10}
-                placeholder="Describe condition, brand, features, usage history, and meetup/delivery details..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="mt-1 w-full rounded border border-border bg-background p-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            {/* Specifications */}
-            <div className="space-y-2.5 sm:col-span-2 border-t border-border pt-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-ink-primary">
-                  {lang === 'bn' ? 'পণ্যের বৈশিষ্ট্য (ঐচ্ছিক)' : 'Specifications (Optional)'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSpecs((prev) => [...prev, { key: '', value: '' }])}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="sell-avail" className="block text-xs font-semibold text-ink-primary">
+                  {lang === 'bn' ? 'স্টক অবস্থা' : 'Availability'}
+                </label>
+                <select
+                  id="sell-avail"
+                  value={availability}
+                  onChange={(e) => setAvailability(e.target.value as 'in_stock' | 'made_to_order')}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-2.5 text-sm focus:border-brand-primary focus:outline-none"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add Attribute
-                </button>
+                  <option value="in_stock">In Stock</option>
+                  <option value="made_to_order">Made to Order</option>
+                </select>
               </div>
-              {specs.map((row, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-2">
-                  <input
-                    type="text"
-                    placeholder="Attribute (e.g. Brand, Material)"
-                    value={row.key}
-                    onChange={(e) =>
-                      setSpecs((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
-                      )
-                    }
-                    className="col-span-5 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Value (e.g. Samsung, Cotton)"
-                    value={row.value}
-                    onChange={(e) =>
-                      setSpecs((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
-                      )
-                    }
-                    className="col-span-6 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Remove specification"
-                    onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
-                    className="col-span-1 flex items-center justify-center rounded border border-border text-danger hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
+
+              <div>
+                <label htmlFor="sell-qty" className="block text-xs font-semibold text-ink-primary">
+                  {lang === 'bn' ? 'পরিমাণ' : 'Quantity'}
+                </label>
+                <input
+                  id="sell-qty"
+                  type="number"
+                  min={1}
+                  value={inventoryQuantity}
+                  onChange={(e) => setInventoryQuantity(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-2.5 text-sm focus:border-brand-primary focus:outline-none"
+                />
+              </div>
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
+              <input
+                type="checkbox"
+                checked={deliveryAvailable}
+                onChange={(e) => setDeliveryAvailable(e.target.checked)}
+                className="h-4 w-4 rounded accent-brand-primary"
+              />
+              {t.sell.deliveryAvailable}
+            </label>
+          </section>
+
+          {/* Section 3: Product Images */}
+          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-2.5">
+              <h2 className="text-sm font-bold text-ink-primary">{t.sell.step3}</h2>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-brand-primary px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-secondary">
+                {uploading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{uploading ? t.sell.uploading : t.sell.addPhotos}</span>
                 <input
-                  type="checkbox"
-                  checked={deliveryAvailable}
-                  onChange={(e) => setDeliveryAvailable(e.target.checked)}
-                  className="h-4 w-4 rounded accent-brand-primary"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={uploading || images.length >= 3}
+                  onChange={(e) => void handleImageUpload(e.target.files)}
+                  className="hidden"
                 />
-                {t.sell.deliveryAvailable}
               </label>
             </div>
-          </div>
-        </section>
 
-        {/* Section 3: Product Images */}
-        <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-border pb-2.5">
-            <h2 className="text-base font-bold text-ink-primary">{t.sell.step3}</h2>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-brand-primary px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-secondary">
-              {uploading ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <ImagePlus className="h-4 w-4" aria-hidden="true" />
-              )}
-              <span>{uploading ? t.sell.uploading : t.sell.addPhotos}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                disabled={uploading || images.length >= 3}
-                onChange={(e) => void handleImageUpload(e.target.files)}
-                className="hidden"
-              />
-            </label>
-          </div>
-
-          {images.length === 0 ? (
-            <p className="rounded border border-dashed border-border bg-background p-8 text-center text-xs text-ink-secondary">
-              {t.sell.photoHint}
-            </p>
-          ) : (
-            <div className="grid grid-cols-3 gap-3">
-              {images.map((img, i) => (
-                <div
-                  key={`${img.url}-${i}`}
-                  className="group relative aspect-square overflow-hidden rounded border border-border bg-surface-warm"
-                >
-                  <img
-                    src={resolveAssetUrl(img.variants?.thumb || img.url)}
-                    alt={`Upload ${i + 1}`}
-                    className="h-full w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
-                    aria-label="Remove image"
-                    className="absolute right-1.5 top-1.5 rounded bg-black/70 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
+            {images.length === 0 ? (
+              <p className="rounded border border-dashed border-border bg-background p-6 text-center text-xs text-ink-secondary">
+                {t.sell.photoHint}
+              </p>
+            ) : (
+              <div className="grid grid-cols-3 gap-2.5">
+                {images.map((img, i) => (
+                  <div
+                    key={`${img.url}-${i}`}
+                    className="group relative aspect-square overflow-hidden rounded border border-border bg-surface-warm"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+                    <img
+                      src={resolveAssetUrl(img.variants?.thumb || img.url)}
+                      alt={`Upload ${i + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
+                      aria-label="Remove image"
+                      className="absolute right-1 top-1 rounded bg-black/70 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
 
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={submitting || uploading}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded bg-brand-primary px-8 text-sm font-bold text-white shadow hover:bg-brand-secondary disabled:opacity-50"
-          >
-            {submitting ? t.sell.submitting : t.sell.submitBtn}
-          </button>
+            <button
+              type="submit"
+              disabled={submitting || uploading}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-brand-primary px-6 text-sm font-bold text-white shadow hover:bg-brand-secondary disabled:opacity-50"
+            >
+              {submitting ? t.sell.submitting : t.sell.submitBtn}
+            </button>
+          </section>
         </div>
       </form>
     </div>

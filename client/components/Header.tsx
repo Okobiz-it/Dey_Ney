@@ -26,6 +26,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
   ];
 
   const [query, setQuery] = useState('');
+  const [selectedDivision, setSelectedDivision] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState('');
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<{
@@ -70,9 +71,13 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const submitSearch = (term: string, districtOverride?: string) => {
+  const submitSearch = (
+    term: string,
+    locOverride?: { division: string; district: string }
+  ) => {
     const clean = term.trim();
-    const dist = districtOverride !== undefined ? districtOverride : selectedDistrict;
+    const div = locOverride !== undefined ? locOverride.division : selectedDivision;
+    const dist = locOverride !== undefined ? locOverride.district : selectedDistrict;
     setShowDropdown(false);
     const params = new URLSearchParams();
     if (clean) {
@@ -80,9 +85,8 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
       trackEvent({ eventType: 'search', searchQuery: clean, sourceSection: 'header' });
       params.set('q', clean);
     }
-    if (dist) {
-      params.set('district', dist);
-    }
+    if (div) params.set('division', div);
+    if (dist) params.set('district', dist);
     const qs = params.toString();
     router.push(qs ? `/products?${qs}` : '/products');
   };
@@ -145,8 +149,8 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
               className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-border bg-surface-warm px-2.5 text-xs font-semibold text-ink-primary transition-colors hover:border-brand-primary"
             >
               <MapPin className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-              <span className="max-w-[92px] truncate">
-                {selectedDistrict || t.nav.allBangladesh}
+              <span className="max-w-[110px] truncate">
+                {selectedDistrict || selectedDivision || t.nav.allBangladesh}
               </span>
               <ChevronDown className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
             </button>
@@ -414,11 +418,13 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
 
       <LocationPickerModal
         open={locationModalOpen}
+        selectedDivision={selectedDivision}
         selectedDistrict={selectedDistrict}
-        onSelect={(dist) => {
-          setSelectedDistrict(dist);
+        onSelect={(loc) => {
+          setSelectedDivision(loc.division);
+          setSelectedDistrict(loc.district);
           setLocationModalOpen(false);
-          submitSearch(query, dist);
+          submitSearch(query, loc);
         }}
         onClose={() => setLocationModalOpen(false)}
       />

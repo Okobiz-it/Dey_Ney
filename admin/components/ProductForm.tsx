@@ -14,7 +14,7 @@ import {
   Trash2,
   Truck,
 } from 'lucide-react';
-import { BD_DISTRICTS, portalFetch, resolveAssetUrl } from '@/lib/api';
+import { BD_DIVISION_NAMES, BD_DIVISIONS, getDivisionForDistrict, portalFetch, resolveAssetUrl } from '@/lib/api';
 
 interface CategoryOption {
   _id: string;
@@ -73,7 +73,11 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       ? String(initialProduct.inventoryQuantity)
       : ''
   );
+  const [locationDivision, setLocationDivision] = useState(
+    initialProduct?.locationDivision || getDivisionForDistrict(initialProduct?.locationDistrict)
+  );
   const [locationDistrict, setLocationDistrict] = useState(initialProduct?.locationDistrict || 'Dhaka');
+  const [streetAddress, setStreetAddress] = useState(initialProduct?.streetAddress || '');
   const [condition, setCondition] = useState<'new' | 'like_new' | 'good' | 'fair' | 'used'>(
     initialProduct?.condition || 'new'
   );
@@ -119,7 +123,21 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     }
   }, [initialProduct, allCats, categoryId]);
 
-  // Populate suggested spec keys when creating and selecting a category
+  // Auto-load saved Admin Default Location when creating a new official product
+  useEffect(() => {
+    if (mode !== 'admin_create') return;
+    portalFetch<{ defaultDivision?: string; defaultDistrict?: string; defaultStreetAddress?: string }>(
+      '/analytics/settings'
+    )
+      .then((res) => {
+        const s = res.data;
+        if (!s) return;
+        if (s.defaultDivision) setLocationDivision(s.defaultDivision);
+        if (s.defaultDistrict) setLocationDistrict(s.defaultDistrict);
+        if (s.defaultStreetAddress) setStreetAddress(s.defaultStreetAddress);
+      })
+      .catch(() => undefined);
+  }, [mode]);
   useEffect(() => {
     if (initialProduct || !categoryId) return;
     const cat = allCats.find((c) => c._id === categoryId);
@@ -188,7 +206,9 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       price: listingType === 'donate' ? 0 : priceType === 'on_request' ? null : Number(price),
       availability,
       inventoryQuantity: inventoryQuantity !== '' ? Number(inventoryQuantity) : null,
+      locationDivision,
       locationDistrict,
+      streetAddress: streetAddress || undefined,
       deliveryAvailable,
       searchKeywords: keywordsText
         .split(',')
@@ -339,7 +359,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
               <h2 className="text-sm font-bold text-ink-primary">Category &amp; Regional Placement</h2>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 md:grid-cols-3">
               <div>
                 <label htmlFor="prod-cat" className="block text-xs font-semibold text-ink-primary">
                   Category *
@@ -405,10 +425,35 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
+              <div>
+                <label htmlFor="prod-division" className="block text-xs font-semibold text-ink-primary">
+                  Division *
+                </label>
+                <select
+                  id="prod-division"
+                  value={locationDivision}
+                  onChange={(e) => {
+                    const nextDiv = e.target.value;
+                    setLocationDivision(nextDiv);
+                    const firstDist = (BD_DIVISIONS[nextDiv] || ['Dhaka'])[0];
+                    setLocationDistrict(firstDist);
+                  }}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  {BD_DIVISION_NAMES.map((div) => (
+                    <option key={div} value={div}>
+                      {div}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
               <div>
                 <label htmlFor="prod-district" className="block text-xs font-semibold text-ink-primary">
-                  Location District
+                  District *
                 </label>
                 <select
                   id="prod-district"
@@ -416,12 +461,25 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   onChange={(e) => setLocationDistrict(e.target.value)}
                   className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
                 >
-                  {BD_DISTRICTS.map((d) => (
+                  {(BD_DIVISIONS[locationDivision] || BD_DIVISIONS.Dhaka).map((d) => (
                     <option key={d} value={d}>
                       {d}
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <label htmlFor="prod-street" className="block text-xs font-semibold text-ink-primary">
+                  Street Address
+                </label>
+                <input
+                  id="prod-street"
+                  placeholder="House, Road, Area"
+                  value={streetAddress}
+                  onChange={(e) => setStreetAddress(e.target.value)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                />
               </div>
             </div>
 

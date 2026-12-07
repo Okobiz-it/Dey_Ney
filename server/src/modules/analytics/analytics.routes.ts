@@ -454,6 +454,9 @@ const settingsSchema = z.object({
   autoApproveVendors: z.boolean().optional(),
   allowVendorCourierDispatch: z.boolean().optional(),
   behaviorRetentionDays: z.number().int().min(7).max(365).optional(),
+  defaultDivision: z.string().max(80).optional(),
+  defaultDistrict: z.string().max(80).optional(),
+  defaultStreetAddress: z.string().max(300).optional(),
 });
 
 router.get(

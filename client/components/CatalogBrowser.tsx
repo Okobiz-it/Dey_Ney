@@ -55,6 +55,7 @@ export function CatalogBrowser({
   const [category, setCategory] = useState(
     lockedCategory ? lockedCategory.slug : searchParams.get('category') || ''
   );
+  const [division, setDivision] = useState(searchParams.get('division') || '');
   const [district, setDistrict] = useState(searchParams.get('district') || '');
   const [availability, setAvailability] = useState(searchParams.get('availability') || '');
   const [priceType, setPriceType] = useState(searchParams.get('priceType') || '');
@@ -86,6 +87,7 @@ export function CatalogBrowser({
   useEffect(() => {
     setQ(searchParams.get('q') || '');
     setCategory(lockedCategory ? lockedCategory.slug : searchParams.get('category') || '');
+    setDivision(searchParams.get('division') || '');
     setDistrict(searchParams.get('district') || '');
     setAvailability(searchParams.get('availability') || '');
     setPriceType(searchParams.get('priceType') || '');
@@ -111,6 +113,7 @@ export function CatalogBrowser({
   const queryString = new URLSearchParams({
     ...(q ? { q } : {}),
     ...(effectiveCategory ? { category: effectiveCategory } : {}),
+    ...(division ? { division } : {}),
     ...(district ? { district } : {}),
     ...(availability ? { availability } : {}),
     ...(priceType ? { priceType } : {}),
@@ -134,6 +137,7 @@ export function CatalogBrowser({
     const next = new URLSearchParams({
       ...(q ? { q } : {}),
       ...(!lockedCategory && category ? { category } : {}),
+      ...(division ? { division } : {}),
       ...(district ? { district } : {}),
       ...(availability ? { availability } : {}),
       ...(priceType ? { priceType } : {}),
@@ -157,6 +161,7 @@ export function CatalogBrowser({
   const clearAllFilters = () => {
     setQ('');
     if (!lockedCategory) setCategory('');
+    setDivision('');
     setDistrict('');
     setAvailability('');
     setPriceType('');
@@ -175,8 +180,14 @@ export function CatalogBrowser({
   if (!lockedCategory && category) {
     activeChips.push({ label: `Category: ${category}`, clear: () => applyFiltersToUrl({ category: '' }) });
   }
+  if (division) {
+    activeChips.push({
+      label: `Division: ${division}`,
+      clear: () => applyFiltersToUrl({ division: '', district: '' }),
+    });
+  }
   if (district) {
-    activeChips.push({ label: `Location: ${district}`, clear: () => applyFiltersToUrl({ district: '' }) });
+    activeChips.push({ label: `District: ${district}`, clear: () => applyFiltersToUrl({ district: '' }) });
   }
   if (minPrice || maxPrice) {
     const label =
@@ -477,17 +488,20 @@ export function CatalogBrowser({
             <p className="text-xs font-bold text-ink-primary">{t.catalog.location}</p>
             <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
               <MapPin className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-              {district || t.nav.allBangladesh}
+              {division && district
+                ? `${division} → ${district}`
+                : district || division || t.nav.allBangladesh}
             </p>
           </div>
           <ChevronRight className="h-4 w-4 text-ink-secondary" aria-hidden="true" />
         </button>
-        {district && (
+        {(division || district) && (
           <button
             type="button"
             onClick={() => {
+              setDivision('');
               setDistrict('');
-              applyFiltersToUrl({ district: '' });
+              applyFiltersToUrl({ division: '', district: '' });
             }}
             className="mt-2 text-[11px] font-semibold text-brand-primary hover:underline"
           >
@@ -976,13 +990,15 @@ export function CatalogBrowser({
       {/* Location Picker Modal */}
       <LocationPickerModal
         open={locationModalOpen}
+        selectedDivision={division}
         selectedDistrict={district}
         onSelect={(selected) => {
-          setDistrict(selected);
+          setDivision(selected.division);
+          setDistrict(selected.district);
           setLocationModalOpen(false);
           setMobileFiltersOpen(false);
-          trackEvent({ eventType: 'filter_applied', metadata: { district: selected } });
-          applyFiltersToUrl({ district: selected });
+          trackEvent({ eventType: 'filter_applied', metadata: selected });
+          applyFiltersToUrl({ division: selected.division, district: selected.district });
         }}
         onClose={() => setLocationModalOpen(false)}
       />

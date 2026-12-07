@@ -300,8 +300,14 @@ export function ProductDetailClient({
               )}
               <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-secondary">
                 <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                {vendorObj?.area ? `${vendorObj.area}, ` : ''}
-                {vendorObj?.district || product.locationDistrict || 'Dhaka'}
+                {[
+                  product.streetAddress,
+                  vendorObj?.area,
+                  vendorObj?.district || product.locationDistrict || 'Dhaka',
+                  product.locationDivision,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
               </p>
             </div>
 
@@ -390,14 +396,24 @@ export function ProductDetailClient({
               <p className={`text-2xl font-extrabold tabular-nums ${isFree ? 'text-purple-700' : 'text-brand-primary'}`}>
                 {isFree ? 'Give for Free' : formatBdtPrice(product.price, product.priceType)}
               </p>
-              {product.ownershipType === 'admin' && (
-                <img
-                  src="/images/dnm-badge.png"
-                  alt="DeyNey Official"
-                  title="DeyNey Official Product"
-                  className="h-6 w-auto object-contain"
-                />
-              )}
+              <div className="flex shrink-0 items-center gap-1.5">
+                {product.listingType === 'donate' && (
+                  <img
+                    src="/images/csr-badge.webp"
+                    alt="CSR Give for Free"
+                    title="CSR · Give for Free"
+                    className="h-6 w-auto object-contain"
+                  />
+                )}
+                {product.ownershipType === 'admin' && (
+                  <img
+                    src="/images/dnm-badge.png"
+                    alt="DeyNey Official"
+                    title="DeyNey Official Product"
+                    className="h-6 w-auto object-contain"
+                  />
+                )}
+              </div>
             </div>
             <p className="mt-0.5 text-xs text-ink-secondary">
               {isFree

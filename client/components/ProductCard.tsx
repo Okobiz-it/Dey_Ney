@@ -29,6 +29,21 @@ function AdminDnmBadge() {
   );
 }
 
+function CsrDonateBadge() {
+  return (
+    <span
+      title="CSR · Give for Free"
+      className="inline-flex shrink-0 items-center rounded border border-border bg-surface px-1.5 py-0.5 shadow-sm"
+    >
+      <img
+        src="/images/csr-badge.webp"
+        alt="CSR Give for Free"
+        className="h-4 w-auto object-contain"
+      />
+    </span>
+  );
+}
+
 export function ProductCard({
   product,
   sourceSection = 'catalog',
@@ -113,7 +128,10 @@ export function ProductCard({
             >
               {priceDisplay}
             </span>
-            {product.ownershipType === 'admin' && <AdminDnmBadge />}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {product.listingType === 'donate' && <CsrDonateBadge />}
+              {product.ownershipType === 'admin' && <AdminDnmBadge />}
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-ink-secondary">

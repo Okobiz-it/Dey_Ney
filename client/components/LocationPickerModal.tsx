@@ -1,23 +1,31 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronRight, MapPin, Search, X } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { ChevronDown, ChevronRight, MapPin, Search, X } from 'lucide-react';
+import { apiFetch, BD_DIVISIONS } from '@/lib/api';
 
-interface LocationEntry {
+interface DistrictEntry {
   district: string;
   count: number;
 }
 
+interface DivisionEntry {
+  division: string;
+  count: number;
+  districts: DistrictEntry[];
+}
+
 interface LocationPickerModalProps {
   open: boolean;
+  selectedDivision?: string;
   selectedDistrict: string;
-  onSelect: (district: string) => void;
+  onSelect: (selection: { division: string; district: string }) => void;
   onClose: () => void;
 }
 
 export function LocationPickerModal({
   open,
+  selectedDivision = '',
   selectedDistrict,
   onSelect,
   onClose,
@@ -26,7 +34,8 @@ export function LocationPickerModal({
   const titleId = useId();
   const [filterText, setFilterText] = useState('');
   const [total, setTotal] = useState(0);
-  const [locations, setLocations] = useState<LocationEntry[]>([]);
+  const [divisions, setDivisions] = useState<DivisionEntry[]>([]);
+  const [expandedDivs, setExpandedDivs] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -36,18 +45,39 @@ export function LocationPickerModal({
     if (open) {
       if (!dialog.open) dialog.showModal();
       setFilterText('');
+      if (selectedDivision) {
+        setExpandedDivs((prev) => ({ ...prev, [selectedDivision]: true }));
+      }
       setLoading(true);
-      apiFetch<{ total: number; locations: LocationEntry[] }>('/products/locations')
+      apiFetch<{ total: number; divisions?: DivisionEntry[] }>('/products/locations')
         .then((res) => {
           setTotal(res.data.total);
-          setLocations(res.data.locations);
+          if (res.data.divisions && res.data.divisions.length > 0) {
+            setDivisions(res.data.divisions);
+          } else {
+            setDivisions(
+              Object.entries(BD_DIVISIONS).map(([division, districts]) => ({
+                division,
+                count: 0,
+                districts: districts.map((d) => ({ district: d, count: 0 })),
+              }))
+            );
+          }
         })
-        .catch(() => undefined)
+        .catch(() => {
+          setDivisions(
+            Object.entries(BD_DIVISIONS).map(([division, districts]) => ({
+              division,
+              count: 0,
+              districts: districts.map((d) => ({ district: d, count: 0 })),
+            }))
+          );
+        })
         .finally(() => setLoading(false));
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, selectedDivision]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -80,11 +110,25 @@ export function LocationPickerModal({
     };
   }, [onClose]);
 
-  const filtered = useMemo(() => {
+  const filteredDivisions = useMemo(() => {
     const q = filterText.trim().toLowerCase();
-    if (!q) return locations;
-    return locations.filter((l) => l.district.toLowerCase().includes(q));
-  }, [locations, filterText]);
+    if (!q) return divisions;
+    return divisions
+      .map((div) => {
+        const divMatch = div.division.toLowerCase().includes(q);
+        const matchingDistricts = div.districts.filter((d) =>
+          d.district.toLowerCase().includes(q)
+        );
+        if (divMatch) return div;
+        if (matchingDistricts.length > 0) return { ...div, districts: matchingDistricts };
+        return null;
+      })
+      .filter((d): d is DivisionEntry => d !== null);
+  }, [divisions, filterText]);
+
+  const toggleDivision = (divName: string) => {
+    setExpandedDivs((prev) => ({ ...prev, [divName]: !prev[divName] }));
+  };
 
   return (
     <dialog
@@ -113,7 +157,7 @@ export function LocationPickerModal({
               autoFocus
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
-              placeholder="Find city or district..."
+              placeholder="Search division or district..."
               aria-label="Filter locations"
               className="min-h-[36px] w-56 rounded border border-border bg-surface pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
             />
@@ -129,17 +173,17 @@ export function LocationPickerModal({
         </div>
       </div>
 
-      {/* Locations Grid */}
-      <div className="max-h-[60vh] overflow-y-auto p-5">
-        <div className="mb-3">
+      {/* Divisions -> Expandable Districts */}
+      <div className="max-h-[65vh] overflow-y-auto p-5 space-y-3">
+        <div>
           <button
             type="button"
             onClick={() => {
-              onSelect('');
+              onSelect({ division: '', district: '' });
               onClose();
             }}
             className={`inline-flex items-center gap-2 rounded border px-3.5 py-2 text-xs font-semibold transition-colors ${
-              !selectedDistrict
+              !selectedDivision && !selectedDistrict
                 ? 'border-brand-primary bg-emerald-50 text-brand-primary'
                 : 'border-border bg-surface-warm text-ink-primary hover:border-brand-primary'
             }`}
@@ -149,35 +193,89 @@ export function LocationPickerModal({
         </div>
 
         {loading ? (
-          <p className="py-8 text-center text-xs text-ink-secondary">Loading available locations...</p>
-        ) : filtered.length === 0 ? (
+          <p className="py-8 text-center text-xs text-ink-secondary">Loading divisions &amp; districts...</p>
+        ) : filteredDivisions.length === 0 ? (
           <p className="py-8 text-center text-xs text-ink-secondary">
-            No matching districts found.
+            No matching division or district found.
           </p>
         ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3">
-            {filtered.map((loc) => {
-              const active = selectedDistrict.toLowerCase() === loc.district.toLowerCase();
+          <div className="space-y-2.5">
+            {filteredDivisions.map((div) => {
+              const isExpanded =
+                filterText.trim().length > 0 ? true : Boolean(expandedDivs[div.division]);
+              const isDivSelected =
+                selectedDivision.toLowerCase() === div.division.toLowerCase() && !selectedDistrict;
+
               return (
-                <button
-                  key={loc.district}
-                  type="button"
-                  onClick={() => {
-                    onSelect(loc.district);
-                    onClose();
-                  }}
-                  className={`flex items-center justify-between rounded border px-3.5 py-2.5 text-left text-xs transition-colors ${
-                    active
-                      ? 'border-brand-primary bg-emerald-50 font-bold text-brand-primary'
-                      : 'border-border bg-surface text-ink-primary hover:border-brand-primary hover:bg-surface-warm'
-                  }`}
+                <div
+                  key={div.division}
+                  className="overflow-hidden rounded border border-border bg-surface"
                 >
-                  <span className="truncate">
-                    <span className="font-semibold">{loc.district}</span>
-                    <span className="ml-1.5 text-ink-secondary">&middot; {loc.count}</span>
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-secondary" aria-hidden="true" />
-                </button>
+                  <div className="flex items-center justify-between gap-2 bg-surface-warm/60 px-3.5 py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleDivision(div.division)}
+                      className="flex flex-1 items-center gap-2 text-left text-xs font-bold text-ink-primary hover:text-brand-primary"
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-brand-primary" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 shrink-0 text-ink-secondary" />
+                      )}
+                      <span>{div.division} Division</span>
+                      <span className="text-[11px] font-medium text-ink-secondary">
+                        ({div.districts.length} districts &middot; {div.count} listings)
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelect({ division: div.division, district: '' });
+                        onClose();
+                      }}
+                      className={`rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        isDivSelected
+                          ? 'border-brand-primary bg-brand-primary text-white'
+                          : 'border-border bg-surface text-brand-primary hover:border-brand-primary'
+                      }`}
+                    >
+                      All in {div.division}
+                    </button>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="grid gap-2 border-t border-border p-3 sm:grid-cols-2 md:grid-cols-3">
+                      {div.districts.map((loc) => {
+                        const active =
+                          selectedDistrict.toLowerCase() === loc.district.toLowerCase();
+                        return (
+                          <button
+                            key={loc.district}
+                            type="button"
+                            onClick={() => {
+                              onSelect({ division: div.division, district: loc.district });
+                              onClose();
+                            }}
+                            className={`flex items-center justify-between rounded border px-3 py-2 text-left text-xs transition-colors ${
+                              active
+                                ? 'border-brand-primary bg-emerald-50 font-bold text-brand-primary'
+                                : 'border-border bg-background text-ink-primary hover:border-brand-primary hover:bg-surface-warm'
+                            }`}
+                          >
+                            <span className="truncate">
+                              <span className="font-semibold">{loc.district}</span>
+                              {loc.count > 0 && (
+                                <span className="ml-1.5 text-ink-secondary">&middot; {loc.count}</span>
+                              )}
+                            </span>
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-secondary" aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>

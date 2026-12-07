@@ -77,7 +77,9 @@ export interface ProductItem {
   seoTitle?: string;
   seoDescription?: string;
   deliveryAvailable?: boolean;
+  locationDivision?: string;
   locationDistrict?: string;
+  streetAddress?: string;
   publishedAt?: string;
   expiresAt?: string | null;
   recommendationMeta?: {

@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Globe, Save, ShieldCheck } from 'lucide-react';
+import { Globe, MapPin, Save, ShieldCheck } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
-import { portalFetch } from '@/lib/api';
+import { BD_DIVISION_NAMES, BD_DIVISIONS, portalFetch } from '@/lib/api';
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<any>(null);
@@ -30,13 +30,19 @@ export default function AdminSettingsPage() {
           autoApproveVendors: settings.autoApproveVendors,
           allowVendorCourierDispatch: settings.allowVendorCourierDispatch,
           behaviorRetentionDays: Number(settings.behaviorRetentionDays),
+          defaultDivision: settings.defaultDivision || 'Dhaka',
+          defaultDistrict: settings.defaultDistrict || 'Dhaka',
+          defaultStreetAddress: settings.defaultStreetAddress || '',
         }),
       });
-      setMsg('Marketplace settings updated.');
+      setMsg('Marketplace settings and default admin location updated.');
     } finally {
       setSaving(false);
     }
   };
+
+  const selectedDivision = settings?.defaultDivision || 'Dhaka';
+  const districtOptions = BD_DIVISIONS[selectedDivision] || BD_DIVISIONS.Dhaka;
 
   return (
     <PortalShell portalKind="admin">
@@ -44,7 +50,7 @@ export default function AdminSettingsPage() {
         <div className="rounded-xl border border-border bg-surface px-6 py-4 shadow-sm">
           <h1 className="text-xl font-bold text-ink-primary">Marketplace Settings</h1>
           <p className="mt-1 text-xs text-ink-secondary">
-            Configure DeyNey storefront branding, support contacts, and platform retention policies.
+            Configure DeyNey storefront branding, default admin product location, and retention policies.
           </p>
         </div>
 
@@ -60,51 +66,118 @@ export default function AdminSettingsPage() {
           </div>
         ) : (
           <form onSubmit={save} className="grid gap-6 xl:grid-cols-12">
-            <section className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm xl:col-span-7">
-              <div className="flex items-center gap-2 border-b border-border pb-3">
-                <Globe className="h-4 w-4 text-brand-primary" />
-                <h2 className="text-sm font-bold text-ink-primary">Brand &amp; Storefront Identity</h2>
-              </div>
+            <div className="space-y-6 xl:col-span-7">
+              <section className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-border pb-3">
+                  <Globe className="h-4 w-4 text-brand-primary" />
+                  <h2 className="text-sm font-bold text-ink-primary">Brand &amp; Storefront Identity</h2>
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-ink-primary">Marketplace Name</label>
-                <input
-                  value={settings.siteName || ''}
-                  onChange={(e) => setSettings({ ...settings, siteName: e.target.value })}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-ink-primary">Tagline</label>
-                <input
-                  value={settings.siteTagline || ''}
-                  onChange={(e) => setSettings({ ...settings, siteTagline: e.target.value })}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-ink-primary">Support Email</label>
+                  <label className="block text-xs font-semibold text-ink-primary">Marketplace Name</label>
                   <input
-                    value={settings.supportEmail || ''}
-                    onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
+                    value={settings.siteName || ''}
+                    onChange={(e) => setSettings({ ...settings, siteName: e.target.value })}
                     className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
                   />
                 </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-ink-primary">Support Phone</label>
+                  <label className="block text-xs font-semibold text-ink-primary">Tagline</label>
                   <input
-                    value={settings.supportPhone || ''}
-                    onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
+                    value={settings.siteTagline || ''}
+                    onChange={(e) => setSettings({ ...settings, siteTagline: e.target.value })}
                     className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
                   />
                 </div>
-              </div>
-            </section>
 
-            <section className="flex flex-col justify-between space-y-5 rounded-xl border border-border bg-surface p-6 shadow-sm xl:col-span-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">Support Email</label>
+                    <input
+                      value={settings.supportEmail || ''}
+                      onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
+                      className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">Support Phone</label>
+                    <input
+                      value={settings.supportPhone || ''}
+                      onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
+                      className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              {/* Default Admin Product Location */}
+              <section className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-border pb-3">
+                  <MapPin className="h-4 w-4 text-brand-primary" />
+                  <div>
+                    <h2 className="text-sm font-bold text-ink-primary">Default Admin Location</h2>
+                    <p className="text-[11px] text-ink-secondary">
+                      Auto-filled whenever you create a new DeyNey Official product.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">Default Division</label>
+                    <select
+                      value={selectedDivision}
+                      onChange={(e) => {
+                        const nextDiv = e.target.value;
+                        const firstDist = (BD_DIVISIONS[nextDiv] || ['Dhaka'])[0];
+                        setSettings({
+                          ...settings,
+                          defaultDivision: nextDiv,
+                          defaultDistrict: firstDist,
+                        });
+                      }}
+                      className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                    >
+                      {BD_DIVISION_NAMES.map((div) => (
+                        <option key={div} value={div}>
+                          {div}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-primary">Default District</label>
+                    <select
+                      value={settings.defaultDistrict || districtOptions[0]}
+                      onChange={(e) => setSettings({ ...settings, defaultDistrict: e.target.value })}
+                      className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                    >
+                      {districtOptions.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-ink-primary">
+                    Default Street Address
+                  </label>
+                  <input
+                    placeholder="e.g. House 12, Road 4, Dhanmondi"
+                    value={settings.defaultStreetAddress || ''}
+                    onChange={(e) => setSettings({ ...settings, defaultStreetAddress: e.target.value })}
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
+                  />
+                </div>
+              </section>
+            </div>
+
+            <section className="flex flex-col justify-between space-y-5 rounded-xl border border-border bg-surface p-6 shadow-sm xl:col-span-5 xl:self-start">
               <div className="space-y-4">
                 <div className="flex items-center gap-2 border-b border-border pb-3">
                   <ShieldCheck className="h-4 w-4 text-brand-primary" />
