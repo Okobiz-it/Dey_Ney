@@ -251,7 +251,7 @@ export default function AdminCategoriesPage() {
           }`}
         >
           <div className="flex min-w-0 items-center gap-3">
-            {hasChildren ? (
+            {hasChildren && (
               <button
                 type="button"
                 onClick={() => toggleExpand(String(cat._id))}
@@ -265,9 +265,7 @@ export default function AdminCategoriesPage() {
                   <ChevronRight className="h-4 w-4" />
                 )}
               </button>
-            ) : depth > 0 ? (
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-secondary/60" />
-            ) : null}
+            )}
             {cat.imageUrl ? (
               <img
                 src={resolveAssetUrl(cat.imageUrl)}
