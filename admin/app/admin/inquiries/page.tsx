@@ -1,9 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Flag, MessageSquare, Phone, Search, User } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
-import { portalFetch } from '@/lib/api';
+import { PaginationBar } from '@/components/PaginationBar';
+import { portalFetch, resolveAssetUrl } from '@/lib/api';
 
 const INQ_BADGE: Record<string, string> = {
   new: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -15,11 +18,19 @@ const INQ_BADGE: Record<string, string> = {
 export default function AdminInquiriesPage() {
   const qc = useQueryClient();
   const [status, setStatus] = useState('');
+  const [entryType, setEntryType] = useState('');
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
 
-  const { data } = useQuery({
-    queryKey: ['admin-inquiries', status],
-    queryFn: () =>
-      portalFetch<any[]>(`/inquiries${status ? `?status=${status}` : ''}`).then((r) => r.data),
+  const listQuery = useQuery({
+    queryKey: ['admin-inquiries', status, entryType, q, page],
+    queryFn: () => {
+      const sp = new URLSearchParams({ page: String(page), limit: '20' });
+      if (status) sp.set('status', status);
+      if (entryType) sp.set('entryType', entryType);
+      if (q.trim()) sp.set('q', q.trim());
+      return portalFetch<any[]>(`/inquiries?${sp.toString()}`);
+    },
   });
 
   const markStatus = async (id: string, nextStatus: 'replied' | 'closed' | 'spam') => {
@@ -30,20 +41,59 @@ export default function AdminInquiriesPage() {
     void qc.invalidateQueries({ queryKey: ['admin-inquiries'] });
   };
 
+  const items = listQuery.data?.data || [];
+  const meta = listQuery.data?.meta || { page: 1, limit: 20, total: items.length, totalPages: 1 };
+
   return (
     <PortalShell portalKind="admin">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-ink-primary">Customer Inquiries</h1>
+            <h1 className="text-xl font-bold text-ink-primary">Inquiry &amp; Reports</h1>
             <p className="text-xs text-ink-secondary">
-              Review buyer callback requests and direct product inquiries.
+              Review customer product inquiries and seller fraud/issue reports. Click any row to open full details.
             </p>
           </div>
+          <span className="rounded border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink-secondary">
+            {meta.total} total records
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-3 rounded border border-border bg-surface p-3.5 shadow-sm">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-secondary" />
+            <input
+              type="search"
+              placeholder="Search by customer/reporter, phone, product, reason, or seller..."
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-[38px] w-full rounded border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
+            />
+          </div>
+
+          <select
+            value={entryType}
+            onChange={(e) => {
+              setEntryType(e.target.value);
+              setPage(1);
+            }}
+            className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium"
+          >
+            <option value="">All Types</option>
+            <option value="inquiry">Inquiries Only</option>
+            <option value="report">Seller Reports Only</option>
+          </select>
+
           <select
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="min-h-[38px] rounded border border-border bg-surface px-3 text-xs font-medium"
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium"
           >
             <option value="">All Statuses</option>
             <option value="new">New</option>
@@ -53,71 +103,126 @@ export default function AdminInquiriesPage() {
           </select>
         </div>
 
-        <div className="portal-table-wrap rounded border border-border bg-surface shadow-sm">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-border text-ink-secondary">
-                <th scope="col" className="p-3">Customer</th>
-                <th scope="col" className="p-3">Product</th>
-                <th scope="col" className="p-3">Seller / Owner</th>
-                <th scope="col" className="p-3">Message</th>
-                <th scope="col" className="p-3">Status</th>
-                <th scope="col" className="p-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {!(data || []).length ? (
-                <tr>
-                  <td colSpan={6} className="p-8 text-center text-ink-secondary">
-                    No customer inquiries matching this filter.
-                  </td>
-                </tr>
-              ) : (
-                (data || []).map((inq) => (
-                  <tr key={inq._id} className="hover:bg-surface-warm">
-                    <td className="p-3">
-                      <strong className="text-ink-primary">{inq.customerName}</strong>
-                      <br />
-                      <span className="text-ink-secondary">{inq.customerPhone || inq.customerEmail}</span>
-                    </td>
-                    <td className="p-3 font-medium text-ink-primary">{inq.productTitleSnapshot}</td>
-                    <td className="p-3 text-ink-secondary">
-                      {inq.ownershipType === 'admin'
-                        ? 'DeyNey Official'
-                        : inq.vendorId?.businessName || 'Community Seller'}
-                    </td>
-                    <td className="p-3 max-w-xs truncate text-ink-secondary">{inq.message}</td>
-                    <td className="p-3">
+        {items.length === 0 ? (
+          <div className="rounded border border-border bg-surface p-10 text-center text-xs text-ink-secondary shadow-sm">
+            No inquiries or reports matching this filter.
+          </div>
+        ) : (
+          <div className="divide-y divide-border overflow-hidden rounded border border-border bg-surface shadow-sm">
+            {items.map((item) => {
+              const isReport = item.entryType === 'report';
+              const thumb =
+                item.productId?.images?.[0]?.variants?.thumb || item.productId?.images?.[0]?.url;
+
+              return (
+                <div
+                  key={item._id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-warm sm:flex-nowrap"
+                >
+                  <Link
+                    href={`/admin/inquiries/${item._id}`}
+                    className="group flex min-w-0 flex-1 items-center gap-3.5"
+                  >
+                    {thumb ? (
+                      <img
+                        src={resolveAssetUrl(thumb)}
+                        alt={item.productTitleSnapshot}
+                        className="h-12 w-12 shrink-0 rounded border border-border bg-background object-cover"
+                      />
+                    ) : (
                       <span
-                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold capitalize ${
-                          INQ_BADGE[inq.status] || 'border-border bg-surface-warm text-ink-secondary'
+                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded border ${
+                          isReport
+                            ? 'border-rose-200 bg-rose-50 text-danger'
+                            : 'border-emerald-200 bg-emerald-50 text-brand-primary'
                         }`}
                       >
-                        {inq.status}
+                        {isReport ? <Flag className="h-5 w-5" /> : <MessageSquare className="h-5 w-5" />}
                       </span>
-                    </td>
-                    <td className="p-3 text-right space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => void markStatus(inq._id, 'closed')}
-                        className="font-semibold text-brand-primary hover:underline"
-                      >
-                        Close
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void markStatus(inq._id, 'spam')}
-                        className="font-semibold text-danger hover:underline"
-                      >
-                        Mark Spam
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isReport ? (
+                          <span className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase text-danger">
+                            <Flag className="h-3 w-3" />
+                            Report
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-brand-primary">
+                            <MessageSquare className="h-3 w-3" />
+                            Inquiry
+                          </span>
+                        )}
+
+                        <p className="truncate text-sm font-bold text-ink-primary group-hover:text-brand-primary">
+                          {item.productTitleSnapshot}
+                        </p>
+
+                        {isReport && item.reportReason && (
+                          <span className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                            {item.reportReason}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
+                        <span className="inline-flex items-center gap-1 font-medium text-ink-primary">
+                          <User className="h-3 w-3" />
+                          {item.customerName}
+                        </span>
+                        {(item.customerPhone || item.customerEmail) && (
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="h-3 w-3" />
+                            {item.customerPhone || item.customerEmail}
+                          </span>
+                        )}
+                        {isReport && item.reportedSeller?.name && (
+                          <span className="text-danger font-semibold">
+                            Reported Seller: {item.reportedSeller.name}
+                          </span>
+                        )}
+                        <span className="truncate max-w-md">{item.message}</span>
+                      </div>
+                    </div>
+                  </Link>
+
+                  <div className="flex shrink-0 items-center gap-2 text-xs">
+                    <span
+                      className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                        INQ_BADGE[item.status] || 'border-border bg-surface-warm text-ink-secondary'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void markStatus(item._id, 'closed')}
+                      className="rounded border border-border bg-background px-2.5 py-1 font-semibold text-brand-primary hover:border-brand-primary"
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void markStatus(item._id, 'spam')}
+                      className="rounded border border-rose-200 bg-rose-50 px-2.5 py-1 font-semibold text-danger hover:bg-rose-600 hover:text-white"
+                    >
+                      Spam
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <PaginationBar
+          page={meta.page}
+          limit={meta.limit}
+          total={meta.total}
+          totalPages={meta.totalPages}
+          onPageChange={setPage}
+        />
       </div>
     </PortalShell>
   );

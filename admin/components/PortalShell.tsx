@@ -47,7 +47,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
   { href: '/admin/categories', label: 'Categories', icon: FolderTree },
   { href: '/admin/sellers', label: 'Sellers', icon: Users },
-  { href: '/admin/inquiries', label: 'Inquiries', icon: MessageSquare },
+  { href: '/admin/inquiries', label: 'Inquiry & Reports', icon: MessageSquare },
   { href: '/admin/chats', label: 'Live Chats', icon: MessagesSquare },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/admin/settings', label: 'Settings', icon: Settings },

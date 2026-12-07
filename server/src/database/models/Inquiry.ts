@@ -1,8 +1,20 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
 export type InquiryStatus = 'new' | 'replied' | 'closed' | 'spam';
+export type InquiryEntryType = 'inquiry' | 'report';
+
+export interface ReportedSellerSnapshot {
+  name?: string;
+  mobile?: string;
+  whatsapp?: string;
+  email?: string;
+  district?: string;
+}
 
 export interface IInquiry extends Document {
+  entryType: InquiryEntryType;
+  reportReason?: string;
+  reportedSeller?: ReportedSellerSnapshot;
   productId: Types.ObjectId;
   productTitleSnapshot: string;
   vendorId?: Types.ObjectId | null;
@@ -16,13 +28,27 @@ export interface IInquiry extends Document {
   vendorReply?: string;
   repliedAt?: Date;
   repliedBy?: Types.ObjectId;
-  source: 'product_page' | 'offline_chat_fallback';
+  source: 'product_page' | 'offline_chat_fallback' | 'seller_report';
   createdAt: Date;
   updatedAt: Date;
 }
 
 const inquirySchema = new Schema<IInquiry>(
   {
+    entryType: {
+      type: String,
+      enum: ['inquiry', 'report'],
+      default: 'inquiry',
+      index: true,
+    },
+    reportReason: { type: String, trim: true, maxlength: 160 },
+    reportedSeller: {
+      name: { type: String, trim: true, maxlength: 120 },
+      mobile: { type: String, trim: true, maxlength: 30 },
+      whatsapp: { type: String, trim: true, maxlength: 40 },
+      email: { type: String, trim: true, maxlength: 160 },
+      district: { type: String, trim: true, maxlength: 80 },
+    },
     productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true, index: true },
     productTitleSnapshot: { type: String, required: true, maxlength: 200 },
     vendorId: { type: Schema.Types.ObjectId, ref: 'VendorProfile', default: null, index: true },
@@ -38,7 +64,7 @@ const inquirySchema = new Schema<IInquiry>(
     repliedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     source: {
       type: String,
-      enum: ['product_page', 'offline_chat_fallback'],
+      enum: ['product_page', 'offline_chat_fallback', 'seller_report'],
       default: 'product_page',
     },
   },

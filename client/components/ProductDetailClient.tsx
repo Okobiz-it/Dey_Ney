@@ -22,6 +22,7 @@ import { ProductItem } from '@/types/marketplace';
 import { trackEvent, flushBehaviorEvents } from '@/lib/tracker';
 import { useMarketplaceUi } from './Providers';
 import { InquiryForm } from './InquiryForm';
+import { ReportSellerCard } from './ReportSellerForm';
 import { ProductCard } from './ProductCard';
 import { useLanguage } from '@/lib/i18n';
 
@@ -362,12 +363,21 @@ export function ProductDetailClient({
                 <Phone className="h-4 w-4" aria-hidden="true" />
                 {t.detail.showContact}
               </button>
-              <a
-                href="#inquiry-section"
-                className="inline-flex min-h-[42px] items-center rounded border border-brand-primary bg-surface px-5 text-xs font-bold text-brand-primary hover:bg-emerald-50"
-              >
-                {t.detail.sendInquiry}
-              </a>
+              {isOfficialProduct ? (
+                <a
+                  href="#inquiry-section"
+                  className="inline-flex min-h-[42px] items-center rounded border border-brand-primary bg-surface px-5 text-xs font-bold text-brand-primary hover:bg-emerald-50"
+                >
+                  {t.detail.sendInquiry}
+                </a>
+              ) : (
+                <a
+                  href="#report-seller-section"
+                  className="inline-flex min-h-[42px] items-center rounded border border-rose-200 bg-rose-50 px-5 text-xs font-bold text-danger hover:bg-rose-100"
+                >
+                  {t.detail.reportSellerBtn}
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -398,12 +408,25 @@ export function ProductDetailClient({
                 ? t.detail.startingPrice
                 : t.detail.quotePrice}
             </p>
-            <a
-              href="#inquiry-section"
-              className="mt-4 flex min-h-[40px] w-full items-center justify-center rounded border border-brand-primary text-xs font-bold text-brand-primary hover:bg-emerald-50"
-            >
-              {t.detail.requestCallback}
-            </a>
+            {isOfficialProduct ? (
+              <a
+                href="#inquiry-section"
+                className="mt-4 flex min-h-[40px] w-full items-center justify-center rounded border border-brand-primary text-xs font-bold text-brand-primary hover:bg-emerald-50"
+              >
+                {t.detail.requestCallback}
+              </a>
+            ) : (
+              whatsappHref && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 flex min-h-[40px] w-full items-center justify-center rounded border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                >
+                  {t.detail.chatSeller}
+                </a>
+              )
+            )}
           </div>
 
           {/* Seller Card */}
@@ -517,11 +540,19 @@ export function ProductDetailClient({
             </ul>
           </div>
 
-          {/* Direct Inquiry Form */}
-          <section id="inquiry-section" className="rounded border border-border bg-surface p-5 shadow-sm">
-            <h2 className="mb-3 text-sm font-bold text-ink-primary">{t.detail.sendDirectInquiry}</h2>
-            <InquiryForm productId={product._id} productTitle={product.title} />
-          </section>
+          {/* Direct Inquiry Form (Admin/Official products only) OR Seller Report (Community Sellers) */}
+          {isOfficialProduct ? (
+            <section id="inquiry-section" className="rounded border border-border bg-surface p-5 shadow-sm">
+              <h2 className="mb-3 text-sm font-bold text-ink-primary">{t.detail.sendDirectInquiry}</h2>
+              <InquiryForm productId={product._id} productTitle={product.title} />
+            </section>
+          ) : (
+            <ReportSellerCard
+              productId={product._id}
+              productTitle={product.title}
+              sellerName={sellerName}
+            />
+          )}
         </aside>
       </div>
 

@@ -11,7 +11,7 @@ import { AuthenticatedRequest, isAdminRole, requireAuth } from '../../middleware
 import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
 import { inquiryRateLimiter } from '../../middleware/securityMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
-import { isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
+import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { ingestBehaviorEvents } from '../recommendations/recommendation.service';
 import { generateOpaqueToken } from '../../utils/crypto';
 
@@ -30,6 +30,16 @@ const createInquirySchema = z.object({
 const replyInquirySchema = z.object({
   status: z.enum(['replied', 'closed', 'spam']),
   vendorReply: z.string().max(3000).optional(),
+});
+
+const createReportSchema = z.object({
+  productId: z.string().min(1),
+  reporterName: z.string().min(2).max(120),
+  reporterPhone: z.string().refine(isValidBdPhone, 'Please enter a valid Bangladeshi mobile number (e.g. 017XXXXXXXX)'),
+  reporterEmail: z.string().email().max(160).optional().or(z.literal('')),
+  reportReason: z.string().min(2).max(160),
+  details: z.string().min(10).max(3000),
+  website: z.string().max(100).optional(),
 });
 
 router.post(
@@ -144,6 +154,83 @@ router.post(
   })
 );
 
+router.post(
+  '/report',
+  inquiryRateLimiter,
+  resolveAnonymousVisitor,
+  validateBody(createReportSchema),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const body = req.body as z.infer<typeof createReportSchema>;
+
+    if (body.website && body.website.trim().length > 0) {
+      return sendSuccess(res, { received: true }, 'Report received', 202);
+    }
+
+    if (!Types.ObjectId.isValid(body.productId)) {
+      throw new AppError(400, 'Invalid product reference', 'INVALID_PRODUCT');
+    }
+
+    const product = await ProductModel.findOne({ _id: body.productId, status: 'approved' })
+      .populate('vendorId', 'businessName publicContactPhone publicContactEmail whatsapp district')
+      .lean();
+    if (!product) {
+      throw new AppError(404, 'Product not found or unavailable', 'PRODUCT_NOT_FOUND');
+    }
+
+    const vendorObj = product.vendorId as unknown as {
+      _id?: Types.ObjectId;
+      businessName?: string;
+      publicContactPhone?: string;
+      publicContactEmail?: string;
+      whatsapp?: string;
+      district?: string;
+    } | null;
+
+    const reportedSeller = {
+      name: product.sellerInfo?.name || vendorObj?.businessName || 'Community Seller',
+      mobile: product.sellerInfo?.mobile || vendorObj?.publicContactPhone || undefined,
+      whatsapp: product.sellerInfo?.whatsapp || vendorObj?.whatsapp || product.sellerInfo?.mobile || undefined,
+      email: product.sellerInfo?.email || vendorObj?.publicContactEmail || undefined,
+      district: product.locationDistrict || vendorObj?.district || undefined,
+    };
+
+    const report = await InquiryModel.create({
+      entryType: 'report',
+      reportReason: sanitizePlainText(body.reportReason, 160),
+      reportedSeller,
+      productId: product._id,
+      productTitleSnapshot: product.title,
+      vendorId: vendorObj?._id || null,
+      ownershipType: product.ownershipType,
+      visitorId: req.visitor!.visitorId,
+      customerName: sanitizePlainText(body.reporterName, 120),
+      customerPhone: normalizeBdPhone(body.reporterPhone),
+      customerEmail: body.reporterEmail || undefined,
+      message: sanitizePlainText(body.details, 3000),
+      source: 'seller_report',
+      status: 'new',
+    });
+
+    const admins = await UserModel.find({ role: { $in: ['admin', 'super_admin'] }, status: 'active' })
+      .select('_id role')
+      .lean();
+    if (admins.length > 0) {
+      await NotificationModel.insertMany(
+        admins.map((a) => ({
+          recipientUserId: a._id,
+          recipientRole: a.role,
+          type: 'seller_report',
+          title: 'New Seller Report Submitted',
+          message: `${report.customerName} reported "${reportedSeller.name}" on "${product.title}" (${report.reportReason})`,
+          link: `/admin/inquiries/${String(report._id)}`,
+        }))
+      );
+    }
+
+    return sendSuccess(res, report, 'Seller report submitted to admin', 201);
+  })
+);
+
 router.get(
   '/',
   requireAuth,
@@ -161,9 +248,25 @@ router.get(
       filter.status = req.query.status.trim();
     }
 
+    if (typeof req.query.entryType === 'string' && ['inquiry', 'report'].includes(req.query.entryType.trim())) {
+      filter.entryType = req.query.entryType.trim();
+    }
+
+    if (typeof req.query.q === 'string' && req.query.q.trim()) {
+      const rx = new RegExp(escapeRegex(req.query.q.trim()), 'i');
+      filter.$or = [
+        { customerName: rx },
+        { customerPhone: rx },
+        { productTitleSnapshot: rx },
+        { reportReason: rx },
+        { 'reportedSeller.name': rx },
+        { 'reportedSeller.mobile': rx },
+      ];
+    }
+
     const [inquiries, total] = await Promise.all([
       InquiryModel.find(filter)
-        .populate('productId', 'title slug images price priceType')
+        .populate('productId', 'title slug images price priceType sellerInfo locationDistrict')
         .populate('vendorId', 'businessName slug')
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -178,6 +281,29 @@ router.get(
       total,
       totalPages: Math.ceil(total / limit) || 1,
     });
+  })
+);
+
+router.get(
+  '/:id',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const id = String(req.params.id);
+    if (!Types.ObjectId.isValid(id)) {
+      throw new AppError(400, 'Invalid inquiry/report ID', 'INVALID_ID');
+    }
+
+    const item = await InquiryModel.findById(id)
+      .populate('productId', 'title slug images price priceType sellerInfo locationDistrict status')
+      .populate('vendorId', 'businessName slug district publicContactPhone publicContactEmail whatsapp')
+      .lean();
+    if (!item) throw new AppError(404, 'Record not found', 'NOT_FOUND');
+
+    if (!isAdminRole(req.auth!.role) && String(item.vendorId?._id || item.vendorId) !== req.auth!.vendorId) {
+      throw new AppError(403, 'Forbidden', 'FORBIDDEN');
+    }
+
+    return sendSuccess(res, item, 'Inquiry/report retrieved');
   })
 );
 
