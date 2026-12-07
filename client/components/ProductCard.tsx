@@ -130,11 +130,15 @@ export function ProductCard({
               >
                 {priceDisplay}
               </span>
-              {!isFree && typeof product.discountPercent === 'number' && product.discountPercent > 0 && (
-                <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                  -{product.discountPercent}%
-                </span>
-              )}
+              {!isFree &&
+                ((product.discountType === 'fixed' && Number(product.discountValue) > 0) ||
+                  Number(product.discountPercent) > 0) && (
+                  <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    {product.discountType === 'fixed' && Number(product.discountValue) > 0
+                      ? `-৳${product.discountValue}`
+                      : `-${product.discountPercent}%`}
+                  </span>
+                )}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {product.listingType === 'donate' && <CsrDonateBadge />}

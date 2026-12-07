@@ -56,6 +56,8 @@ const productBaseSchema = z.object({
   subcategoryId: z.string().nullable().optional(),
   priceType: z.enum(['fixed', 'starting', 'on_request']).default('fixed'),
   price: z.number().min(0).nullable().optional(),
+  discountType: z.enum(['percent', 'fixed']).default('percent'),
+  discountValue: z.number().min(0).nullable().optional(),
   discountPercent: z.number().min(0).max(99).nullable().optional(),
   specifications: z.record(z.string().max(80), z.string().max(300)).optional(),
   images: z.array(productImageSchema).max(8).default([]),
@@ -91,6 +93,8 @@ const publicSubmitSchema = z.object({
   listingType: z.enum(['sell', 'deal', 'donate']).default('sell'),
   priceType: z.enum(['fixed', 'starting', 'on_request']).default('fixed'),
   price: z.number().min(0).nullable().optional(),
+  discountType: z.enum(['percent', 'fixed']).default('percent'),
+  discountValue: z.number().min(0).nullable().optional(),
   discountPercent: z.number().min(0).max(99).nullable().optional(),
   availability: z.enum(['in_stock', 'out_of_stock', 'made_to_order', 'discontinued']).default('in_stock'),
   inventoryQuantity: z.number().int().min(0).nullable().optional(),
@@ -377,7 +381,13 @@ router.get(
     if (listingType === 'deal') {
       filter.$and = [
         ...(Array.isArray(filter.$and) ? filter.$and : []),
-        { $or: [{ listingType: 'deal' }, { discountPercent: { $gt: 0 } }] },
+        {
+          $or: [
+            { listingType: 'deal' },
+            { discountPercent: { $gt: 0 } },
+            { discountValue: { $gt: 0 } },
+          ],
+        },
       ];
     } else if (listingType && ['sell', 'donate'].includes(listingType)) {
       filter.listingType = listingType;
@@ -528,7 +538,19 @@ router.post(
       ownershipType: 'vendor',
       condition: body.condition,
       listingType: body.listingType,
-      discountPercent: body.listingType === 'donate' ? 0 : Math.min(99, Math.max(0, Number(body.discountPercent || 0))),
+      discountType: body.listingType === 'donate' ? 'percent' : body.discountType || 'percent',
+      discountValue:
+        body.listingType === 'donate'
+          ? 0
+          : Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0)),
+      discountPercent:
+        body.listingType === 'donate'
+          ? 0
+          : (body.discountType || 'percent') === 'fixed'
+          ? finalPrice && finalPrice > 0
+            ? Math.min(99, Math.round((Math.max(0, Number(body.discountValue || 0)) / finalPrice) * 100))
+            : 0
+          : Math.min(99, Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0))),
       priceType: body.listingType === 'donate' ? 'fixed' : body.priceType,
       price: finalPrice,
       currency: 'BDT',
@@ -853,11 +875,24 @@ router.patch(
     if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
     if (body.condition !== undefined) product.condition = body.condition;
     if (body.listingType !== undefined) product.listingType = body.listingType;
-    if (body.discountPercent !== undefined) {
-      product.discountPercent =
-        (body.listingType || product.listingType) === 'donate'
-          ? 0
-          : Math.min(99, Math.max(0, Number(body.discountPercent || 0)));
+    if (body.discountType !== undefined) product.discountType = body.discountType;
+    if (body.discountValue !== undefined || body.discountPercent !== undefined) {
+      const activeType = body.listingType || product.listingType;
+      const discType = body.discountType || product.discountType || 'percent';
+      const rawVal = Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0));
+      const basePrice = body.price !== undefined ? body.price : product.price;
+      if (activeType === 'donate') {
+        product.discountValue = 0;
+        product.discountPercent = 0;
+      } else {
+        product.discountValue = rawVal;
+        product.discountPercent =
+          discType === 'fixed'
+            ? basePrice && basePrice > 0
+              ? Math.min(99, Math.round((rawVal / basePrice) * 100))
+              : 0
+            : Math.min(99, rawVal);
+      }
     }
 
     if (body.submitForReview) {
@@ -1062,7 +1097,19 @@ router.post(
       streetAddress: body.streetAddress ? sanitizePlainText(body.streetAddress, 300) : undefined,
       condition: body.condition,
       listingType: body.listingType,
-      discountPercent: body.listingType === 'donate' ? 0 : Math.min(99, Math.max(0, Number(body.discountPercent || 0))),
+      discountType: body.listingType === 'donate' ? 'percent' : body.discountType || 'percent',
+      discountValue:
+        body.listingType === 'donate'
+          ? 0
+          : Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0)),
+      discountPercent:
+        body.listingType === 'donate'
+          ? 0
+          : (body.discountType || 'percent') === 'fixed'
+          ? body.price && body.price > 0
+            ? Math.min(99, Math.round((Math.max(0, Number(body.discountValue || 0)) / body.price) * 100))
+            : 0
+          : Math.min(99, Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0))),
       isFeatured: body.isFeatured ?? false,
       isPromoted: body.isPromoted ?? false,
       status: shouldPublish ? 'approved' : 'draft',
@@ -1136,11 +1183,24 @@ router.patch(
     if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
     if (body.condition !== undefined) product.condition = body.condition;
     if (body.listingType !== undefined) product.listingType = body.listingType;
-    if (body.discountPercent !== undefined) {
-      product.discountPercent =
-        (body.listingType || product.listingType) === 'donate'
-          ? 0
-          : Math.min(99, Math.max(0, Number(body.discountPercent || 0)));
+    if (body.discountType !== undefined) product.discountType = body.discountType;
+    if (body.discountValue !== undefined || body.discountPercent !== undefined) {
+      const activeType = body.listingType || product.listingType;
+      const discType = body.discountType || product.discountType || 'percent';
+      const rawVal = Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0));
+      const basePrice = body.price !== undefined ? body.price : product.price;
+      if (activeType === 'donate') {
+        product.discountValue = 0;
+        product.discountPercent = 0;
+      } else {
+        product.discountValue = rawVal;
+        product.discountPercent =
+          discType === 'fixed'
+            ? basePrice && basePrice > 0
+              ? Math.min(99, Math.round((rawVal / basePrice) * 100))
+              : 0
+            : Math.min(99, rawVal);
+      }
     }
     if (body.status) {
       product.status = body.status as typeof product.status;

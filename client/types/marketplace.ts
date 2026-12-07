@@ -68,6 +68,8 @@ export interface ProductItem {
   listingType?: ListingType;
   priceType: 'fixed' | 'starting' | 'on_request';
   price?: number | null;
+  discountType?: 'percent' | 'fixed';
+  discountValue?: number | null;
   discountPercent?: number | null;
   currency: 'BDT';
   specifications?: Record<string, string>;

@@ -61,7 +61,8 @@ function PublicSellContent() {
   const [listingType, setListingType] = useState<ListingType>(defaultType);
   const [priceType, setPriceType] = useState<'fixed' | 'starting' | 'on_request'>('fixed');
   const [price, setPrice] = useState(defaultType === 'donate' ? '0' : '');
-  const [discountPercent, setDiscountPercent] = useState('');
+  const [discountType, setDiscountType] = useState<'percent' | 'fixed'>('percent');
+  const [discountValue, setDiscountValue] = useState('');
 
   useEffect(() => {
     const paramType = searchParams.get('listingType');
@@ -69,7 +70,7 @@ function PublicSellContent() {
       setListingType('donate');
       setPriceType('fixed');
       setPrice('0');
-      setDiscountPercent('');
+      setDiscountValue('');
     } else if (paramType === 'deal' || paramType === 'sell') {
       setListingType(paramType);
     }
@@ -184,10 +185,19 @@ function PublicSellContent() {
           listingType,
           priceType: listingType === 'donate' ? 'fixed' : priceType,
           price: parsedPrice,
-          discountPercent:
-            listingType === 'donate' || priceType === 'on_request' || !discountPercent
+          discountType: listingType === 'donate' || priceType === 'on_request' ? 'percent' : discountType,
+          discountValue:
+            listingType === 'donate' || priceType === 'on_request' || !discountValue
               ? 0
-              : Math.min(99, Math.max(0, Number(discountPercent))),
+              : Math.max(0, Number(discountValue)),
+          discountPercent:
+            listingType === 'donate' || priceType === 'on_request' || !discountValue
+              ? 0
+              : discountType === 'percent'
+              ? Math.min(99, Math.max(0, Number(discountValue)))
+              : parsedPrice && parsedPrice > 0
+              ? Math.min(99, Math.round((Math.max(0, Number(discountValue)) / parsedPrice) * 100))
+              : 0,
           availability,
           inventoryQuantity: inventoryQuantity !== '' ? Number(inventoryQuantity) : 1,
           shortDescription: shortDescription || undefined,
@@ -670,7 +680,7 @@ function PublicSellContent() {
                 </div>
 
                 {priceType !== 'on_request' && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-3">
                     <div>
                       <label htmlFor="sell-price" className="block text-xs font-semibold text-ink-primary">
                         {t.sell.priceBdt}
@@ -688,18 +698,31 @@ function PublicSellContent() {
                     </div>
                     <div>
                       <label htmlFor="sell-discount" className="block text-xs font-semibold text-ink-primary">
-                        {lang === 'bn' ? 'ডিসকাউন্ট % (ঐচ্ছিক)' : 'Discount % (Optional)'}
+                        {lang === 'bn' ? 'ডিসকাউন্ট (ঐচ্ছিক)' : 'Discount (Optional)'}
                       </label>
-                      <input
-                        id="sell-discount"
-                        type="number"
-                        min={0}
-                        max={99}
-                        placeholder="15"
-                        value={discountPercent}
-                        onChange={(e) => setDiscountPercent(e.target.value)}
-                        className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                      />
+                      <div className="mt-1 flex items-center gap-2">
+                        <input
+                          id="sell-discount"
+                          type="number"
+                          min={0}
+                          max={discountType === 'percent' ? 99 : undefined}
+                          placeholder={discountType === 'percent' ? '15' : '200'}
+                          value={discountValue}
+                          onChange={(e) => setDiscountValue(e.target.value)}
+                          className="min-h-[40px] w-full flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                        />
+                        <ScrollableSelect
+                          ariaLabel="Discount type"
+                          value={discountType}
+                          onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
+                          className="w-32 shrink-0"
+                          buttonClassName="min-h-[40px] bg-background text-xs font-semibold"
+                          options={[
+                            { value: 'percent', label: lang === 'bn' ? '% শতাংশ' : '% Percent' },
+                            { value: 'fixed', label: lang === 'bn' ? '৳ টাকা' : '৳ Fixed Taka' },
+                          ]}
+                        />
+                      </div>
                     </div>
                   </div>
                 )}

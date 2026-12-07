@@ -399,11 +399,15 @@ export function ProductDetailClient({
                 <p className={`text-2xl font-extrabold tabular-nums ${isFree ? 'text-purple-700' : 'text-brand-primary'}`}>
                   {isFree ? t.card.giveForFree : formatBdtPrice(product.price, product.priceType, lang)}
                 </p>
-                {!isFree && typeof product.discountPercent === 'number' && product.discountPercent > 0 && (
-                  <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">
-                    -{product.discountPercent}%
-                  </span>
-                )}
+                {!isFree &&
+                  ((product.discountType === 'fixed' && Number(product.discountValue) > 0) ||
+                    Number(product.discountPercent) > 0) && (
+                    <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">
+                      {product.discountType === 'fixed' && Number(product.discountValue) > 0
+                        ? `-৳${product.discountValue}`
+                        : `-${product.discountPercent}%`}
+                    </span>
+                  )}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {product.listingType === 'donate' && (

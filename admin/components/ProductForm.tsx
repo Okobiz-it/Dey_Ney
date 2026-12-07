@@ -68,8 +68,15 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       ? String(initialProduct.price)
       : ''
   );
-  const [discountPercent, setDiscountPercent] = useState(
-    initialProduct?.discountPercent ? String(initialProduct.discountPercent) : ''
+  const [discountType, setDiscountType] = useState<'percent' | 'fixed'>(
+    initialProduct?.discountType === 'fixed' ? 'fixed' : 'percent'
+  );
+  const [discountValue, setDiscountValue] = useState(
+    initialProduct?.discountValue
+      ? String(initialProduct.discountValue)
+      : initialProduct?.discountPercent
+      ? String(initialProduct.discountPercent)
+      : ''
   );
   const [availability, setAvailability] = useState(initialProduct?.availability || 'in_stock');
   const [inventoryQuantity, setInventoryQuantity] = useState(
@@ -208,10 +215,19 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       listingType,
       priceType: listingType === 'donate' ? 'fixed' : priceType,
       price: listingType === 'donate' ? 0 : priceType === 'on_request' ? null : Number(price),
-      discountPercent:
-        listingType === 'donate' || priceType === 'on_request' || !discountPercent
+      discountType: listingType === 'donate' || priceType === 'on_request' ? 'percent' : discountType,
+      discountValue:
+        listingType === 'donate' || priceType === 'on_request' || !discountValue
           ? 0
-          : Math.min(99, Math.max(0, Number(discountPercent))),
+          : Math.max(0, Number(discountValue)),
+      discountPercent:
+        listingType === 'donate' || priceType === 'on_request' || !discountValue
+          ? 0
+          : discountType === 'percent'
+          ? Math.min(99, Math.max(0, Number(discountValue)))
+          : Number(price) > 0
+          ? Math.min(99, Math.round((Math.max(0, Number(discountValue)) / Number(price)) * 100))
+          : 0,
       availability,
       inventoryQuantity: inventoryQuantity !== '' ? Number(inventoryQuantity) : null,
       locationDivision,
@@ -669,19 +685,33 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
 
               <div>
                 <label htmlFor="prod-discount" className="block text-xs font-semibold text-ink-primary">
-                  Discount % (Optional)
+                  Discount (Optional)
                 </label>
-                <input
-                  id="prod-discount"
-                  type="number"
-                  min={0}
-                  max={99}
-                  placeholder="e.g. 15"
-                  disabled={priceType === 'on_request' || listingType === 'donate'}
-                  value={listingType === 'donate' || priceType === 'on_request' ? '' : discountPercent}
-                  onChange={(e) => setDiscountPercent(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
-                />
+                <div className="mt-1.5 flex items-center gap-2">
+                  <input
+                    id="prod-discount"
+                    type="number"
+                    min={0}
+                    max={discountType === 'percent' ? 99 : undefined}
+                    placeholder={discountType === 'percent' ? 'e.g. 15' : 'e.g. 200'}
+                    disabled={priceType === 'on_request' || listingType === 'donate'}
+                    value={listingType === 'donate' || priceType === 'on_request' ? '' : discountValue}
+                    onChange={(e) => setDiscountValue(e.target.value)}
+                    className="min-h-[42px] w-full flex-1 rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
+                  />
+                  <ScrollableSelect
+                    ariaLabel="Discount type"
+                    value={discountType}
+                    onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
+                    disabled={priceType === 'on_request' || listingType === 'donate'}
+                    className="w-36 shrink-0"
+                    buttonClassName="min-h-[42px] bg-background text-xs font-semibold"
+                    options={[
+                      { value: 'percent', label: '% Percent' },
+                      { value: 'fixed', label: '৳ Fixed Taka' },
+                    ]}
+                  />
+                </div>
               </div>
 
               <div>
