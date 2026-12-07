@@ -266,7 +266,11 @@ router.get(
       }
       if (cat) {
         const subcats = await CategoryModel.find({ parentId: cat._id }).select('_id').lean();
-        const ids = [cat._id, ...subcats.map((s) => s._id)];
+        const subIds = subcats.map((s) => s._id);
+        const childCats = subIds.length
+          ? await CategoryModel.find({ parentId: { $in: subIds } }).select('_id').lean()
+          : [];
+        const ids = [cat._id, ...subIds, ...childCats.map((c) => c._id)];
         filter.$and = [
           ...((filter.$and as unknown[]) || []),
           { $or: [{ categoryId: { $in: ids } }, { subcategoryId: { $in: ids } }] },

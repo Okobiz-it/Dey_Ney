@@ -58,6 +58,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const [subcategoryId, setSubcategoryId] = useState(
     initialProduct?.subcategoryId?._id || initialProduct?.subcategoryId || ''
   );
+  const [childCategoryId, setChildCategoryId] = useState('');
   const [priceType, setPriceType] = useState<'fixed' | 'starting' | 'on_request'>(
     initialProduct?.priceType || 'fixed'
   );
@@ -104,15 +105,19 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
 
   const allCats = categoriesQuery.data || [];
   const parentCats = allCats.filter((c) => !c.parentId);
-  const directSubs = allCats.filter((c) => String(c.parentId) === String(categoryId));
-  const subCats: CategoryOption[] = [];
-  for (const sub of directSubs) {
-    subCats.push(sub);
-    const childCats = allCats.filter((c) => String(c.parentId) === String(sub._id));
-    for (const child of childCats) {
-      subCats.push({ ...child, name: `${sub.name} → ${child.name}` });
+  const subCats = allCats.filter((c) => String(c.parentId) === String(categoryId));
+  const childCats = allCats.filter((c) => String(c.parentId) === String(subcategoryId));
+
+  // If editing a product whose subcategoryId is a Level 3 Child Category, resolve its Level 2 Subcategory
+  useEffect(() => {
+    const rawSubId = initialProduct?.subcategoryId?._id || initialProduct?.subcategoryId;
+    if (!rawSubId || allCats.length === 0) return;
+    const match = allCats.find((c) => String(c._id) === String(rawSubId));
+    if (match?.parentId && String(match.parentId) !== String(categoryId)) {
+      setSubcategoryId(String(match.parentId));
+      setChildCategoryId(String(match._id));
     }
-  }
+  }, [initialProduct, allCats, categoryId]);
 
   // Populate suggested spec keys when creating and selecting a category
   useEffect(() => {
@@ -176,7 +181,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       shortDescription,
       description,
       categoryId,
-      subcategoryId: subcategoryId || null,
+      subcategoryId: childCategoryId || subcategoryId || null,
       condition,
       listingType,
       priceType: listingType === 'donate' ? 'fixed' : priceType,
@@ -334,7 +339,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
               <h2 className="text-sm font-bold text-ink-primary">Category &amp; Regional Placement</h2>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label htmlFor="prod-cat" className="block text-xs font-semibold text-ink-primary">
                   Category *
@@ -346,6 +351,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   onChange={(e) => {
                     setCategoryId(e.target.value);
                     setSubcategoryId('');
+                    setChildCategoryId('');
                   }}
                   className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
                 >
@@ -365,11 +371,34 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 <select
                   id="prod-subcat"
                   value={subcategoryId}
-                  onChange={(e) => setSubcategoryId(e.target.value)}
+                  onChange={(e) => {
+                    setSubcategoryId(e.target.value);
+                    setChildCategoryId('');
+                  }}
                   className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
                 >
                   <option value="">None</option>
                   {subCats.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="prod-childcat" className="block text-xs font-semibold text-ink-primary">
+                  Child Category
+                </label>
+                <select
+                  id="prod-childcat"
+                  disabled={childCats.length === 0}
+                  value={childCategoryId}
+                  onChange={(e) => setChildCategoryId(e.target.value)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
+                >
+                  <option value="">{childCats.length === 0 ? 'No child categories' : 'None'}</option>
+                  {childCats.map((c) => (
                     <option key={c._id} value={c._id}>
                       {c.name}
                     </option>

@@ -59,9 +59,21 @@ router.get(
     }).lean();
     if (!category) throw new AppError(404, 'Category not found', 'CATEGORY_NOT_FOUND');
 
-    const children = await CategoryModel.find({ parentId: category._id, isActive: true })
-      .sort({ displayOrder: 1 })
+    const directChildren = await CategoryModel.find({ parentId: category._id, isActive: true })
+      .sort({ displayOrder: 1, name: 1 })
       .lean();
+
+    const childIds = directChildren.map((c) => c._id);
+    const grandChildren = childIds.length
+      ? await CategoryModel.find({ parentId: { $in: childIds }, isActive: true })
+          .sort({ displayOrder: 1, name: 1 })
+          .lean()
+      : [];
+
+    const children = directChildren.map((sub) => ({
+      ...sub,
+      children: grandChildren.filter((gc) => String(gc.parentId) === String(sub._id)),
+    }));
 
     return sendSuccess(res, { category, children }, 'Category retrieved');
   })

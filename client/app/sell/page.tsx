@@ -39,6 +39,7 @@ export default function PublicSellPage() {
   const [titleBn, setTitleBn] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
+  const [childCategoryId, setChildCategoryId] = useState('');
   const [condition, setCondition] = useState<ProductCondition>('good');
   const [listingType, setListingType] = useState<ListingType>('sell');
   const [priceType, setPriceType] = useState<'fixed' | 'starting' | 'on_request'>('fixed');
@@ -58,15 +59,8 @@ export default function PublicSellPage() {
 
   const allCats = categoriesQuery.data?.categories || [];
   const topCats = allCats.filter((c) => !c.parentId);
-  const directSubs = allCats.filter((c) => String(c.parentId) === String(categoryId));
-  const subcategories: FlatCategory[] = [];
-  for (const sub of directSubs) {
-    subcategories.push(sub);
-    const childCats = allCats.filter((c) => String(c.parentId) === String(sub._id));
-    for (const child of childCats) {
-      subcategories.push({ ...child, name: `${sub.name} → ${child.name}` });
-    }
-  }
+  const subcategories = allCats.filter((c) => String(c.parentId) === String(categoryId));
+  const childCategories = allCats.filter((c) => String(c.parentId) === String(subcategoryId));
 
   const selectedCat = topCats.find((c) => c._id === categoryId);
 
@@ -153,7 +147,7 @@ export default function PublicSellPage() {
           title,
           titleBn: titleBn || undefined,
           categoryId,
-          subcategoryId: subcategoryId || null,
+          subcategoryId: childCategoryId || subcategoryId || null,
           condition,
           listingType,
           priceType: listingType === 'donate' ? 'fixed' : priceType,
@@ -377,6 +371,7 @@ export default function PublicSellPage() {
                 onChange={(e) => {
                   setCategoryId(e.target.value);
                   setSubcategoryId('');
+                  setChildCategoryId('');
                 }}
                 className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
               >
@@ -389,7 +384,7 @@ export default function PublicSellPage() {
               </select>
             </div>
 
-            {subcategories.length > 0 ? (
+            {subcategories.length > 0 && (
               <div>
                 <label htmlFor="sell-subcat" className="block text-xs font-semibold text-ink-primary">
                   {t.sell.subcategory}
@@ -397,56 +392,60 @@ export default function PublicSellPage() {
                 <select
                   id="sell-subcat"
                   value={subcategoryId}
-                  onChange={(e) => setSubcategoryId(e.target.value)}
+                  onChange={(e) => {
+                    setSubcategoryId(e.target.value);
+                    setChildCategoryId('');
+                  }}
                   className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
                 >
                   <option value="">All in {selectedCat?.name}</option>
                   {subcategories.map((sub) => (
                     <option key={sub._id} value={sub._id}>
-                      {sub.name}
+                      {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
                     </option>
                   ))}
                 </select>
               </div>
-            ) : (
+            )}
+
+            {childCategories.length > 0 && (
               <div>
-                <label htmlFor="sell-condition" className="block text-xs font-semibold text-ink-primary">
-                  {t.sell.condition}
+                <label htmlFor="sell-childcat" className="block text-xs font-semibold text-ink-primary">
+                  {lang === 'bn' ? 'চাইল্ড ক্যাটাগরি (ঐচ্ছিক)' : 'Child Category (Optional)'}
                 </label>
                 <select
-                  id="sell-condition"
-                  value={condition}
-                  onChange={(e) => setCondition(e.target.value as ProductCondition)}
+                  id="sell-childcat"
+                  value={childCategoryId}
+                  onChange={(e) => setChildCategoryId(e.target.value)}
                   className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
                 >
-                  <option value="new">Brand New</option>
-                  <option value="like_new">Used – Like New</option>
-                  <option value="good">Used – Good</option>
-                  <option value="fair">Used – Fair</option>
-                  <option value="used">Used</option>
+                  <option value="">{lang === 'bn' ? 'সবগুলো' : 'All'}</option>
+                  {childCategories.map((child) => (
+                    <option key={child._id} value={child._id}>
+                      {lang === 'bn' && child.nameBn ? child.nameBn : child.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             )}
 
-            {subcategories.length > 0 && (
-              <div>
-                <label htmlFor="sell-condition-2" className="block text-xs font-semibold text-ink-primary">
-                  {t.sell.condition}
-                </label>
-                <select
-                  id="sell-condition-2"
-                  value={condition}
-                  onChange={(e) => setCondition(e.target.value as ProductCondition)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                >
-                  <option value="new">Brand New</option>
-                  <option value="like_new">Used – Like New</option>
-                  <option value="good">Used – Good</option>
-                  <option value="fair">Used – Fair</option>
-                  <option value="used">Used</option>
-                </select>
-              </div>
-            )}
+            <div>
+              <label htmlFor="sell-condition" className="block text-xs font-semibold text-ink-primary">
+                {t.sell.condition}
+              </label>
+              <select
+                id="sell-condition"
+                value={condition}
+                onChange={(e) => setCondition(e.target.value as ProductCondition)}
+                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+              >
+                <option value="new">Brand New</option>
+                <option value="like_new">Used – Like New</option>
+                <option value="good">Used – Good</option>
+                <option value="fair">Used – Fair</option>
+                <option value="used">Used</option>
+              </select>
+            </div>
 
             <div>
               <label htmlFor="sell-type" className="block text-xs font-semibold text-ink-primary">

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ChevronDown,
   ChevronRight,
   Folder,
   FolderOpen,
@@ -49,6 +50,22 @@ export default function AdminCategoriesPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+
+  const toggleExpand = (id: string) => {
+    setCollapsedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const expandAll = () => setCollapsedIds({});
+  const collapseAll = () => {
+    const next: Record<string, boolean> = {};
+    categories.forEach((c) => {
+      if ((childrenByParent.get(String(c._id)) || []).length > 0) {
+        next[String(c._id)] = true;
+      }
+    });
+    setCollapsedIds(next);
+  };
 
   const { data } = useQuery({
     queryKey: ['admin-categories'],
@@ -211,6 +228,8 @@ export default function AdminCategoriesPage() {
   const renderCategoryRow = (cat: CategoryItem, depth: 0 | 1 | 2) => {
     if (!matchesSearch(cat)) return null;
     const children = childrenByParent.get(String(cat._id)) || [];
+    const hasChildren = children.length > 0;
+    const isExpanded = search.trim() ? true : !collapsedIds[String(cat._id)];
 
     const levelBadge =
       depth === 0
@@ -232,7 +251,23 @@ export default function AdminCategoriesPage() {
           }`}
         >
           <div className="flex min-w-0 items-center gap-3">
-            {depth > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />}
+            {hasChildren ? (
+              <button
+                type="button"
+                onClick={() => toggleExpand(String(cat._id))}
+                aria-label={isExpanded ? `Collapse ${cat.name}` : `Expand ${cat.name}`}
+                title={isExpanded ? 'Collapse nested items' : 'Expand nested items'}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-border bg-background text-ink-secondary transition-colors hover:border-brand-primary hover:text-brand-primary"
+              >
+                {isExpanded ? (
+                  <ChevronDown className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" />
+                )}
+              </button>
+            ) : depth > 0 ? (
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-secondary/60" />
+            ) : null}
             {cat.imageUrl ? (
               <img
                 src={resolveAssetUrl(cat.imageUrl)}
@@ -319,7 +354,7 @@ export default function AdminCategoriesPage() {
           </div>
         </div>
 
-        {children.length > 0 && (
+        {hasChildren && isExpanded && (
           <div className="space-y-2">
             {children.map((child) => renderCategoryRow(child, (depth + 1) as 0 | 1 | 2))}
           </div>
@@ -381,18 +416,34 @@ export default function AdminCategoriesPage() {
             <div>
               <h2 className="text-sm font-bold text-ink-primary">Category &amp; Subcategory Tree</h2>
               <p className="text-[11px] text-ink-secondary">
-                Click &ldquo;Add Subcategory&rdquo;, &ldquo;Add Child&rdquo;, or &ldquo;Edit&rdquo; on any item to manage taxonomy in a modal.
+                Click the arrow on any category or subcategory to expand/collapse nested items.
               </p>
             </div>
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-secondary" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter categories..."
-                className="min-h-[38px] w-full rounded-lg border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={expandAll}
+                className="rounded border border-border bg-background px-2.5 py-1.5 text-[11px] font-semibold text-ink-primary hover:border-brand-primary"
+              >
+                Expand All
+              </button>
+              <button
+                type="button"
+                onClick={collapseAll}
+                className="rounded border border-border bg-background px-2.5 py-1.5 text-[11px] font-semibold text-ink-primary hover:border-brand-primary"
+              >
+                Collapse All
+              </button>
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-secondary" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Filter categories..."
+                  className="min-h-[38px] w-full rounded-lg border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 
