@@ -27,6 +27,7 @@ import recommendationRoutes from './modules/recommendations/recommendations.rout
 import inquiryRoutes from './modules/inquiries/inquiry.routes';
 import conversationRoutes from './modules/conversations/conversation.routes';
 import courierRoutes from './modules/couriers/courier.routes';
+import orderRoutes from './modules/orders/order.routes';
 import uploadRoutes from './modules/uploads/upload.routes';
 import analyticsRoutes from './modules/analytics/analytics.routes';
 import notificationRoutes from './modules/notifications/notification.routes';
@@ -80,6 +81,7 @@ export function createApp() {
   app.use('/api/v1/inquiries', inquiryRoutes);
   app.use('/api/v1/conversations', conversationRoutes);
   app.use('/api/v1/couriers', courierRoutes);
+  app.use('/api/v1/orders', orderRoutes);
   app.use('/api/v1/uploads', uploadRoutes);
   app.use('/api/v1/analytics', analyticsRoutes);
   app.use('/api/v1/notifications', notificationRoutes);

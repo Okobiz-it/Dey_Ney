@@ -7,7 +7,7 @@ import { AuthenticatedRequest, isAdminRole, requireAuth } from '../../middleware
 import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
 import { AppError, sendSuccess } from '../../utils/apiResponse';
 import { generateOpaqueToken } from '../../utils/crypto';
-import { createStorageAdapter } from './storageAdapter';
+import { createStorageAdapter, deleteStoredImage } from './storageAdapter';
 
 const router = Router();
 const storageAdapter = createStorageAdapter();
@@ -151,9 +151,7 @@ router.delete(
         throw new AppError(403, 'Cannot delete another vendor’s uploaded image', 'FORBIDDEN');
       }
     }
-    await storageAdapter.delete(key);
-    await storageAdapter.delete(key.replace('-main.webp', '-med.webp'));
-    await storageAdapter.delete(key.replace('-main.webp', '-thumb.webp'));
+    await deleteStoredImage(key);
     return sendSuccess(res, { deleted: true }, 'Image deleted');
   })
 );

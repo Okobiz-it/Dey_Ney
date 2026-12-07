@@ -132,3 +132,36 @@ export function createStorageAdapter(): StorageAdapter {
   }
   return new LocalDiskStorageAdapter(env.UPLOAD_DIR);
 }
+
+const sharedStorageAdapter = createStorageAdapter();
+
+function resolveStorageKey(keyOrUrl: string): string | null {
+  if (!keyOrUrl) return null;
+  // Local disk URL format: /uploads/admin/123-main.webp
+  if (keyOrUrl.startsWith('/uploads/')) {
+    return keyOrUrl.replace(/^\/uploads\//, '');
+  }
+  // Cloudinary URL format: https://res.cloudinary.com/<cloud>/image/upload/v1234/bongohaat/admin/123-main.webp
+  if (/^https?:\/\//i.test(keyOrUrl) && keyOrUrl.includes('cloudinary.com')) {
+    const match = keyOrUrl.match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.[^.?]+)?(?:\?.*)?$/i);
+    if (match?.[1]) return match[1];
+  }
+  return keyOrUrl;
+}
+
+/**
+ * Deletes an uploaded image and its medium/thumb variants from active storage (Cloudinary or local disk).
+ */
+export async function deleteStoredImage(keyOrUrl?: string | null): Promise<void> {
+  if (!keyOrUrl) return;
+  const resolved = resolveStorageKey(keyOrUrl);
+  if (!resolved) return;
+
+  const variants = new Set<string>([resolved]);
+  if (/-main(\.webp)?$/i.test(resolved)) {
+    variants.add(resolved.replace(/-main(\.webp)?$/i, '-med$1'));
+    variants.add(resolved.replace(/-main(\.webp)?$/i, '-thumb$1'));
+  }
+
+  await Promise.all(Array.from(variants).map((k) => sharedStorageAdapter.delete(k)));
+}

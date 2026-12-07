@@ -7,6 +7,7 @@ import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware
 import { AppError, sendSuccess } from '../../utils/apiResponse';
 import { sanitizePlainText, slugify } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
+import { deleteStoredImage } from '../uploads/storageAdapter';
 
 const router = Router();
 
@@ -134,6 +135,7 @@ router.patch(
       category.parentId = (body.parentId || null) as typeof category.parentId;
     }
     if (body.description !== undefined) category.description = sanitizePlainText(body.description, 600);
+    const oldImageUrl = category.imageUrl;
     if (body.imageUrl !== undefined) category.imageUrl = body.imageUrl;
     if (body.displayOrder !== undefined) category.displayOrder = body.displayOrder;
     if (body.isActive !== undefined) category.isActive = body.isActive;
@@ -145,6 +147,9 @@ router.patch(
     }
 
     await category.save();
+    if (body.imageUrl !== undefined && oldImageUrl && oldImageUrl !== category.imageUrl) {
+      await deleteStoredImage(oldImageUrl);
+    }
 
     await recordAuditLog({
       actorId: req.auth!.sub,
@@ -184,6 +189,9 @@ router.delete(
     }
 
     await category.deleteOne();
+    if (category.imageUrl) {
+      await deleteStoredImage(category.imageUrl);
+    }
 
     await recordAuditLog({
       actorId: req.auth!.sub,

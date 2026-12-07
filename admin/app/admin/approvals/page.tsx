@@ -3,20 +3,27 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, MapPin, User, X } from 'lucide-react';
+import { Check, Clock, MapPin, Search, User, X } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { PaginationBar } from '@/components/PaginationBar';
 import { formatBdt, portalFetch, resolveAssetUrl } from '@/lib/api';
 
 export default function AdminApprovalsPage() {
   const qc = useQueryClient();
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [rejectTarget, setRejectTarget] = useState<{ id: string; title: string; isRevision: boolean } | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const queueQuery = useQuery({
-    queryKey: ['admin-moderation-queue'],
-    queryFn: () => portalFetch<any[]>('/moderation/queue').then((r) => r.data),
+    queryKey: ['admin-moderation-queue', q, page],
+    queryFn: () => {
+      const sp = new URLSearchParams({ page: String(page), limit: '20' });
+      if (q.trim()) sp.set('q', q.trim());
+      return portalFetch<any[]>(`/moderation/queue?${sp.toString()}`);
+    },
   });
 
   const decide = async (
@@ -53,7 +60,8 @@ export default function AdminApprovalsPage() {
     }
   };
 
-  const items = queueQuery.data || [];
+  const items = queueQuery.data?.data || [];
+  const meta = queueQuery.data?.meta || { page: 1, limit: 20, total: items.length, totalPages: 1 };
 
   return (
     <PortalShell portalKind="admin">
@@ -67,8 +75,24 @@ export default function AdminApprovalsPage() {
           </div>
           <span className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink-secondary">
             <Clock className="h-3.5 w-3.5 text-brand-primary" />
-            {items.length} awaiting review
+            {meta.total} awaiting review
           </span>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-3.5 shadow-sm">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-secondary" />
+            <input
+              type="search"
+              placeholder="Search pending listings by product title, seller name, mobile, or district..."
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-[38px] w-full rounded-lg border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
+            />
+          </div>
         </div>
 
         {feedback && (
@@ -184,6 +208,14 @@ export default function AdminApprovalsPage() {
             })}
           </div>
         )}
+
+        <PaginationBar
+          page={meta.page}
+          limit={meta.limit}
+          total={meta.total}
+          totalPages={meta.totalPages}
+          onPageChange={setPage}
+        />
 
         {/* Lightweight Rejection Reason Modal */}
         {rejectTarget && (

@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Pencil, Plus, RotateCcw, Search, Star, Trash2 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { PaginationBar } from '@/components/PaginationBar';
 import { formatBdt, portalFetch, resolveAssetUrl } from '@/lib/api';
 
 const STATUS_BADGE: Record<string, string> = {
@@ -22,18 +23,22 @@ export default function AdminProductsPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [ownership, setOwnership] = useState('');
+  const [page, setPage] = useState(1);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
 
-  const { data } = useQuery({
-    queryKey: ['admin-products', q, status, ownership],
+  const productsQuery = useQuery({
+    queryKey: ['admin-products', q, status, ownership, page],
     queryFn: () => {
-      const sp = new URLSearchParams();
+      const sp = new URLSearchParams({ page: String(page), limit: '20' });
       if (q) sp.set('q', q);
       if (status) sp.set('status', status);
       if (ownership) sp.set('ownershipType', ownership);
-      return portalFetch<any[]>(`/products/admin?${sp.toString()}`).then((r) => r.data);
+      return portalFetch<any[]>(`/products/admin?${sp.toString()}`);
     },
   });
+
+  const data = productsQuery.data?.data || [];
+  const meta = productsQuery.data?.meta || { page: 1, limit: 20, total: data.length, totalPages: 1 };
 
   const updateStatus = async (id: string, nextStatus: string) => {
     await portalFetch(`/products/admin/${id}`, {
@@ -84,13 +89,19 @@ export default function AdminProductsPage() {
               type="search"
               placeholder="Search products..."
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
               className="min-h-[38px] w-full rounded border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
             />
           </div>
           <select
             value={ownership}
-            onChange={(e) => setOwnership(e.target.value)}
+            onChange={(e) => {
+              setOwnership(e.target.value);
+              setPage(1);
+            }}
             className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium"
           >
             <option value="">All Owners</option>
@@ -99,7 +110,10 @@ export default function AdminProductsPage() {
           </select>
           <select
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
             className="min-h-[38px] rounded border border-border bg-background px-3 text-xs font-medium"
           >
             <option value="">All Statuses</option>
@@ -120,6 +134,7 @@ export default function AdminProductsPage() {
                 <th scope="col" className="p-3">Category</th>
                 <th scope="col" className="p-3">Price</th>
                 <th scope="col" className="p-3">Status</th>
+                <th scope="col" className="p-3 text-center">Featured</th>
                 <th scope="col" className="p-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -196,21 +211,24 @@ export default function AdminProductsPage() {
                       </span>
                     </td>
 
+                    <td className="p-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => void toggleFeatured(p._id, Boolean(p.isFeatured))}
+                        title={p.isFeatured ? 'Remove from featured products' : 'Feature this product on homepage'}
+                        className={`inline-flex w-[96px] items-center justify-center gap-1 rounded border px-2.5 py-1.5 font-semibold transition-colors ${
+                          p.isFeatured
+                            ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                            : 'border-border bg-background text-ink-secondary hover:border-amber-300 hover:text-amber-700'
+                        }`}
+                      >
+                        <Star className={`h-3.5 w-3.5 ${p.isFeatured ? 'fill-amber-500 text-amber-500' : ''}`} />
+                        {p.isFeatured ? 'Featured' : 'Feature'}
+                      </button>
+                    </td>
+
                     <td className="p-3 text-right">
-                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void toggleFeatured(p._id, Boolean(p.isFeatured))}
-                          title={p.isFeatured ? 'Remove from featured products' : 'Feature this product on homepage'}
-                          className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 font-semibold transition-colors ${
-                            p.isFeatured
-                              ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                              : 'border-border bg-background text-ink-secondary hover:border-amber-300 hover:text-amber-700'
-                          }`}
-                        >
-                          <Star className={`h-3.5 w-3.5 ${p.isFeatured ? 'fill-amber-500 text-amber-500' : ''}`} />
-                          {p.isFeatured ? 'Featured' : 'Feature'}
-                        </button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         {isAdminProduct && (
                           <Link
                             href={`/admin/products/${p._id}/edit`}
@@ -267,6 +285,14 @@ export default function AdminProductsPage() {
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          page={meta.page}
+          limit={meta.limit}
+          total={meta.total}
+          totalPages={meta.totalPages}
+          onPageChange={setPage}
+        />
 
         <ConfirmDialog
           open={Boolean(deleteTarget)}

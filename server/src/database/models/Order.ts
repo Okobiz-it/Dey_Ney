@@ -1,0 +1,67 @@
+import mongoose, { Document, Schema, Types } from 'mongoose';
+
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'packed'
+  | 'dispatched'
+  | 'delivered'
+  | 'cancelled';
+
+export interface IOrder extends Document {
+  orderNumber: string;
+  productId?: Types.ObjectId | null;
+  productTitle: string;
+  quantity: number;
+  unitPrice: number;
+  totalAmount: number;
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  customerDistrict: string;
+  status: OrderStatus;
+  paymentMethod: 'cod' | 'paid';
+  codAmount: number;
+  weightKg: number;
+  courierShipmentId?: Types.ObjectId | null;
+  courierProvider?: 'steadfast' | 'pathao' | null;
+  trackingCode?: string;
+  courierStatus?: string;
+  notes?: string;
+  createdBy: Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const OrderSchema = new Schema<IOrder>(
+  {
+    orderNumber: { type: String, required: true, unique: true, index: true },
+    productId: { type: Schema.Types.ObjectId, ref: 'Product', default: null },
+    productTitle: { type: String, required: true },
+    quantity: { type: Number, required: true, min: 1, default: 1 },
+    unitPrice: { type: Number, required: true, min: 0, default: 0 },
+    totalAmount: { type: Number, required: true, min: 0, default: 0 },
+    customerName: { type: String, required: true },
+    customerPhone: { type: String, required: true },
+    customerAddress: { type: String, required: true },
+    customerDistrict: { type: String, required: true, default: 'Dhaka' },
+    status: {
+      type: String,
+      enum: ['pending', 'confirmed', 'packed', 'dispatched', 'delivered', 'cancelled'],
+      default: 'pending',
+      index: true,
+    },
+    paymentMethod: { type: String, enum: ['cod', 'paid'], default: 'cod' },
+    codAmount: { type: Number, min: 0, default: 0 },
+    weightKg: { type: Number, min: 0.1, default: 0.5 },
+    courierShipmentId: { type: Schema.Types.ObjectId, ref: 'CourierShipment', default: null },
+    courierProvider: { type: String, enum: ['steadfast', 'pathao', null], default: null },
+    trackingCode: { type: String },
+    courierStatus: { type: String },
+    notes: { type: String },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: true }
+);
+
+export const OrderModel = mongoose.model<IOrder>('Order', OrderSchema);

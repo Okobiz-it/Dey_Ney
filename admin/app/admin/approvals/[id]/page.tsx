@@ -256,7 +256,8 @@ export default function AdminApprovalDetailPage() {
             </div>
 
             {/* Right Column: Seller Info & Moderation/Lifecycle Controls */}
-            <div className="space-y-5 lg:col-span-4">
+            <div className="lg:col-span-4">
+              <div className="space-y-5 lg:sticky lg:top-20">
               {/* Seller Profile Card */}
               <div className="rounded border border-border bg-surface p-5 shadow-sm space-y-3.5">
                 <h2 className="border-b border-border pb-2 text-sm font-bold text-ink-primary">
@@ -417,6 +418,7 @@ export default function AdminApprovalDetailPage() {
                     </button>
                   </div>
                 )}
+              </div>
               </div>
             </div>
           </div>

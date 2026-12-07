@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   ImagePlus,
   Loader2,
+  Plus,
   Tag,
   Trash2,
 } from 'lucide-react';
@@ -15,30 +17,38 @@ import { API_BASE_URL, apiFetch, BD_DISTRICTS, resolveAssetUrl } from '@/lib/api
 import { useLanguage } from '@/lib/i18n';
 import { CategoryItem, ListingType, ProductCondition, ProductImageItem } from '@/types/marketplace';
 
+interface FlatCategory extends CategoryItem {
+  attributeSchema?: string[];
+}
+
 export default function PublicSellPage() {
   const { lang, t } = useLanguage();
   const categoriesQuery = useQuery({
     queryKey: ['categories', 'sell-page'],
     queryFn: () =>
-      apiFetch<{ categories: CategoryItem[] }>('/categories').then((r) => r.data.categories),
+      apiFetch<{ categories: FlatCategory[]; tree: FlatCategory[] }>('/categories').then((r) => r.data),
   });
 
   const [sellerName, setSellerName] = useState('');
   const [sellerMobile, setSellerMobile] = useState('');
   const [sellerWhatsapp, setSellerWhatsapp] = useState('');
   const [sellerEmail, setSellerEmail] = useState('');
-  const [sellerMessenger, setSellerMessenger] = useState('');
   const [locationDistrict, setLocationDistrict] = useState('Dhaka');
 
   const [title, setTitle] = useState('');
+  const [titleBn, setTitleBn] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
   const [condition, setCondition] = useState<ProductCondition>('good');
   const [listingType, setListingType] = useState<ListingType>('sell');
   const [priceType, setPriceType] = useState<'fixed' | 'starting' | 'on_request'>('fixed');
   const [price, setPrice] = useState('');
-  const [deliveryAvailable, setDeliveryAvailable] = useState(true);
+  const [availability, setAvailability] = useState<'in_stock' | 'made_to_order'>('in_stock');
+  const [inventoryQuantity, setInventoryQuantity] = useState('1');
+  const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
+  const [deliveryAvailable, setDeliveryAvailable] = useState(true);
+  const [specs, setSpecs] = useState<{ key: string; value: string }[]>([{ key: '', value: '' }]);
   const [images, setImages] = useState<ProductImageItem[]>([]);
 
   const [uploading, setUploading] = useState(false);
@@ -46,8 +56,27 @@ export default function PublicSellPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
 
-  const selectedCat = (categoriesQuery.data || []).find((c) => c._id === categoryId);
-  const subcategories = selectedCat?.children || [];
+  const allCats = categoriesQuery.data?.categories || [];
+  const topCats = allCats.filter((c) => !c.parentId);
+  const directSubs = allCats.filter((c) => String(c.parentId) === String(categoryId));
+  const subcategories: FlatCategory[] = [];
+  for (const sub of directSubs) {
+    subcategories.push(sub);
+    const childCats = allCats.filter((c) => String(c.parentId) === String(sub._id));
+    for (const child of childCats) {
+      subcategories.push({ ...child, name: `${sub.name} → ${child.name}` });
+    }
+  }
+
+  const selectedCat = topCats.find((c) => c._id === categoryId);
+
+  useEffect(() => {
+    if (!categoryId) return;
+    const cat = allCats.find((c) => c._id === categoryId);
+    if (cat?.attributeSchema?.length && specs.length === 1 && !specs[0].key) {
+      setSpecs(cat.attributeSchema.map((k) => ({ key: k, value: '' })));
+    }
+  }, [categoryId, allCats, specs]);
 
   const handleImageUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -70,15 +99,17 @@ export default function PublicSellPage() {
         throw new Error(json.message || 'Image upload failed');
       }
       const uploaded = (json.data || []) as { key?: string; url: string; variants?: { thumb?: string; medium?: string } }[];
-      setImages((prev) => [
-        ...prev,
-        ...uploaded.map((u, idx) => ({
-          url: u.url,
-          key: u.key,
-          variants: u.variants,
-          isMain: prev.length === 0 && idx === 0,
-        })),
-      ]);
+      setImages((prev) =>
+        [
+          ...prev,
+          ...uploaded.map((u, idx) => ({
+            url: u.url,
+            key: u.key,
+            variants: u.variants,
+            isMain: prev.length === 0 && idx === 0,
+          })),
+        ].slice(0, 3)
+      );
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {
@@ -93,6 +124,13 @@ export default function PublicSellPage() {
     if (images.length === 0) {
       setErrorMsg('Please upload at least one product photo.');
       return;
+    }
+
+    const specRecord: Record<string, string> = {};
+    for (const row of specs) {
+      if (row.key.trim() && row.value.trim()) {
+        specRecord[row.key.trim()] = row.value.trim();
+      }
     }
 
     setSubmitting(true);
@@ -111,17 +149,21 @@ export default function PublicSellPage() {
           sellerMobile,
           sellerWhatsapp: sellerWhatsapp || sellerMobile,
           sellerEmail,
-          sellerMessenger,
           locationDistrict,
           title,
+          titleBn: titleBn || undefined,
           categoryId,
           subcategoryId: subcategoryId || null,
           condition,
           listingType,
           priceType: listingType === 'donate' ? 'fixed' : priceType,
           price: parsedPrice,
-          deliveryAvailable,
+          availability,
+          inventoryQuantity: inventoryQuantity !== '' ? Number(inventoryQuantity) : 1,
+          shortDescription: shortDescription || undefined,
           description,
+          specifications: specRecord,
+          deliveryAvailable,
           images,
         }),
       });
@@ -151,8 +193,11 @@ export default function PublicSellPage() {
             onClick={() => {
               setSubmittedTitle(null);
               setTitle('');
+              setTitleBn('');
+              setShortDescription('');
               setDescription('');
               setPrice('');
+              setSpecs([{ key: '', value: '' }]);
               setImages([]);
             }}
             className="inline-flex min-h-[40px] items-center rounded border border-border bg-surface-warm px-5 text-xs font-bold text-ink-primary hover:border-brand-primary"
@@ -178,6 +223,18 @@ export default function PublicSellPage() {
         </div>
       </div>
 
+      {/* Auto-unlist after 2 months warning */}
+      <div
+        role="note"
+        className="flex items-start gap-3 rounded border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-sm"
+      >
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+        <div className="text-xs leading-relaxed">
+          <p className="font-bold">{t.sell.expiryWarningTitle}</p>
+          <p className="mt-0.5 text-amber-900">{t.sell.expiryWarningBody}</p>
+        </div>
+      </div>
+
       {errorMsg && (
         <div role="alert" className="flex items-center gap-2 rounded border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -186,16 +243,16 @@ export default function PublicSellPage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Section 1: Seller Contact Details */}
+        {/* Section 1: Seller Contact Details (WhatsApp only, Messenger removed) */}
         <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
           <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
-            1. Your Contact Details
+            {t.sell.step1}
           </h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="sell-name" className="block text-xs font-semibold text-ink-primary">
-                Your Name *
+                {t.sell.nameLabel}
               </label>
               <input
                 id="sell-name"
@@ -210,7 +267,7 @@ export default function PublicSellPage() {
 
             <div>
               <label htmlFor="sell-mobile" className="block text-xs font-semibold text-ink-primary">
-                Mobile Number (BD) *
+                {t.sell.mobileLabel}
               </label>
               <input
                 id="sell-mobile"
@@ -225,7 +282,7 @@ export default function PublicSellPage() {
 
             <div>
               <label htmlFor="sell-whatsapp" className="block text-xs font-semibold text-ink-primary">
-                WhatsApp Number *
+                {t.sell.whatsappLabel}
               </label>
               <input
                 id="sell-whatsapp"
@@ -240,7 +297,7 @@ export default function PublicSellPage() {
 
             <div>
               <label htmlFor="sell-district" className="block text-xs font-semibold text-ink-primary">
-                Location / District *
+                {t.sell.districtLabel}
               </label>
               <select
                 id="sell-district"
@@ -256,9 +313,9 @@ export default function PublicSellPage() {
               </select>
             </div>
 
-            <div>
+            <div className="sm:col-span-2">
               <label htmlFor="sell-email" className="block text-xs font-semibold text-ink-primary">
-                Email (Optional)
+                {t.sell.emailLabel}
               </label>
               <input
                 id="sell-email"
@@ -269,40 +326,26 @@ export default function PublicSellPage() {
                 className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
               />
             </div>
-
-            <div>
-              <label htmlFor="sell-messenger" className="block text-xs font-semibold text-ink-primary">
-                Messenger Link / Username (Optional)
-              </label>
-              <input
-                id="sell-messenger"
-                type="text"
-                placeholder="https://m.me/username or @username"
-                value={sellerMessenger}
-                onChange={(e) => setSellerMessenger(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-              />
-            </div>
           </div>
         </section>
 
-        {/* Section 2: Product Information */}
+        {/* Section 2: Aligned Product Details */}
         <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
           <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
-            2. Product Details
+            {t.sell.step2}
           </h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
+            <div>
               <label htmlFor="sell-title" className="block text-xs font-semibold text-ink-primary">
-                Product Name *
+                {t.sell.productName}
               </label>
               <input
                 id="sell-title"
                 type="text"
                 required
                 minLength={3}
-                placeholder="e.g. Samsung Galaxy A54 5G (8/128GB) or Handmade Jute Basket"
+                placeholder="e.g. Samsung Galaxy A54 5G (8/128GB)"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
@@ -310,8 +353,22 @@ export default function PublicSellPage() {
             </div>
 
             <div>
+              <label htmlFor="sell-title-bn" className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'বাংলা নাম (ঐচ্ছিক)' : 'Bangla Title (Optional)'}
+              </label>
+              <input
+                id="sell-title-bn"
+                type="text"
+                placeholder="যেমন: জামদানি শাড়ি"
+                value={titleBn}
+                onChange={(e) => setTitleBn(e.target.value)}
+                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
               <label htmlFor="sell-cat" className="block text-xs font-semibold text-ink-primary">
-                Category *
+                {t.sell.category}
               </label>
               <select
                 id="sell-cat"
@@ -323,10 +380,10 @@ export default function PublicSellPage() {
                 }}
                 className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
               >
-                <option value="">Select Category</option>
-                {(categoriesQuery.data || []).map((c) => (
+                <option value="">{t.sell.selectCategory}</option>
+                {topCats.map((c) => (
                   <option key={c._id} value={c._id}>
-                    {c.name}
+                    {lang === 'bn' && c.nameBn ? c.nameBn : c.name}
                   </option>
                 ))}
               </select>
@@ -335,7 +392,7 @@ export default function PublicSellPage() {
             {subcategories.length > 0 ? (
               <div>
                 <label htmlFor="sell-subcat" className="block text-xs font-semibold text-ink-primary">
-                  Subcategory (Optional)
+                  {t.sell.subcategory}
                 </label>
                 <select
                   id="sell-subcat"
@@ -354,7 +411,7 @@ export default function PublicSellPage() {
             ) : (
               <div>
                 <label htmlFor="sell-condition" className="block text-xs font-semibold text-ink-primary">
-                  Product Condition *
+                  {t.sell.condition}
                 </label>
                 <select
                   id="sell-condition"
@@ -374,7 +431,7 @@ export default function PublicSellPage() {
             {subcategories.length > 0 && (
               <div>
                 <label htmlFor="sell-condition-2" className="block text-xs font-semibold text-ink-primary">
-                  Product Condition *
+                  {t.sell.condition}
                 </label>
                 <select
                   id="sell-condition-2"
@@ -393,7 +450,7 @@ export default function PublicSellPage() {
 
             <div>
               <label htmlFor="sell-type" className="block text-xs font-semibold text-ink-primary">
-                Listing Type *
+                {t.sell.listingType}
               </label>
               <select
                 id="sell-type"
@@ -418,7 +475,7 @@ export default function PublicSellPage() {
               <>
                 <div>
                   <label htmlFor="sell-pricetype" className="block text-xs font-semibold text-ink-primary">
-                    Pricing Option
+                    {t.sell.pricingOption}
                   </label>
                   <select
                     id="sell-pricetype"
@@ -435,7 +492,7 @@ export default function PublicSellPage() {
                 {priceType !== 'on_request' && (
                   <div>
                     <label htmlFor="sell-price" className="block text-xs font-semibold text-ink-primary">
-                      Price (BDT ৳) *
+                      {t.sell.priceBdt}
                     </label>
                     <input
                       id="sell-price"
@@ -452,9 +509,53 @@ export default function PublicSellPage() {
               </>
             )}
 
+            <div>
+              <label htmlFor="sell-avail" className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'স্টক অবস্থা' : 'Availability'}
+              </label>
+              <select
+                id="sell-avail"
+                value={availability}
+                onChange={(e) => setAvailability(e.target.value as 'in_stock' | 'made_to_order')}
+                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+              >
+                <option value="in_stock">In Stock</option>
+                <option value="made_to_order">Made to Order</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="sell-qty" className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'পরিমাণ (ঐচ্ছিক)' : 'Quantity / Stock (Optional)'}
+              </label>
+              <input
+                id="sell-qty"
+                type="number"
+                min={1}
+                value={inventoryQuantity}
+                onChange={(e) => setInventoryQuantity(e.target.value)}
+                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="sell-short" className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)' : 'Short Summary (Optional)'}
+              </label>
+              <input
+                id="sell-short"
+                type="text"
+                maxLength={400}
+                placeholder="One-line highlight of the product..."
+                value={shortDescription}
+                onChange={(e) => setShortDescription(e.target.value)}
+                className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+
             <div className="sm:col-span-2">
               <label htmlFor="sell-desc" className="block text-xs font-semibold text-ink-primary">
-                Product Description *
+                {t.sell.description}
               </label>
               <textarea
                 id="sell-desc"
@@ -468,6 +569,56 @@ export default function PublicSellPage() {
               />
             </div>
 
+            {/* Specifications */}
+            <div className="space-y-2.5 sm:col-span-2 border-t border-border pt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-ink-primary">
+                  {lang === 'bn' ? 'পণ্যের বৈশিষ্ট্য (ঐচ্ছিক)' : 'Specifications (Optional)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSpecs((prev) => [...prev, { key: '', value: '' }])}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Attribute
+                </button>
+              </div>
+              {specs.map((row, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Attribute (e.g. Brand, Material)"
+                    value={row.key}
+                    onChange={(e) =>
+                      setSpecs((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
+                      )
+                    }
+                    className="col-span-5 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Value (e.g. Samsung, Cotton)"
+                    value={row.value}
+                    onChange={(e) =>
+                      setSpecs((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
+                      )
+                    }
+                    className="col-span-6 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove specification"
+                    onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
+                    className="col-span-1 flex items-center justify-center rounded border border-border text-danger hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
             <div className="sm:col-span-2">
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
                 <input
@@ -476,7 +627,7 @@ export default function PublicSellPage() {
                   onChange={(e) => setDeliveryAvailable(e.target.checked)}
                   className="h-4 w-4 rounded accent-brand-primary"
                 />
-                Courier / Delivery Available Across Bangladesh
+                {t.sell.deliveryAvailable}
               </label>
             </div>
           </div>
@@ -485,14 +636,14 @@ export default function PublicSellPage() {
         {/* Section 3: Product Images */}
         <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-border pb-2.5">
-            <h2 className="text-base font-bold text-ink-primary">3. Product Photos * (Up to 3)</h2>
+            <h2 className="text-base font-bold text-ink-primary">{t.sell.step3}</h2>
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-brand-primary px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-secondary">
               {uploading ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
                 <ImagePlus className="h-4 w-4" aria-hidden="true" />
               )}
-              <span>{uploading ? 'Uploading...' : 'Add Photos'}</span>
+              <span>{uploading ? t.sell.uploading : t.sell.addPhotos}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -506,7 +657,7 @@ export default function PublicSellPage() {
 
           {images.length === 0 ? (
             <p className="rounded border border-dashed border-border bg-background p-8 text-center text-xs text-ink-secondary">
-              Click <strong>Add Photos</strong> to upload clear JPEG, PNG, or WebP photos (maximum 3 photos).
+              {t.sell.photoHint}
             </p>
           ) : (
             <div className="grid grid-cols-3 gap-3">

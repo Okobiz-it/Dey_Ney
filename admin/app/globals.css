@@ -6,11 +6,11 @@
   --brand-primary: #135D4F;
   --brand-secondary: #1E7564;
   --surface: #FFFFFF;
-  --surface-warm: #E9ECEF;
-  --background: #F1F2F4;
-  --text-primary: #17202A;
-  --text-secondary: #535E6B;
-  --border: #D8DCE3;
+  --surface-warm: #EEF1F4;
+  --background: #F4F6F8;
+  --text-primary: #0F172A;
+  --text-secondary: #5B6778;
+  --border: #E2E7EE;
   --accent: #F3921F;
   --danger: #C94B4B;
   --success: #1F7A54;
@@ -126,6 +126,34 @@ dialog[open]::backdrop {
   }
   .kpi-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 10px 24px -10px rgba(19, 93, 79, 0.16);
+    box-shadow: 0 14px 32px -14px rgba(15, 23, 42, 0.14), 0 4px 10px -6px rgba(19, 93, 79, 0.12);
   }
+}
+
+.dashboard-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -16px rgba(15, 23, 42, 0.08);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+@supports not (content-visibility: auto) {
+  .dashboard-panel {
+    contain: layout style paint;
+  }
+}
+
+.hero-mesh {
+  background-color: #0b3b32;
+  background-image:
+    radial-gradient(circle at 86% 18%, rgba(243, 146, 31, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 12% 95%, rgba(47, 168, 144, 0.24) 0%, transparent 48%),
+    linear-gradient(125deg, #092f28 0%, #114d42 52%, #196859 100%);
+}
+
+.hero-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px);
+  background-size: 18px 18px;
 }

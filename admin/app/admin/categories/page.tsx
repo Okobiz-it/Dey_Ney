@@ -12,6 +12,7 @@ import {
   Layers,
   Pencil,
   Plus,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ interface CategoryItem {
 
 export default function AdminCategoriesPage() {
   const qc = useQueryClient();
+  const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState('');
   const [nameBn, setNameBn] = useState('');
   const [parentId, setParentId] = useState('');
@@ -110,6 +112,14 @@ export default function AdminCategoriesPage() {
     setImageUrl('');
   };
 
+  const openCreateModal = (initialParentId = '') => {
+    resetForm();
+    setParentId(initialParentId);
+    setMsg(null);
+    setErr(null);
+    setModalOpen(true);
+  };
+
   const startEdit = (cat: CategoryItem) => {
     setEditingId(String(cat._id));
     setName(cat.name || '');
@@ -121,6 +131,7 @@ export default function AdminCategoriesPage() {
     setImageUrl(cat.imageUrl || '');
     setMsg(null);
     setErr(null);
+    setModalOpen(true);
   };
 
   const submitCategory = async (e: React.FormEvent) => {
@@ -146,15 +157,15 @@ export default function AdminCategoriesPage() {
           body: JSON.stringify(payload),
         });
         setMsg(`${selectedLevelLabel.split('·')[1]?.trim() || 'Category'} updated successfully.`);
-        resetForm();
       } else {
         await portalFetch('/categories', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        resetForm();
         setMsg(`${selectedLevelLabel.split('·')[1]?.trim() || 'Category'} created successfully.`);
       }
+      resetForm();
+      setModalOpen(false);
       void qc.invalidateQueries({ queryKey: ['admin-categories'] });
     } catch (error) {
       setErr((error as Error).message);
@@ -175,6 +186,7 @@ export default function AdminCategoriesPage() {
     try {
       await portalFetch(`/categories/${deleteId}`, { method: 'DELETE' });
       setDeleteId(null);
+      setMsg('Category deleted successfully.');
       void qc.invalidateQueries({ queryKey: ['admin-categories'] });
     } catch (error) {
       setDeleteId(null);
@@ -220,9 +232,7 @@ export default function AdminCategoriesPage() {
           }`}
         >
           <div className="flex min-w-0 items-center gap-3">
-            {depth > 0 && (
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
-            )}
+            {depth > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />}
             {cat.imageUrl ? (
               <img
                 src={resolveAssetUrl(cat.imageUrl)}
@@ -276,11 +286,7 @@ export default function AdminCategoriesPage() {
             {depth < 2 && (
               <button
                 type="button"
-                onClick={() => {
-                  setParentId(String(cat._id));
-                  setMsg(null);
-                  setErr(null);
-                }}
+                onClick={() => openCreateModal(String(cat._id))}
                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-brand-primary hover:bg-emerald-100"
               >
                 <Plus className="h-3 w-3" />
@@ -325,7 +331,7 @@ export default function AdminCategoriesPage() {
   return (
     <PortalShell portalKind="admin">
       <div className="w-full space-y-6">
-        {/* Header & Summary */}
+        {/* Header & Create Button */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-6 py-4 shadow-sm">
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold text-ink-primary">
@@ -347,14 +353,70 @@ export default function AdminCategoriesPage() {
             <span className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 font-semibold text-sky-800">
               {childCategories.length} Child Categories
             </span>
+            <button
+              type="button"
+              onClick={() => openCreateModal('')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-primary px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-secondary"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Create Category
+            </button>
           </div>
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-12">
-          {/* Creation / Edit Form (4/12) */}
+        {msg && (
+          <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-semibold text-emerald-900 shadow-sm">
+            {msg}
+          </p>
+        )}
+        {err && !modalOpen && (
+          <p className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800 shadow-sm">
+            {err}
+          </p>
+        )}
+
+        {/* Full-Width Category Tree */}
+        <div className="w-full space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <h2 className="text-sm font-bold text-ink-primary">Category &amp; Subcategory Tree</h2>
+              <p className="text-[11px] text-ink-secondary">
+                Click &ldquo;Add Subcategory&rdquo;, &ldquo;Add Child&rdquo;, or &ldquo;Edit&rdquo; on any item to manage taxonomy in a modal.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-secondary" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter categories..."
+                className="min-h-[38px] w-full rounded-lg border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {topLevel.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-background p-10 text-center text-xs text-ink-secondary">
+              No categories found. Click &ldquo;Create Category&rdquo; in the top right to add your first category.
+            </div>
+          ) : (
+            <div className="space-y-3">{topLevel.map((root) => renderCategoryRow(root, 0))}</div>
+          )}
+        </div>
+      </div>
+
+      {/* Create / Edit Category Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingId ? 'Edit Category' : 'Create Category'}
+        >
           <form
             onSubmit={submitCategory}
-            className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm xl:col-span-4 xl:self-start"
+            className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
@@ -364,19 +426,25 @@ export default function AdminCategoriesPage() {
                   <FolderPlus className="h-4 w-4 text-brand-primary" />
                 )}
                 <h2 className="text-sm font-bold text-ink-primary">
-                  {editingId ? 'Edit Taxonomy Node' : 'Create Taxonomy Node'}
+                  {editingId ? 'Edit Category' : 'Create Category'}
                 </h2>
+                <span className="rounded-full bg-surface-warm px-2.5 py-0.5 text-[10px] font-bold text-brand-primary">
+                  {selectedLevelLabel}
+                </span>
               </div>
-              <span className="rounded-full bg-surface-warm px-2.5 py-0.5 text-[10px] font-bold text-brand-primary">
-                {selectedLevelLabel}
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(false);
+                  resetForm();
+                }}
+                aria-label="Close modal"
+                className="rounded-lg p-1 text-ink-secondary hover:bg-surface-warm"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            {msg && (
-              <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900">
-                {msg}
-              </p>
-            )}
             {err && (
               <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
                 {err}
@@ -384,15 +452,13 @@ export default function AdminCategoriesPage() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-ink-primary">
-                Parent Placement
-              </label>
+              <label className="block text-xs font-semibold text-ink-primary">Parent Placement</label>
               <select
                 value={parentId}
                 onChange={(e) => setParentId(e.target.value)}
                 className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-xs font-medium focus:border-brand-primary focus:outline-none"
               >
-                <option value="">None — Create Top-Level Category</option>
+                <option value="">None — Top-Level Category</option>
                 {topLevel.length > 0 && (
                   <optgroup label="Under Main Category (Creates Subcategory)">
                     {topLevel
@@ -407,7 +473,9 @@ export default function AdminCategoriesPage() {
                 {subcategories.length > 0 && (
                   <optgroup label="Under Subcategory (Creates Child Category)">
                     {subcategories
-                      .filter((sub) => String(sub._id) !== editingId && String(sub.parentId) !== editingId)
+                      .filter(
+                        (sub) => String(sub._id) !== editingId && String(sub.parentId) !== editingId
+                      )
                       .map((sub) => {
                         const parentName = sub.parentId ? byId.get(String(sub.parentId))?.name : '';
                         return (
@@ -422,7 +490,7 @@ export default function AdminCategoriesPage() {
               </select>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-ink-primary">Name (English) *</label>
                 <input
@@ -455,18 +523,39 @@ export default function AdminCategoriesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-ink-primary">Category Image</label>
+                <label className="block text-xs font-semibold text-ink-primary">
+                  Category Image (WebP compressed)
+                </label>
                 <div className="mt-1.5 flex items-center gap-2">
                   {imageUrl && (
-                    <img
-                      src={resolveAssetUrl(imageUrl)}
-                      alt="Category preview"
-                      className="h-10 w-10 rounded-lg border border-border object-cover"
-                    />
+                    <div className="relative shrink-0">
+                      <img
+                        src={resolveAssetUrl(imageUrl)}
+                        alt="Category preview"
+                        className="h-10 w-10 rounded-lg border border-border object-cover"
+                      />
+                      <button
+                        type="button"
+                        title="Remove image"
+                        onClick={() => {
+                          const removed = imageUrl;
+                          setImageUrl('');
+                          if (removed) {
+                            void portalFetch('/uploads/images', {
+                              method: 'DELETE',
+                              body: JSON.stringify({ key: removed }),
+                            }).catch(() => undefined);
+                          }
+                        }}
+                        className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-white shadow"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
                   )}
-                  <label className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-ink-primary hover:border-brand-primary">
-                    <ImagePlus className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-                    {uploadingImg ? 'Uploading...' : 'Upload'}
+                  <label className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand-primary/50 bg-background px-3 text-xs font-semibold text-brand-primary hover:bg-emerald-50">
+                    <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                    {uploadingImg ? 'Compressing...' : imageUrl ? 'Replace' : 'Upload Image'}
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -477,6 +566,7 @@ export default function AdminCategoriesPage() {
                         if (!file) return;
                         setUploadingImg(true);
                         setErr(null);
+                        const prevUrl = imageUrl;
                         try {
                           const fd = new FormData();
                           fd.append('images', file);
@@ -484,7 +574,15 @@ export default function AdminCategoriesPage() {
                             method: 'POST',
                             body: fd,
                           });
-                          if (res.data?.[0]?.url) setImageUrl(res.data[0].url);
+                          if (res.data?.[0]?.url) {
+                            setImageUrl(res.data[0].url);
+                            if (prevUrl && prevUrl !== res.data[0].url) {
+                              void portalFetch('/uploads/images', {
+                                method: 'DELETE',
+                                body: JSON.stringify({ key: prevUrl }),
+                              }).catch(() => undefined);
+                            }
+                          }
                         } catch (error) {
                           setErr((error as Error).message);
                         } finally {
@@ -520,58 +618,29 @@ export default function AdminCategoriesPage() {
               />
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex justify-end gap-2 border-t border-border pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(false);
+                  resetForm();
+                }}
+                className="rounded-lg border border-border bg-background px-4 py-2 text-xs font-semibold text-ink-secondary hover:bg-surface-warm"
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
-                className="flex-1 rounded-lg bg-brand-primary py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-secondary"
+                className="rounded-lg bg-brand-primary px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-secondary"
               >
                 {editingId
                   ? 'Save Changes'
-                  : `+ Create ${selectedParent ? (selectedParent.parentId ? 'Child Category' : 'Subcategory') : 'Category'}`}
+                  : `Create ${selectedParent ? (selectedParent.parentId ? 'Child Category' : 'Subcategory') : 'Category'}`}
               </button>
-              {editingId && (
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-3 py-2.5 text-xs font-semibold text-ink-secondary hover:bg-surface-warm"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Cancel
-                </button>
-              )}
             </div>
           </form>
-
-          {/* Category Tree (8/12) */}
-          <div className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm xl:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-              <div>
-                <h2 className="text-sm font-bold text-ink-primary">Category &amp; Subcategory Tree</h2>
-                <p className="text-[11px] text-ink-secondary">
-                  Click &ldquo;Add Subcategory&rdquo; or &ldquo;Add Child&rdquo; on any item to nest directly underneath it.
-                </p>
-              </div>
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter categories..."
-                className="min-h-[38px] w-full rounded-lg border border-border bg-background px-3 text-xs sm:w-64 focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            {topLevel.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border bg-background p-10 text-center text-xs text-ink-secondary">
-                No categories found. Create your first main category on the left.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {topLevel.map((root) => renderCategoryRow(root, 0))}
-              </div>
-            )}
-          </div>
         </div>
-      </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(deleteId)}

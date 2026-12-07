@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { ProductForm } from '@/components/ProductForm';
 
@@ -21,7 +21,7 @@ export default function AdminNewProductPage() {
               </Link>
               <span>•</span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                <Sparkles className="h-3 w-3" />
+                <ShieldCheck className="h-3 w-3" />
                 DeyNey Official
               </span>
             </div>

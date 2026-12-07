@@ -76,8 +76,8 @@ export function CatalogBrowser({
   const [openSections, setOpenSections] = useState({
     price: true,
     seller: true,
-    condition: true,
-    listingType: true,
+    condition: false,
+    listingType: false,
     availability: false,
     pricing: false,
   });

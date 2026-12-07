@@ -9,7 +9,7 @@ import { NotificationModel } from '../../database/models/Notification';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
-import { sanitizePlainText } from '../../utils/sanitize';
+import { escapeRegex, sanitizePlainText } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 
 const router = Router();
@@ -27,9 +27,26 @@ router.get(
   requireRole('admin', 'super_admin', 'support_staff'),
   asyncHandler(async (req, res) => {
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 20, 100);
-    const filter = {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const baseCondition = {
       $or: [{ status: 'pending_review' }, { status: 'approved', hasPendingRevision: true }],
     };
+
+    const filter: Record<string, unknown> = q
+      ? {
+          $and: [
+            baseCondition,
+            {
+              $or: [
+                { title: new RegExp(escapeRegex(q), 'i') },
+                { 'sellerInfo.name': new RegExp(escapeRegex(q), 'i') },
+                { 'sellerInfo.mobile': new RegExp(escapeRegex(q), 'i') },
+                { locationDistrict: new RegExp(escapeRegex(q), 'i') },
+              ],
+            },
+          ],
+        }
+      : baseCondition;
 
     const [items, total] = await Promise.all([
       ProductModel.find(filter)

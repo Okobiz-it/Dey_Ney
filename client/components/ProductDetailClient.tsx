@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -9,10 +10,12 @@ import {
   ChevronLeft,
   ChevronRight,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Phone,
   ShieldAlert,
   Store,
+  Truck,
 } from 'lucide-react';
 import { apiFetch, formatBdtPrice, getAvailabilityLabel, resolveAssetUrl } from '@/lib/api';
 import { ProductItem } from '@/types/marketplace';
@@ -30,7 +33,7 @@ export function ProductDetailClient({
 }) {
   const router = useRouter();
   const { openChatForProduct } = useMarketplaceUi();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [showContact, setShowContact] = useState(false);
   const [showAddress, setShowAddress] = useState(false);
@@ -38,16 +41,26 @@ export function ProductDetailClient({
   const accumulatedMsRef = useRef<number>(0);
 
   const categoryObj = typeof product.categoryId === 'object' ? product.categoryId : null;
+  const subcategoryObj = typeof product.subcategoryId === 'object' ? product.subcategoryId : null;
   const vendorObj = product.vendorId;
   const sellerInfo = product.sellerInfo;
-  const sellerName =
-    product.ownershipType === 'admin'
-      ? 'DeyNey Official'
-      : sellerInfo?.name || vendorObj?.businessName || 'Community Seller';
+  const isOfficialProduct = product.ownershipType === 'admin';
+  const sellerName = isOfficialProduct
+    ? 'DeyNey Official'
+    : sellerInfo?.name || vendorObj?.businessName || 'Community Seller';
   const sellerPhone = sellerInfo?.mobile || vendorObj?.publicContactPhone;
   const sellerWhatsapp = sellerInfo?.whatsapp || vendorObj?.whatsapp || sellerPhone;
   const sellerEmail = sellerInfo?.email || vendorObj?.publicContactEmail;
-  const sellerMessenger = sellerInfo?.messenger;
+
+  const waDigits = sellerWhatsapp ? sellerWhatsapp.replace(/[^0-9]/g, '') : '';
+  const normalizedWaDigits = waDigits.startsWith('0') ? `88${waDigits}` : waDigits;
+  const whatsappDefaultMessage =
+    lang === 'bn'
+      ? `হ্যালো! আমি দেয়নে মার্কেটপ্লেসে "${product.title}" পণ্যটি সম্পর্কে জানতে আগ্রহী। এটি কি এখনো পাওয়া যাবে?`
+      : `Hello! I am interested in "${product.title}" listed on DeyNey Marketplace. Is it still available?`;
+  const whatsappHref = normalizedWaDigits
+    ? `https://wa.me/${normalizedWaDigits}?text=${encodeURIComponent(whatsappDefaultMessage)}`
+    : undefined;
 
   const conditionLabels: Record<string, string> = {
     new: 'Brand New',
@@ -231,7 +244,28 @@ export function ProductDetailClient({
                     {conditionLabels[product.condition] || product.condition}
                   </span>
                 )}
-                {product.ownershipType === 'admin' && (
+                {product.listingType === 'deal' && (
+                  <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                    Great Deal
+                  </span>
+                )}
+                {product.listingType === 'donate' && (
+                  <span className="inline-flex items-center rounded border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-800">
+                    Give for Free
+                  </span>
+                )}
+                {product.deliveryAvailable && (
+                  <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                    <Truck className="h-3 w-3" aria-hidden="true" />
+                    Delivery Available
+                  </span>
+                )}
+                {typeof product.inventoryQuantity === 'number' && product.inventoryQuantity > 0 && (
+                  <span className="inline-flex items-center rounded border border-border bg-background px-2.5 py-0.5 text-xs font-medium text-ink-secondary">
+                    {product.inventoryQuantity} in stock
+                  </span>
+                )}
+                {isOfficialProduct && (
                   <span className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-ink-primary shadow-sm">
                     <img src="/images/dnm-badge.png" alt="DeyNey Official" className="h-4 w-auto object-contain" />
                     Official
@@ -239,13 +273,42 @@ export function ProductDetailClient({
                 )}
               </div>
 
-              <h1 className="mt-2.5 text-2xl font-bold text-ink-primary">{product.title}</h1>
+              {(categoryObj || subcategoryObj) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-brand-primary">
+                  {categoryObj && (
+                    <Link href={`/categories/${categoryObj.slug}`} className="hover:underline">
+                      {lang === 'bn' && categoryObj.nameBn ? categoryObj.nameBn : categoryObj.name}
+                    </Link>
+                  )}
+                  {subcategoryObj && (
+                    <>
+                      <span className="text-ink-secondary">/</span>
+                      <Link href={`/categories/${subcategoryObj.slug}`} className="hover:underline">
+                        {lang === 'bn' && subcategoryObj.nameBn ? subcategoryObj.nameBn : subcategoryObj.name}
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+
+              <h1 className="mt-1.5 text-2xl font-bold text-ink-primary">
+                {lang === 'bn' && product.titleBn ? product.titleBn : product.title}
+              </h1>
+              {product.titleBn && lang !== 'bn' && (
+                <p className="mt-0.5 text-sm font-medium text-ink-secondary">{product.titleBn}</p>
+              )}
               <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-secondary">
                 <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                 {vendorObj?.area ? `${vendorObj.area}, ` : ''}
                 {vendorObj?.district || product.locationDistrict || 'Dhaka'}
               </p>
             </div>
+
+            {product.shortDescription && product.shortDescription.trim() !== product.description.trim() && (
+              <p className="rounded border border-border bg-surface-warm/60 px-3.5 py-2.5 text-sm font-medium text-ink-primary">
+                {product.shortDescription}
+              </p>
+            )}
 
             {/* 2-Column Specifications Grid (Bikroy style) */}
             {specs.length > 0 && (
@@ -388,11 +451,11 @@ export function ProductDetailClient({
               </button>
             )}
 
-            {showContact && (sellerWhatsapp || sellerEmail || sellerMessenger) && (
+            {showContact && (whatsappHref || sellerEmail) && (
               <div className="space-y-1.5 rounded border border-border bg-surface-warm p-3 text-xs">
-                {sellerWhatsapp && (
+                {whatsappHref && (
                   <a
-                    href={`https://wa.me/${sellerWhatsapp.replace(/[^0-9]/g, '')}`}
+                    href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block font-semibold text-emerald-700 hover:underline"
@@ -400,39 +463,45 @@ export function ProductDetailClient({
                     WhatsApp: {sellerWhatsapp}
                   </a>
                 )}
-                {sellerMessenger && (
-                  <a
-                    href={
-                      sellerMessenger.startsWith('http')
-                        ? sellerMessenger
-                        : `https://m.me/${sellerMessenger.replace(/^@/, '')}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block font-semibold text-blue-700 hover:underline"
-                  >
-                    Messenger: {sellerMessenger}
-                  </a>
-                )}
                 {sellerEmail && <p className="text-ink-secondary">Email: {sellerEmail}</p>}
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                trackEvent({
-                  eventType: 'chat_open',
-                  productId: product._id,
-                  categoryId: categoryObj?._id,
-                });
-                openChatForProduct(product);
-              }}
-              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded border border-border bg-surface-warm text-xs font-bold text-ink-primary hover:border-brand-primary hover:text-brand-primary"
-            >
-              <MessageSquare className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-              {t.detail.chatAdmin}
-            </button>
+            {isOfficialProduct || !whatsappHref ? (
+              <button
+                type="button"
+                onClick={() => {
+                  trackEvent({
+                    eventType: 'chat_open',
+                    productId: product._id,
+                    categoryId: categoryObj?._id,
+                  });
+                  openChatForProduct(product);
+                }}
+                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded border border-border bg-surface-warm text-xs font-bold text-ink-primary hover:border-brand-primary hover:text-brand-primary"
+              >
+                <MessageSquare className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+                {t.detail.chatAdmin}
+              </button>
+            ) : (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  trackEvent({
+                    eventType: 'contact_click',
+                    productId: product._id,
+                    categoryId: categoryObj?._id,
+                    metadata: { channel: 'whatsapp_chat_seller' },
+                  });
+                }}
+                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+              >
+                <MessageCircle className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                {t.detail.chatSeller}
+              </a>
+            )}
           </div>
 
           {/* Safety Tips Card */}
@@ -459,9 +528,17 @@ export function ProductDetailClient({
       {/* ONLY Similar Products */}
       {similarQuery.data && similarQuery.data.length > 0 && (
         <section aria-labelledby="similar-heading">
-          <h2 id="similar-heading" className="mb-4 text-xl font-bold text-ink-primary">
-            {t.detail.similarProducts}
-          </h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="similar-heading" className="text-xl font-bold text-ink-primary">
+              {t.detail.similarProducts}
+            </h2>
+            <Link
+              href="/products"
+              className="text-xs font-semibold text-brand-primary hover:underline"
+            >
+              {t.home.viewAllProducts} →
+            </Link>
+          </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {similarQuery.data.map((p, idx) => (
               <ProductCard key={p._id} product={p} index={idx} sourceSection="similar_products" isRecommendation />

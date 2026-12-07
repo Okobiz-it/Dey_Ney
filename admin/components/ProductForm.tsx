@@ -73,6 +73,12 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       : ''
   );
   const [locationDistrict, setLocationDistrict] = useState(initialProduct?.locationDistrict || 'Dhaka');
+  const [condition, setCondition] = useState<'new' | 'like_new' | 'good' | 'fair' | 'used'>(
+    initialProduct?.condition || 'new'
+  );
+  const [listingType, setListingType] = useState<'sell' | 'deal' | 'donate'>(
+    initialProduct?.listingType || 'sell'
+  );
   const [deliveryAvailable, setDeliveryAvailable] = useState(
     initialProduct?.deliveryAvailable ?? true
   );
@@ -98,7 +104,15 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
 
   const allCats = categoriesQuery.data || [];
   const parentCats = allCats.filter((c) => !c.parentId);
-  const subCats = allCats.filter((c) => String(c.parentId) === String(categoryId));
+  const directSubs = allCats.filter((c) => String(c.parentId) === String(categoryId));
+  const subCats: CategoryOption[] = [];
+  for (const sub of directSubs) {
+    subCats.push(sub);
+    const childCats = allCats.filter((c) => String(c.parentId) === String(sub._id));
+    for (const child of childCats) {
+      subCats.push({ ...child, name: `${sub.name} → ${child.name}` });
+    }
+  }
 
   // Populate suggested spec keys when creating and selecting a category
   useEffect(() => {
@@ -163,8 +177,10 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       description,
       categoryId,
       subcategoryId: subcategoryId || null,
-      priceType,
-      price: priceType === 'on_request' ? null : Number(price),
+      condition,
+      listingType,
+      priceType: listingType === 'donate' ? 'fixed' : priceType,
+      price: listingType === 'donate' ? 0 : priceType === 'on_request' ? null : Number(price),
       availability,
       inventoryQuantity: inventoryQuantity !== '' ? Number(inventoryQuantity) : null,
       locationDistrict,
@@ -379,6 +395,49 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 </select>
               </div>
             </div>
+
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              <div>
+                <label htmlFor="prod-condition" className="block text-xs font-semibold text-ink-primary">
+                  Product Condition
+                </label>
+                <select
+                  id="prod-condition"
+                  value={condition}
+                  onChange={(e) => setCondition(e.target.value as any)}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  <option value="new">Brand New</option>
+                  <option value="like_new">Used – Like New</option>
+                  <option value="good">Used – Good</option>
+                  <option value="fair">Used – Fair</option>
+                  <option value="used">Used</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="prod-listingtype" className="block text-xs font-semibold text-ink-primary">
+                  Listing Type
+                </label>
+                <select
+                  id="prod-listingtype"
+                  value={listingType}
+                  onChange={(e) => {
+                    const val = e.target.value as 'sell' | 'deal' | 'donate';
+                    setListingType(val);
+                    if (val === 'donate') {
+                      setPriceType('fixed');
+                      setPrice('0');
+                    }
+                  }}
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                >
+                  <option value="sell">Sell Product</option>
+                  <option value="deal">Great Deal / Discounted</option>
+                  <option value="donate">Give for Free (Donate)</option>
+                </select>
+              </div>
+            </div>
           </section>
 
           {/* Specifications Card */}
@@ -515,9 +574,9 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   id="prod-price"
                   type="number"
                   min={0}
-                  disabled={priceType === 'on_request'}
-                  required={priceType !== 'on_request'}
-                  value={priceType === 'on_request' ? '' : price}
+                  disabled={priceType === 'on_request' || listingType === 'donate'}
+                  required={priceType !== 'on_request' && listingType !== 'donate'}
+                  value={listingType === 'donate' ? '0' : priceType === 'on_request' ? '' : price}
                   onChange={(e) => setPrice(e.target.value)}
                   className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
                 />
@@ -608,7 +667,17 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                       <button
                         type="button"
                         aria-label="Remove image"
-                        onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={() => {
+                          const target = images[idx];
+                          setImages((prev) => prev.filter((_, i) => i !== idx));
+                          const deleteKey = target?.key || target?.url;
+                          if (deleteKey) {
+                            void portalFetch('/uploads/images', {
+                              method: 'DELETE',
+                              body: JSON.stringify({ key: deleteKey }),
+                            }).catch(() => undefined);
+                          }
+                        }}
                         className="rounded p-1 text-danger hover:bg-rose-50"
                       >
                         <Trash2 className="h-3 w-3" />

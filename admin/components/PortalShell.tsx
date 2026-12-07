@@ -7,7 +7,6 @@ import {
   BarChart3,
   Bell,
   CheckSquare,
-  ExternalLink,
   FolderTree,
   LayoutDashboard,
   LogOut,
@@ -16,13 +15,13 @@ import {
   MessagesSquare,
   Package,
   Settings,
+  ShoppingBag,
   Store,
-  Truck,
   Users,
   X,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { CLIENT_SITE_URL, portalFetch } from '@/lib/api';
+import { portalFetch } from '@/lib/api';
 import { usePortalAuth } from './Providers';
 import { PortalLogoMark } from './PortalArt';
 
@@ -45,11 +44,11 @@ const ADMIN_NAV: NavItem[] = [
   { href: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard },
   { href: '/admin/approvals', label: 'Listing Approvals', icon: CheckSquare },
   { href: '/admin/products', label: 'All Products', icon: Package },
+  { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
   { href: '/admin/categories', label: 'Categories', icon: FolderTree },
   { href: '/admin/sellers', label: 'Sellers', icon: Users },
   { href: '/admin/inquiries', label: 'Inquiries', icon: MessageSquare },
   { href: '/admin/chats', label: 'Live Chats', icon: MessagesSquare },
-  { href: '/admin/couriers', label: 'Couriers (Steadfast/Pathao)', icon: Truck },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
@@ -148,16 +147,7 @@ export function PortalShell({
         })}
       </nav>
 
-      <div className="space-y-2 border-t border-white/10 p-3 text-xs">
-        <a
-          href={CLIENT_SITE_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center justify-between rounded border border-white/15 bg-white/5 px-3 py-2.5 font-semibold text-white transition-colors hover:bg-white/10"
-        >
-          <span>Public Marketplace</span>
-          <ExternalLink className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-        </a>
+      <div className="border-t border-white/10 p-3 text-xs">
         <button
           type="button"
           onClick={async () => {
@@ -174,19 +164,19 @@ export function PortalShell({
   );
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-background">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 overflow-hidden lg:block">
+    <div className="flex min-h-screen overflow-x-clip bg-background">
+      <aside className="hidden w-64 shrink-0 overflow-hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:block">
         {sidebarContent}
       </aside>
 
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
-          <aside className="relative z-10 w-64 shadow-2xl">{sidebarContent}</aside>
+          <aside className="relative z-10 h-full w-64 shadow-2xl">{sidebarContent}</aside>
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <button

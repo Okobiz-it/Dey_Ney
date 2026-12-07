@@ -22,6 +22,7 @@ import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
 import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText, slugify } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
+import { deleteStoredImage } from '../uploads/storageAdapter';
 
 function activePublicFilter(): Record<string, unknown> {
   return {
@@ -79,12 +80,17 @@ const publicSubmitSchema = z.object({
   sellerWhatsapp: z.string().min(6).max(40),
   sellerMessenger: z.string().max(200).optional().or(z.literal('')),
   title: z.string().min(3).max(200),
+  titleBn: z.string().max(220).optional(),
   categoryId: z.string().min(1),
   subcategoryId: z.string().nullable().optional(),
   condition: z.enum(['new', 'like_new', 'good', 'fair', 'used']).default('good'),
   listingType: z.enum(['sell', 'deal', 'donate']).default('sell'),
   priceType: z.enum(['fixed', 'starting', 'on_request']).default('fixed'),
   price: z.number().min(0).nullable().optional(),
+  availability: z.enum(['in_stock', 'out_of_stock', 'made_to_order', 'discontinued']).default('in_stock'),
+  inventoryQuantity: z.number().int().min(0).nullable().optional(),
+  specifications: z.record(z.string().max(80), z.string().max(300)).optional(),
+  searchKeywords: z.array(z.string().max(60)).max(20).optional(),
   shortDescription: z.string().max(400).optional(),
   description: z.string().min(10).max(10000),
   images: z.array(productImageSchema).min(1, 'At least one product photo is required').max(3, 'Maximum 3 photos allowed'),
@@ -443,6 +449,7 @@ router.post(
 
     const product = await ProductModel.create({
       title: sanitizePlainText(body.title, 200),
+      titleBn: body.titleBn ? sanitizePlainText(body.titleBn, 220) : undefined,
       slug,
       shortDescription: shortDesc,
       description: cleanDesc,
@@ -455,9 +462,13 @@ router.post(
       priceType: body.listingType === 'donate' ? 'fixed' : body.priceType,
       price: finalPrice,
       currency: 'BDT',
+      specifications: sanitizeSpecs(body.specifications),
+      searchKeywords: Array.isArray(body.searchKeywords)
+        ? body.searchKeywords.map((k) => sanitizePlainText(k, 60)).filter(Boolean)
+        : [],
       images: body.images,
-      availability: 'in_stock',
-      inventoryQuantity: 1,
+      availability: body.availability || 'in_stock',
+      inventoryQuantity: body.inventoryQuantity ?? 1,
       deliveryAvailable: body.deliveryAvailable,
       locationDistrict: sanitizePlainText(body.locationDistrict, 80),
       sellerInfo: {
@@ -751,6 +762,7 @@ router.patch(
     if (body.priceType) product.priceType = body.priceType;
     if (body.price !== undefined) product.price = body.priceType === 'on_request' ? null : body.price;
     if (body.specifications) product.specifications = new Map(Object.entries(sanitizeSpecs(body.specifications)));
+    const prevImages = Array.isArray(product.images) ? [...product.images] : [];
     if (body.images) product.images = body.images;
     if (body.availability) product.availability = body.availability;
     if (body.inventoryQuantity !== undefined) product.inventoryQuantity = body.inventoryQuantity;
@@ -771,6 +783,14 @@ router.patch(
     }
 
     await product.save();
+
+    if (body.images) {
+      const nextKeys = new Set(body.images.map((img) => img.key || img.url));
+      const removed = prevImages.filter((img) => !nextKeys.has(img.key || img.url));
+      if (removed.length > 0) {
+        await Promise.all(removed.map((img) => deleteStoredImage(img.key || img.url)));
+      }
+    }
 
     if (body.submitForReview && prevStatus !== 'pending_review') {
       await ProductModerationLogModel.create({
@@ -1014,6 +1034,7 @@ router.patch(
     if (body.priceType) product.priceType = body.priceType;
     if (body.price !== undefined) product.price = body.priceType === 'on_request' ? null : body.price;
     if (body.specifications) product.specifications = new Map(Object.entries(sanitizeSpecs(body.specifications)));
+    const prevImages = Array.isArray(product.images) ? [...product.images] : [];
     if (body.images) product.images = body.images;
     if (body.availability) product.availability = body.availability;
     if (body.inventoryQuantity !== undefined) product.inventoryQuantity = body.inventoryQuantity;
@@ -1034,6 +1055,14 @@ router.patch(
     }
 
     await product.save();
+
+    if (body.images) {
+      const nextKeys = new Set(body.images.map((img) => img.key || img.url));
+      const removed = prevImages.filter((img) => !nextKeys.has(img.key || img.url));
+      if (removed.length > 0) {
+        await Promise.all(removed.map((img) => deleteStoredImage(img.key || img.url)));
+      }
+    }
 
     if (prevQty !== product.inventoryQuantity || prevAvail !== product.availability) {
       await InventoryLogModel.create({
@@ -1082,6 +1111,9 @@ router.delete(
     await Promise.all([
       ProductModerationLogModel.deleteMany({ productId: prodId }),
       InventoryLogModel.deleteMany({ productId: prodId }),
+      ...(Array.isArray(product.images)
+        ? product.images.map((img) => deleteStoredImage(img.key || img.url))
+        : []),
     ]);
 
     await recordAuditLog({
