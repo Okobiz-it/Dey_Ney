@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { API_BASE_URL } from '@/lib/api';
 import { CategoryItem } from '@/types/marketplace';
 import { CatalogBrowser } from '@/components/CatalogBrowser';
+import { CategoryHeader } from '@/components/CategoryHeader';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +37,7 @@ export async function generateMetadata({
     description:
       data.category.seoDescription ||
       data.category.description ||
-      `Browse approved ${data.category.name} products from Bangladeshi vendors on BongoHaat.`,
+      `Browse approved ${data.category.name} products from community sellers on DeyNey.`,
     alternates: { canonical: `/categories/${data.category.slug}` },
   };
 }
@@ -53,31 +53,7 @@ export default async function CategoryPage({
 
   return (
     <div className="space-y-5">
-      <div className="rounded border border-border bg-surface px-5 py-4">
-        <nav aria-label="Breadcrumb" className="mb-1.5 text-xs text-ink-secondary">
-          <Link href="/" className="hover:text-brand-primary">
-            Home
-          </Link>{' '}
-          /{' '}
-          <Link href="/products" className="hover:text-brand-primary">
-            All Categories
-          </Link>{' '}
-          / <span className="font-medium text-ink-primary">{data.category.name}</span>
-        </nav>
-        <h1 className="text-xl font-bold text-ink-primary sm:text-2xl">
-          {data.category.name}
-          {data.category.nameBn ? (
-            <span className="ml-2 text-base font-normal text-ink-secondary">
-              ({data.category.nameBn})
-            </span>
-          ) : null}
-        </h1>
-        {data.category.description && (
-          <p className="mt-1 max-w-3xl text-xs text-ink-secondary sm:text-sm">
-            {data.category.description}
-          </p>
-        )}
-      </div>
+      <CategoryHeader category={data.category} />
 
       <Suspense
         fallback={

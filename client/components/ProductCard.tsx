@@ -5,7 +5,7 @@ import { ArrowUpRight, MapPin, User } from 'lucide-react';
 import { ProductItem } from '@/types/marketplace';
 import { formatBdtPrice, resolveAssetUrl } from '@/lib/api';
 import { trackEvent } from '@/lib/tracker';
-import { useLanguage } from '@/lib/i18n';
+import { localizeDistrict, useLanguage } from '@/lib/i18n';
 
 interface ProductCardProps {
   product: ProductItem;
@@ -71,7 +71,8 @@ export function ProductCard({
     ? t.card.giveForFree
     : product.priceType === 'on_request'
     ? t.card.priceOnRequest
-    : formatBdtPrice(product.price, product.priceType);
+    : formatBdtPrice(product.price, product.priceType, lang);
+  const displayTitle = lang === 'bn' && product.titleBn ? product.titleBn : product.title;
 
   const sellerDisplayName =
     product.ownershipType === 'admin'
@@ -113,8 +114,8 @@ export function ProductCard({
             </p>
           )}
           <h3 className="truncate text-sm font-semibold leading-snug text-ink-primary transition-colors group-hover:text-brand-primary">
-            <Link href={`/products/${product.slug}`} onClick={handleClick} title={product.title}>
-              {product.title}
+            <Link href={`/products/${product.slug}`} onClick={handleClick} title={displayTitle}>
+              {displayTitle}
             </Link>
           </h3>
         </div>
@@ -144,7 +145,7 @@ export function ProductCard({
             {product.locationDistrict && (
               <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-surface-warm px-1.5 py-0.5 text-[11px] font-medium">
                 <MapPin className="h-3 w-3 text-accent" aria-hidden="true" />
-                {product.locationDistrict}
+                {localizeDistrict(product.locationDistrict, lang)}
               </span>
             )}
           </div>

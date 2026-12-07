@@ -1,42 +1,50 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CheckCircle2, Send } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
-
-const inquirySchema = z
-  .object({
-    customerName: z.string().min(2, 'Please enter your name (at least 2 characters)').max(120),
-    customerPhone: z.string().max(30).optional(),
-    customerEmail: z.string().email('Enter a valid email address').optional().or(z.literal('')),
-    message: z.string().min(5, 'Please write at least 5 characters about what you need').max(3000),
-    website: z.string().optional(),
-  })
-  .refine(
-    (data) => Boolean(data.customerPhone?.trim() || data.customerEmail?.trim()),
-    {
-      message: 'Provide a phone number or email address so the seller can reply',
-      path: ['customerPhone'],
-    }
-  )
-  .refine(
-    (data) =>
-      !data.customerPhone?.trim() ||
-      /^(?:\+?88)?01[3-9]\d{8}$/.test(data.customerPhone.replace(/[\s\-()]/g, '')),
-    {
-      message: 'Enter a valid Bangladeshi mobile number (e.g. 017XXXXXXXX)',
-      path: ['customerPhone'],
-    }
-  );
-
-type InquiryFormValues = z.infer<typeof inquirySchema>;
+import { useLanguage } from '@/lib/i18n';
 
 export function InquiryForm({ productId, productTitle }: { productId: string; productTitle: string }) {
+  const { lang, t } = useLanguage();
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+
+  const inquirySchema = useMemo(
+    () =>
+      z
+        .object({
+          customerName: z.string().min(2, t.inquiry.errName).max(120),
+          customerPhone: z.string().max(30).optional(),
+          customerEmail: z.string().email(t.inquiry.errEmail).optional().or(z.literal('')),
+          message: z.string().min(5, t.inquiry.errMsg).max(3000),
+          website: z.string().optional(),
+        })
+        .refine((data) => Boolean(data.customerPhone?.trim() || data.customerEmail?.trim()), {
+          message: t.inquiry.errContactRequired,
+          path: ['customerPhone'],
+        })
+        .refine(
+          (data) =>
+            !data.customerPhone?.trim() ||
+            /^(?:\+?88)?01[3-9]\d{8}$/.test(data.customerPhone.replace(/[\s\-()]/g, '')),
+          {
+            message: t.inquiry.errPhoneInvalid,
+            path: ['customerPhone'],
+          }
+        ),
+    [t]
+  );
+
+  type InquiryFormValues = z.infer<typeof inquirySchema>;
+
+  const defaultMessage =
+    lang === 'bn'
+      ? `আসসালামু আলাইকুম, "${productTitle}" পণ্যটি সম্পর্কে জানতে চাচ্ছি। এটি কি এখন পাওয়া যাবে এবং ডেলিভারির ব্যবস্থা কেমন?`
+      : `Hello, I am interested in "${productTitle}". Please share availability and delivery details.`;
 
   const {
     register,
@@ -50,7 +58,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
       customerName: '',
       customerPhone: '',
       customerEmail: '',
-      message: `Hello, I am interested in "${productTitle}". Please share availability and delivery details.`,
+      message: defaultMessage,
       website: '',
     },
   });
@@ -82,18 +90,15 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
       >
         <div className="flex items-center gap-2 font-semibold">
           <CheckCircle2 className="h-5 w-5 text-brand-primary" aria-hidden="true" />
-          Inquiry Sent Successfully
+          {t.inquiry.successTitle}
         </div>
-        <p className="mt-1.5 text-xs text-emerald-800">
-          Your message has been delivered to the seller without requiring registration. They will
-          reach out using the phone or email you provided.
-        </p>
+        <p className="mt-1.5 text-xs text-emerald-800">{t.inquiry.successBody}</p>
         <button
           type="button"
           onClick={() => setSubmitted(false)}
           className="mt-3 text-xs font-medium text-brand-primary underline"
         >
-          Send another inquiry
+          {t.inquiry.sendAnother}
         </button>
       </div>
     );
@@ -113,7 +118,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
 
       <div>
         <label htmlFor="inq-name" className="block text-xs font-medium text-ink-primary">
-          Your Name <span aria-hidden="true" className="text-danger">*</span>
+          {t.inquiry.nameLabel} <span aria-hidden="true" className="text-danger">*</span>
         </label>
         <input
           id="inq-name"
@@ -134,7 +139,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="inq-phone" className="block text-xs font-medium text-ink-primary">
-            Mobile Number (BD)
+            {t.inquiry.phoneLabel}
           </label>
           <input
             id="inq-phone"
@@ -156,7 +161,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
 
         <div>
           <label htmlFor="inq-email" className="block text-xs font-medium text-ink-primary">
-            Email (Optional)
+            {t.inquiry.emailLabel}
           </label>
           <input
             id="inq-email"
@@ -180,7 +185,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
 
       <div>
         <label htmlFor="inq-message" className="block text-xs font-medium text-ink-primary">
-          Message <span aria-hidden="true" className="text-danger">*</span>
+          {t.inquiry.messageLabel} <span aria-hidden="true" className="text-danger">*</span>
         </label>
         <textarea
           id="inq-message"
@@ -209,7 +214,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
         className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-secondary disabled:opacity-50"
       >
         <Send className="h-4 w-4" aria-hidden="true" />
-        {isSubmitting ? 'Sending Inquiry...' : 'Send Inquiry Without Account'}
+        {isSubmitting ? t.inquiry.submittingBtn : t.inquiry.submitBtn}
       </button>
     </form>
   );

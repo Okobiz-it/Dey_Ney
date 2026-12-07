@@ -90,7 +90,7 @@ export function HomeClientSections() {
           </div>
         ) : (
           <div className="rounded border border-border bg-surface p-6 text-center text-sm text-ink-secondary">
-            No listings available yet.
+            {t.home.noListings}
           </div>
         )}
       </section>

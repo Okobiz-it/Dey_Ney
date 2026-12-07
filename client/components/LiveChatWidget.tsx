@@ -449,7 +449,7 @@ export function LiveChatWidget() {
               className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-300 bg-white px-2 py-0.5 font-semibold text-amber-900 hover:bg-amber-100"
             >
               <PhoneCall className="h-3 w-3" aria-hidden="true" />
-              {showCallbackForm ? 'Hide' : t.chat.callback}
+              {showCallbackForm ? t.chat.hide : t.chat.callback}
             </button>
           )}
         </div>
@@ -465,7 +465,7 @@ export function LiveChatWidget() {
             <input
               type="text"
               required
-              placeholder="Your name"
+              placeholder={t.chat.yourName}
               value={offlineName}
               onChange={(e) => setOfflineName(e.target.value)}
               className="rounded border border-border bg-surface px-2.5 py-1.5 text-xs"
@@ -483,14 +483,14 @@ export function LiveChatWidget() {
             type="submit"
             className="w-full rounded bg-accent px-3 py-1.5 font-semibold text-white hover:opacity-95"
           >
-            Request Seller Callback
+            {t.chat.requestCallbackBtn}
           </button>
         </form>
       )}
 
       {offlineSent && (
         <div className="border-b border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-900">
-          Callback request saved for the seller!
+          {t.chat.callbackSaved}
         </div>
       )}
 
@@ -501,11 +501,11 @@ export function LiveChatWidget() {
       >
         {loading && messages.length === 0 ? (
           <p className="rounded border border-border bg-surface/90 py-8 text-center text-xs text-ink-secondary">
-            Loading conversation...
+            {t.chat.loadingConv}
           </p>
         ) : !selectedConvId ? (
           <div className="rounded border border-border bg-surface p-6 text-center text-xs text-ink-secondary shadow-sm">
-            Click <strong>Live Chat with Seller</strong> on any product listing to start messaging.
+            {t.chat.clickChatHint}
           </div>
         ) : (
           <>
@@ -547,7 +547,7 @@ export function LiveChatWidget() {
                         minute: '2-digit',
                       })}
                     </span>
-                    {isVisitor && m.deliveryState === 'sending' && <span>Sending...</span>}
+                    {isVisitor && m.deliveryState === 'sending' && <span>{t.chat.sending}</span>}
                     {isVisitor && m.deliveryState !== 'sending' && m.deliveryState !== 'failed' && (
                       <CheckCheck className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
                     )}
@@ -558,7 +558,7 @@ export function LiveChatWidget() {
                         className="inline-flex items-center gap-1 text-danger underline"
                       >
                         <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                        Retry
+                        {t.chat.retry}
                       </button>
                     )}
                   </div>
@@ -569,7 +569,7 @@ export function LiveChatWidget() {
             {vendorTyping && (
               <div className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-3 py-1.5 text-xs italic text-ink-secondary shadow-sm">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-primary" />
-                Seller is typing...
+                {t.chat.typing}
               </div>
             )}
             <div ref={endRef} />

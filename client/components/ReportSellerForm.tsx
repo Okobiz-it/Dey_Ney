@@ -7,12 +7,12 @@ import { useLanguage } from '@/lib/i18n';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
 
 const REPORT_REASONS = [
-  'Fraud / Scam Attempt',
-  'Fake or Misleading Product',
-  'Wrong Price / Bait Listing',
-  'Prohibited / Illegal Item',
-  'Unresponsive / Abusive Seller',
-  'Other',
+  { value: 'Fraud / Scam Attempt', labelBn: 'প্রতারণা বা জালিয়াতির চেষ্টা' },
+  { value: 'Fake or Misleading Product', labelBn: 'নকল পণ্য বা বিভ্রান্তিকর তথ্য' },
+  { value: 'Wrong Price / Bait Listing', labelBn: 'ভুল দাম বা প্রলুব্ধকর বিজ্ঞাপন' },
+  { value: 'Prohibited / Illegal Item', labelBn: 'নিষিদ্ধ বা অবৈধ পণ্য' },
+  { value: 'Unresponsive / Abusive Seller', labelBn: 'বিক্রেতার অসহযোগিতা বা অশোভন আচরণ' },
+  { value: 'Other', labelBn: 'অন্যান্য কারণ' },
 ];
 
 export function ReportSellerCard({
@@ -29,7 +29,7 @@ export function ReportSellerCard({
   const [reporterName, setReporterName] = useState('');
   const [reporterPhone, setReporterPhone] = useState('');
   const [reporterEmail, setReporterEmail] = useState('');
-  const [reportReason, setReportReason] = useState(REPORT_REASONS[0]);
+  const [reportReason, setReportReason] = useState(REPORT_REASONS[0].value);
   const [details, setDetails] = useState('');
   const [website, setWebsite] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -186,7 +186,10 @@ export function ReportSellerCard({
               onValueChange={setReportReason}
               className="mt-1"
               buttonClassName="min-h-[38px] bg-background text-xs"
-              options={REPORT_REASONS.map((r) => ({ value: r, label: r }))}
+              options={REPORT_REASONS.map((r) => ({
+                value: r.value,
+                label: lang === 'bn' ? r.labelBn : r.value,
+              }))}
             />
           </div>
 

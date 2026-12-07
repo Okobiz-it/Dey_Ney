@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, MapPin, Search, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 
 function formatCompactCount(count: number): string {
   if (count >= 1_000_000) {
@@ -48,6 +49,7 @@ export function LocationPickerModal({
 }: LocationPickerModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const { lang, t } = useLanguage();
   const [filterText, setFilterText] = useState('');
   const [total, setTotal] = useState(0);
   const [divisions, setDivisions] = useState<DivisionEntry[]>([]);
@@ -124,9 +126,13 @@ export function LocationPickerModal({
     if (!q) return divisions;
     return divisions
       .map((div) => {
-        const divMatch = div.division.toLowerCase().includes(q);
-        const matchingDistricts = div.districts.filter((d) =>
-          d.district.toLowerCase().includes(q)
+        const divMatch =
+          div.division.toLowerCase().includes(q) ||
+          localizeDivision(div.division, 'bn').toLowerCase().includes(q);
+        const matchingDistricts = div.districts.filter(
+          (d) =>
+            d.district.toLowerCase().includes(q) ||
+            localizeDistrict(d.district, 'bn').toLowerCase().includes(q)
         );
         if (divMatch) return div;
         if (matchingDistricts.length > 0) return { ...div, districts: matchingDistricts };
@@ -151,8 +157,11 @@ export function LocationPickerModal({
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4 text-brand-primary" aria-hidden="true" />
           <h1 id={titleId} className="text-sm font-bold text-ink-primary">
-            All Bangladesh &middot;{' '}
-            <span className="text-ink-secondary">{formatCompactCount(total)} listings</span>
+            {t.locationModal.allBangladesh} &middot;{' '}
+            <span className="text-ink-secondary">
+              {formatCompactCount(total)}
+              {t.locationModal.listingsSuffix}
+            </span>
           </h1>
         </div>
 
@@ -167,7 +176,7 @@ export function LocationPickerModal({
               autoFocus
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
-              placeholder="Search division or district..."
+              placeholder={t.locationModal.searchPlaceholder}
               aria-label="Filter locations"
               className="min-h-[36px] w-56 rounded border border-border bg-surface pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
             />
@@ -198,17 +207,17 @@ export function LocationPickerModal({
                 : 'border-border bg-surface-warm text-ink-primary hover:border-brand-primary'
             }`}
           >
-            All Bangladesh ({formatCompactCount(total)})
+            {t.locationModal.allBangladesh} ({formatCompactCount(total)})
           </button>
         </div>
 
         {loading ? (
-          <p className="py-8 text-center text-xs text-ink-secondary">Loading divisions &amp; districts...</p>
+          <p className="py-8 text-center text-xs text-ink-secondary">{t.locationModal.loading}</p>
         ) : filteredDivisions.length === 0 ? (
           <p className="py-8 text-center text-xs text-ink-secondary">
             {filterText.trim()
-              ? 'No matching division or district with active listings found.'
-              : 'No active product locations found.'}
+              ? t.locationModal.noMatches
+              : t.locationModal.noActiveLocations}
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -217,6 +226,7 @@ export function LocationPickerModal({
                 filterText.trim().length > 0 ? true : Boolean(expandedDivs[div.division]);
               const isDivSelected =
                 selectedDivision.toLowerCase() === div.division.toLowerCase() && !selectedDistrict;
+              const divDisplayName = localizeDivision(div.division, lang);
 
               return (
                 <div
@@ -235,7 +245,9 @@ export function LocationPickerModal({
                         ) : (
                           <ChevronRight className="h-4 w-4 shrink-0 text-ink-secondary" />
                         )}
-                        <span>{div.division} Division</span>
+                        <span>
+                          {divDisplayName} {t.locationModal.divisionSuffix}
+                        </span>
                       </span>
                       <span className="rounded bg-surface px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink-secondary">
                         {formatCompactCount(div.count)}
@@ -254,7 +266,8 @@ export function LocationPickerModal({
                           : 'border-border bg-surface text-brand-primary hover:border-brand-primary'
                       }`}
                     >
-                      All in {div.division}
+                      {t.locationModal.allInPrefix}
+                      {divDisplayName}
                     </button>
                   </div>
 
@@ -277,7 +290,9 @@ export function LocationPickerModal({
                                 : 'border-border bg-background text-ink-primary hover:border-brand-primary hover:bg-surface-warm'
                             }`}
                           >
-                            <span className="truncate font-semibold">{loc.district}</span>
+                            <span className="truncate font-semibold">
+                              {localizeDistrict(loc.district, lang)}
+                            </span>
                             <span className="ml-2 shrink-0 rounded bg-surface px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-secondary">
                               {formatCompactCount(loc.count)}
                             </span>

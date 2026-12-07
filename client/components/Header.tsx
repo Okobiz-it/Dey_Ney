@@ -7,7 +7,7 @@ import { ChevronDown, MapPin, Menu, Search, ShieldCheck, Tag, X } from 'lucide-r
 import { apiFetch } from '@/lib/api';
 import { CategoryItem, ProductItem } from '@/types/marketplace';
 import { getLocalSearchHistory, pushLocalSearchHistory, trackEvent } from '@/lib/tracker';
-import { useLanguage } from '@/lib/i18n';
+import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 import { useMarketplaceUi } from './Providers';
 import { LocationPickerModal } from './LocationPickerModal';
 
@@ -150,7 +150,9 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
             >
               <MapPin className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
               <span className="max-w-[110px] truncate">
-                {selectedDistrict || selectedDivision || t.nav.allBangladesh}
+                {(selectedDistrict ? localizeDistrict(selectedDistrict, lang) : '') ||
+                  (selectedDivision ? localizeDivision(selectedDivision, lang) : '') ||
+                  t.nav.allBangladesh}
               </span>
               <ChevronDown className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
             </button>
@@ -232,7 +234,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
                                 <span className="truncate font-medium">{p.title}</span>
                                 <span className="ml-3 shrink-0 rounded bg-emerald-50 px-2 py-0.5 text-xs font-bold tabular-nums text-brand-primary">
                                   {p.priceType === 'on_request'
-                                    ? 'Quote'
+                                    ? t.card.priceOnRequest
                                     : p.price === 0
                                     ? t.card.giveForFree
                                     : `৳${p.price}`}

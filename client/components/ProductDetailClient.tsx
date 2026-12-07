@@ -24,7 +24,7 @@ import { useMarketplaceUi } from './Providers';
 import { InquiryForm } from './InquiryForm';
 import { ReportSellerCard } from './ReportSellerForm';
 import { ProductCard } from './ProductCard';
-import { useLanguage } from '@/lib/i18n';
+import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 
 export function ProductDetailClient({
   product,
@@ -47,8 +47,8 @@ export function ProductDetailClient({
   const sellerInfo = product.sellerInfo;
   const isOfficialProduct = product.ownershipType === 'admin';
   const sellerName = isOfficialProduct
-    ? 'DeyNey Official'
-    : sellerInfo?.name || vendorObj?.businessName || 'Community Seller';
+    ? t.card.officialSeller
+    : sellerInfo?.name || vendorObj?.businessName || t.card.communitySeller;
   const sellerPhone = sellerInfo?.mobile || vendorObj?.publicContactPhone;
   const sellerWhatsapp = sellerInfo?.whatsapp || vendorObj?.whatsapp || sellerPhone;
   const sellerEmail = sellerInfo?.email || vendorObj?.publicContactEmail;
@@ -64,11 +64,11 @@ export function ProductDetailClient({
     : undefined;
 
   const conditionLabels: Record<string, string> = {
-    new: 'Brand New',
-    like_new: 'Like New',
-    good: 'Good Condition',
-    fair: 'Fair Condition',
-    used: 'Used',
+    new: t.catalog.condNew,
+    like_new: t.catalog.condLikeNew,
+    good: t.catalog.condGood,
+    fair: t.catalog.condFair,
+    used: t.catalog.condUsed,
   };
   const isFree = product.listingType === 'donate' || product.price === 0;
 
@@ -136,7 +136,7 @@ export function ProductDetailClient({
       ? product.images
       : [{ url: '/images/product-placeholder.svg', alt: product.title }];
   const activeImg = images[selectedIdx] || images[0];
-  const avail = getAvailabilityLabel(product.availability);
+  const avail = getAvailabilityLabel(product.availability, lang);
   const specs = product.specifications ? Object.entries(product.specifications) : [];
 
   return (
@@ -247,29 +247,30 @@ export function ProductDetailClient({
                 )}
                 {product.listingType === 'deal' && (
                   <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                    Great Deal
+                    {t.detail.greatDealBadge}
                   </span>
                 )}
                 {product.listingType === 'donate' && (
                   <span className="inline-flex items-center rounded border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-800">
-                    Give for Free
+                    {t.detail.giveForFreeBadge}
                   </span>
                 )}
                 {product.deliveryAvailable && (
                   <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
                     <Truck className="h-3 w-3" aria-hidden="true" />
-                    Delivery Available
+                    {t.detail.deliveryAvailable}
                   </span>
                 )}
                 {typeof product.inventoryQuantity === 'number' && product.inventoryQuantity > 0 && (
                   <span className="inline-flex items-center rounded border border-border bg-background px-2.5 py-0.5 text-xs font-medium text-ink-secondary">
-                    {product.inventoryQuantity} in stock
+                    {product.inventoryQuantity}
+                    {lang === 'bn' ? t.detail.inStockUnit : ` ${t.detail.inStockUnit}`}
                   </span>
                 )}
                 {isOfficialProduct && (
                   <span className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-ink-primary shadow-sm">
                     <img src="/images/dnm-badge.png" alt="DeyNey Official" className="h-4 w-auto object-contain" />
-                    Official
+                    {t.detail.officialBadge}
                   </span>
                 )}
               </div>
@@ -303,8 +304,8 @@ export function ProductDetailClient({
                 {[
                   product.streetAddress,
                   vendorObj?.area,
-                  vendorObj?.district || product.locationDistrict || 'Dhaka',
-                  product.locationDivision,
+                  localizeDistrict(vendorObj?.district || product.locationDistrict || 'Dhaka', lang),
+                  product.locationDivision ? localizeDivision(product.locationDivision, lang) : '',
                 ]
                   .filter(Boolean)
                   .join(', ')}
@@ -334,21 +335,22 @@ export function ProductDetailClient({
               <div className="flex items-center justify-between border-y border-border py-3 text-sm">
                 <span className="inline-flex items-center gap-2 font-medium text-ink-primary">
                   <Store className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-                  Store address
+                  {t.detail.storeAddress}
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowAddress((s) => !s)}
                   className="text-xs font-semibold text-brand-primary hover:underline"
                 >
-                  {showAddress ? 'Hide' : 'Show'}
+                  {showAddress ? t.detail.hide : t.detail.show}
                 </button>
               </div>
             )}
             {showAddress && vendorObj && (
               <p className="rounded bg-surface-warm p-3 text-xs text-ink-secondary">
-                {vendorObj.address || `${vendorObj.area || ''} ${vendorObj.district || 'Dhaka'}`}
-                {vendorObj.businessHours ? ` · Hours: ${vendorObj.businessHours}` : ''}
+                {vendorObj.address ||
+                  `${vendorObj.area || ''} ${localizeDistrict(vendorObj.district || 'Dhaka', lang)}`}
+                {vendorObj.businessHours ? ` · ${t.detail.hoursPrefix}: ${vendorObj.businessHours}` : ''}
               </p>
             )}
 
@@ -394,7 +396,7 @@ export function ProductDetailClient({
           <div className="rounded border border-border bg-surface p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <p className={`text-2xl font-extrabold tabular-nums ${isFree ? 'text-purple-700' : 'text-brand-primary'}`}>
-                {isFree ? 'Give for Free' : formatBdtPrice(product.price, product.priceType)}
+                {isFree ? t.card.giveForFree : formatBdtPrice(product.price, product.priceType, lang)}
               </p>
               <div className="flex shrink-0 items-center gap-1.5">
                 {product.listingType === 'donate' && (
@@ -466,7 +468,7 @@ export function ProductDetailClient({
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-ink-primary">{sellerName}</p>
                 <p className="text-xs text-ink-secondary">
-                  {product.locationDistrict || vendorObj?.district || 'Dhaka'}
+                  {localizeDistrict(product.locationDistrict || vendorObj?.district || 'Dhaka', lang)}
                 </p>
               </div>
             </div>

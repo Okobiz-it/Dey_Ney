@@ -17,26 +17,36 @@ export function resolveAssetUrl(pathOrUrl?: string | null): string {
   return `${SERVER_ORIGIN}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
 }
 
-export function formatBdtPrice(price?: number | null, priceType: 'fixed' | 'starting' | 'on_request' = 'fixed'): string {
+export function formatBdtPrice(
+  price?: number | null,
+  priceType: 'fixed' | 'starting' | 'on_request' = 'fixed',
+  lang: 'bn' | 'en' = 'en'
+): string {
   if (priceType === 'on_request' || price === null || price === undefined) {
-    return 'Price on request';
+    return lang === 'bn' ? 'আলোচনা সাপেক্ষে' : 'Price on request';
   }
   const formatted = new Intl.NumberFormat('en-BD', {
     maximumFractionDigits: 0,
   }).format(price);
-  return priceType === 'starting' ? `From ৳${formatted}` : `৳${formatted}`;
+  if (priceType === 'starting') {
+    return lang === 'bn' ? `৳${formatted} থেকে` : `From ৳${formatted}`;
+  }
+  return `৳${formatted}`;
 }
 
-export function getAvailabilityLabel(status: string): { label: string; tone: 'success' | 'warning' | 'danger' } {
+export function getAvailabilityLabel(
+  status: string,
+  lang: 'bn' | 'en' = 'en'
+): { label: string; tone: 'success' | 'warning' | 'danger' } {
   switch (status) {
     case 'in_stock':
-      return { label: 'In Stock', tone: 'success' };
+      return { label: lang === 'bn' ? 'স্টকে আছে' : 'In Stock', tone: 'success' };
     case 'made_to_order':
-      return { label: 'Made to Order', tone: 'warning' };
+      return { label: lang === 'bn' ? 'অর্ডার দিলে তৈরি' : 'Made to Order', tone: 'warning' };
     case 'out_of_stock':
-      return { label: 'Out of Stock', tone: 'danger' };
+      return { label: lang === 'bn' ? 'স্টক শেষ' : 'Out of Stock', tone: 'danger' };
     default:
-      return { label: 'Unavailable', tone: 'danger' };
+      return { label: lang === 'bn' ? 'পাওয়া যাচ্ছে না' : 'Unavailable', tone: 'danger' };
   }
 }
 

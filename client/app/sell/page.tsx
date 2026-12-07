@@ -20,7 +20,7 @@ import {
   BD_DIVISIONS,
   resolveAssetUrl,
 } from '@/lib/api';
-import { useLanguage } from '@/lib/i18n';
+import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { CategoryItem, ListingType, ProductCondition, ProductImageItem } from '@/types/marketplace';
 
@@ -263,7 +263,7 @@ export default function PublicSellPage() {
                   id="sell-name"
                   type="text"
                   required
-                  placeholder="e.g. Tariqul Islam"
+                  placeholder={t.sell.namePlaceholder}
                   value={sellerName}
                   onChange={(e) => setSellerName(e.target.value)}
                   className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
@@ -318,7 +318,7 @@ export default function PublicSellPage() {
             <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-3">
               <div>
                 <label htmlFor="sell-division" className="block text-xs font-semibold text-ink-primary">
-                  {lang === 'bn' ? 'বিভাগ *' : 'Division *'}
+                  {t.sell.divisionLabel}
                 </label>
                 <ScrollableSelect
                   id="sell-division"
@@ -330,13 +330,16 @@ export default function PublicSellPage() {
                   }}
                   className="mt-1"
                   buttonClassName="min-h-[40px] bg-background text-sm"
-                  options={BD_DIVISION_NAMES.map((div) => ({ value: div, label: div }))}
+                  options={BD_DIVISION_NAMES.map((div) => ({
+                    value: div,
+                    label: localizeDivision(div, lang),
+                  }))}
                 />
               </div>
 
               <div>
                 <label htmlFor="sell-district" className="block text-xs font-semibold text-ink-primary">
-                  {lang === 'bn' ? 'জেলা *' : 'District *'}
+                  {t.sell.districtLabel}
                 </label>
                 <ScrollableSelect
                   id="sell-district"
@@ -346,19 +349,19 @@ export default function PublicSellPage() {
                   buttonClassName="min-h-[40px] bg-background text-sm"
                   options={(BD_DIVISIONS[locationDivision] || BD_DIVISIONS.Dhaka).map((d) => ({
                     value: d,
-                    label: d,
+                    label: localizeDistrict(d, lang),
                   }))}
                 />
               </div>
 
               <div>
                 <label htmlFor="sell-street" className="block text-xs font-semibold text-ink-primary">
-                  {lang === 'bn' ? 'সড়ক / ঠিকানা' : 'Street Address'}
+                  {t.sell.streetLabel}
                 </label>
                 <input
                   id="sell-street"
                   type="text"
-                  placeholder={lang === 'bn' ? 'বাড়ি, রোড, এলাকা' : 'House, Road, Area'}
+                  placeholder={t.sell.streetPlaceholder}
                   value={streetAddress}
                   onChange={(e) => setStreetAddress(e.target.value)}
                   className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
@@ -383,7 +386,7 @@ export default function PublicSellPage() {
                   type="text"
                   required
                   minLength={3}
-                  placeholder="e.g. Samsung Galaxy A54 5G (8/128GB)"
+                  placeholder={t.sell.productNamePlaceholder}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
@@ -392,12 +395,12 @@ export default function PublicSellPage() {
 
               <div>
                 <label htmlFor="sell-title-bn" className="block text-xs font-semibold text-ink-primary">
-                  {lang === 'bn' ? 'বাংলা নাম (ঐচ্ছিক)' : 'Bangla Title (Optional)'}
+                  {t.sell.productNameBn}
                 </label>
                 <input
                   id="sell-title-bn"
                   type="text"
-                  placeholder="যেমন: জামদানি শাড়ি"
+                  placeholder={t.sell.productNameBnPlaceholder}
                   value={titleBn}
                   onChange={(e) => setTitleBn(e.target.value)}
                   className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
@@ -445,7 +448,13 @@ export default function PublicSellPage() {
                     className="mt-1"
                     buttonClassName="min-h-[40px] bg-background text-sm"
                     options={[
-                      { value: '', label: `All in ${selectedCat?.name}` },
+                      {
+                        value: '',
+                        label:
+                          lang === 'bn'
+                            ? `${selectedCat?.nameBn || selectedCat?.name || ''}-এর সব`
+                            : `All in ${selectedCat?.name}`,
+                      },
                       ...subcategories.map((sub) => ({
                         value: sub._id,
                         label: lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name,
@@ -458,7 +467,7 @@ export default function PublicSellPage() {
               {childCategories.length > 0 && (
                 <div>
                   <label htmlFor="sell-childcat" className="block text-xs font-semibold text-ink-primary">
-                    {lang === 'bn' ? 'চাইল্ড ক্যাটাগরি (ঐচ্ছিক)' : 'Child Category (Optional)'}
+                    {t.sell.childCategory}
                   </label>
                   <ScrollableSelect
                     id="sell-childcat"
@@ -467,7 +476,7 @@ export default function PublicSellPage() {
                     className="mt-1"
                     buttonClassName="min-h-[40px] bg-background text-sm"
                     options={[
-                      { value: '', label: lang === 'bn' ? 'সবগুলো' : 'All' },
+                      { value: '', label: t.sell.allOption },
                       ...childCategories.map((child) => ({
                         value: child._id,
                         label: lang === 'bn' && child.nameBn ? child.nameBn : child.name,
@@ -488,24 +497,24 @@ export default function PublicSellPage() {
                   className="mt-1"
                   buttonClassName="min-h-[40px] bg-background text-sm"
                   options={[
-                    { value: 'new', label: 'Brand New' },
-                    { value: 'like_new', label: 'Used – Like New' },
-                    { value: 'good', label: 'Used – Good' },
-                    { value: 'fair', label: 'Used – Fair' },
-                    { value: 'used', label: 'Used' },
+                    { value: 'new', label: t.sell.condNewOpt },
+                    { value: 'like_new', label: t.sell.condLikeNewOpt },
+                    { value: 'good', label: t.sell.condGoodOpt },
+                    { value: 'fair', label: t.sell.condFairOpt },
+                    { value: 'used', label: t.sell.condUsedOpt },
                   ]}
                 />
               </div>
 
               <div className="sm:col-span-2">
                 <label htmlFor="sell-short" className="block text-xs font-semibold text-ink-primary">
-                  {lang === 'bn' ? 'সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)' : 'Short Summary (Optional)'}
+                  {t.sell.shortSummary}
                 </label>
                 <input
                   id="sell-short"
                   type="text"
                   maxLength={400}
-                  placeholder="One-line highlight of the product..."
+                  placeholder={t.sell.shortSummaryPlaceholder}
                   value={shortDescription}
                   onChange={(e) => setShortDescription(e.target.value)}
                   className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
@@ -521,7 +530,7 @@ export default function PublicSellPage() {
                   rows={5}
                   required
                   minLength={10}
-                  placeholder="Describe condition, brand, features, usage history, and meetup/delivery details..."
+                  placeholder={t.sell.descPlaceholder}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="mt-1 w-full rounded border border-border bg-background p-3 text-sm focus:border-brand-primary focus:outline-none"
@@ -532,21 +541,21 @@ export default function PublicSellPage() {
               <div className="space-y-2.5 sm:col-span-2 border-t border-border pt-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-ink-primary">
-                    {lang === 'bn' ? 'পণ্যের বৈশিষ্ট্য (ঐচ্ছিক)' : 'Specifications (Optional)'}
+                    {t.sell.specsOptional}
                   </span>
                   <button
                     type="button"
                     onClick={() => setSpecs((prev) => [...prev, { key: '', value: '' }])}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Add Attribute
+                    <Plus className="h-3.5 w-3.5" /> {t.sell.addAttribute}
                   </button>
                 </div>
                 {specs.map((row, idx) => (
                   <div key={idx} className="grid grid-cols-12 gap-2">
                     <input
                       type="text"
-                      placeholder="Attribute (e.g. Brand, Material)"
+                      placeholder={t.sell.attrKeyPlaceholder}
                       value={row.key}
                       onChange={(e) =>
                         setSpecs((prev) =>
@@ -557,7 +566,7 @@ export default function PublicSellPage() {
                     />
                     <input
                       type="text"
-                      placeholder="Value (e.g. Samsung, Cotton)"
+                      placeholder={t.sell.attrValPlaceholder}
                       value={row.value}
                       onChange={(e) =>
                         setSpecs((prev) =>
@@ -585,7 +594,7 @@ export default function PublicSellPage() {
         <div className="space-y-6 lg:col-span-4">
           <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
             <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
-              {lang === 'bn' ? 'মূল্য ও স্টক' : 'Pricing & Availability'}
+              {t.sell.pricingHeading}
             </h2>
 
             <div>
@@ -606,9 +615,9 @@ export default function PublicSellPage() {
                 className="mt-1"
                 buttonClassName="min-h-[40px] bg-background text-sm"
                 options={[
-                  { value: 'sell', label: 'Sell Product' },
-                  { value: 'deal', label: 'Great Deal / Discounted' },
-                  { value: 'donate', label: 'Give for Free (Donate)' },
+                  { value: 'sell', label: t.sell.sellOpt },
+                  { value: 'deal', label: t.sell.dealOpt },
+                  { value: 'donate', label: t.sell.donateOpt },
                 ]}
               />
             </div>
@@ -628,9 +637,9 @@ export default function PublicSellPage() {
                     className="mt-1"
                     buttonClassName="min-h-[40px] bg-background text-sm"
                     options={[
-                      { value: 'fixed', label: 'Fixed Price (৳)' },
-                      { value: 'starting', label: 'Starting Price (From ৳)' },
-                      { value: 'on_request', label: 'Negotiable / Price on Request' },
+                      { value: 'fixed', label: t.sell.fixedOpt },
+                      { value: 'starting', label: t.sell.startingOpt },
+                      { value: 'on_request', label: t.sell.onRequestOpt },
                     ]}
                   />
                 </div>
@@ -645,7 +654,7 @@ export default function PublicSellPage() {
                       type="number"
                       min={0}
                       required
-                      placeholder="e.g. 4500"
+                      placeholder="4500"
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
                       className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
@@ -658,7 +667,7 @@ export default function PublicSellPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="sell-avail" className="block text-xs font-semibold text-ink-primary">
-                  {lang === 'bn' ? 'স্টক অবস্থা' : 'Availability'}
+                  {t.sell.availabilityLabel}
                 </label>
                 <ScrollableSelect
                   id="sell-avail"
@@ -669,15 +678,15 @@ export default function PublicSellPage() {
                   className="mt-1"
                   buttonClassName="min-h-[40px] bg-background px-2.5 text-sm"
                   options={[
-                    { value: 'in_stock', label: 'In Stock' },
-                    { value: 'made_to_order', label: 'Made to Order' },
+                    { value: 'in_stock', label: t.sell.inStockOpt },
+                    { value: 'made_to_order', label: t.sell.madeToOrderOpt },
                   ]}
                 />
               </div>
 
               <div>
                 <label htmlFor="sell-qty" className="block text-xs font-semibold text-ink-primary">
-                  {lang === 'bn' ? 'পরিমাণ' : 'Quantity'}
+                  {t.sell.quantityLabel}
                 </label>
                 <input
                   id="sell-qty"

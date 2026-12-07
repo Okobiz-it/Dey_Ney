@@ -2,9 +2,11 @@
 
 import { ShieldCheck } from 'lucide-react';
 import { useMarketplaceUi } from '@/components/Providers';
+import { useLanguage } from '@/lib/i18n';
 
 export default function PrivacyPage() {
   const { openPrivacy } = useMarketplaceUi();
+  const { t } = useLanguage();
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-border bg-surface p-6 sm:p-8">
@@ -13,27 +15,15 @@ export default function PrivacyPage() {
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <h1 className="text-2xl font-bold text-ink-primary">Privacy &amp; Anonymous Discovery Notice</h1>
-          <p className="text-xs text-ink-secondary">BongoHaat Bangladeshi Multivendor Marketplace</p>
+          <h1 className="text-2xl font-bold text-ink-primary">{t.privacy.pageHeading}</h1>
+          <p className="text-xs text-ink-secondary">{t.privacy.pageSubtitle}</p>
         </div>
       </div>
 
       <div className="space-y-4 text-sm leading-relaxed text-ink-secondary">
-        <p>
-          Customers never need to create an account to browse, search, view products, submit
-          inquiries, or start a live chat with vendors on BongoHaat.
-        </p>
-        <p>
-          To power relevant product recommendations (such as &ldquo;Picked for you&rdquo; and
-          &ldquo;Recently Viewed&rdquo;), BongoHaat uses a cryptographically signed, opaque
-          first-party HTTP-only cookie (`bh_vid`) containing a random identifier. We do not use
-          browser fingerprinting, we redact email addresses and phone numbers from search analytics,
-          and we never sell visitor behavioral data.
-        </p>
-        <p>
-          You can disable personalized tracking or erase your anonymous browsing preferences at any
-          time.
-        </p>
+        <p>{t.privacy.pageP1}</p>
+        <p>{t.privacy.pageP2}</p>
+        <p>{t.privacy.pageP3}</p>
       </div>
 
       <button
@@ -41,7 +31,7 @@ export default function PrivacyPage() {
         onClick={openPrivacy}
         className="rounded-xl bg-brand-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-secondary"
       >
-        Open Personalization Controls
+        {t.privacy.openControlsBtn}
       </button>
     </div>
   );

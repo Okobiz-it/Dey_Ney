@@ -89,7 +89,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
 
       {categories.length === 0 ? (
         <div className="rounded border border-border bg-surface p-6 text-center text-sm text-ink-secondary">
-          No categories available yet.
+          {t.home.noCategories}
         </div>
       ) : (
         <div className="overflow-x-hidden py-2 -my-2">

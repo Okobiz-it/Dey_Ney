@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ShieldCheck, Trash2, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useMarketplaceUi } from './Providers';
+import { useLanguage } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 
 interface PrivacyState {
@@ -15,6 +16,7 @@ interface PrivacyState {
 
 export function PrivacyDialog() {
   const { isPrivacyOpen, closePrivacy } = useMarketplaceUi();
+  const { t } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const queryClient = useQueryClient();
@@ -83,11 +85,7 @@ export function PrivacyDialog() {
         body: JSON.stringify({ trackingOptOut: next }),
       });
       setState({ ...state, trackingOptOut: next });
-      setStatusMsg(
-        next
-          ? 'Personalized tracking disabled. You will now see general trending products.'
-          : 'Personalized recommendations re-enabled.'
-      );
+      setStatusMsg(next ? t.privacy.disabledMsg : t.privacy.enabledMsg);
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
     } catch (e) {
       setStatusMsg((e as Error).message);
@@ -106,7 +104,7 @@ export function PrivacyDialog() {
           ? { ...prev, signalCount: 0, recentSearchCount: 0, preferredCategoryCount: 0 }
           : null
       );
-      setStatusMsg('Your anonymous browsing preferences and search history have been cleared.');
+      setStatusMsg(t.privacy.clearedMsg);
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
     } catch (e) {
       setStatusMsg((e as Error).message);
@@ -129,9 +127,9 @@ export function PrivacyDialog() {
           </span>
           <div>
             <h1 id={titleId} className="text-lg font-bold text-ink-primary">
-              Privacy & Personalization
+              {t.privacy.title}
             </h1>
-            <p className="text-xs text-ink-secondary">Anonymous discovery controls — no account needed</p>
+            <p className="text-xs text-ink-secondary">{t.privacy.subtitle}</p>
           </div>
         </div>
         <button
@@ -146,33 +144,30 @@ export function PrivacyDialog() {
       </div>
 
       <div className="mt-4 space-y-4 text-sm text-ink-secondary">
-        <p>
-          DeyNey uses a random, first-party cookie without personal identifiers or device
-          fingerprinting to personalize recommendations from your product views and searches.
-        </p>
+        <p>{t.privacy.summaryText}</p>
 
         <div className="rounded-xl border border-border bg-surface-warm p-3.5 text-xs">
           {loading && !state ? (
-            <p>Loading your anonymous preference summary...</p>
+            <p>{t.privacy.loadingSummary}</p>
           ) : state ? (
             <dl className="grid grid-cols-3 gap-2 text-center">
               <div>
-                <dt className="text-ink-secondary">Signals</dt>
+                <dt className="text-ink-secondary">{t.privacy.signals}</dt>
                 <dd className="mt-0.5 text-base font-bold text-ink-primary">{state.signalCount}</dd>
               </div>
               <div>
-                <dt className="text-ink-secondary">Categories</dt>
+                <dt className="text-ink-secondary">{t.privacy.categories}</dt>
                 <dd className="mt-0.5 text-base font-bold text-ink-primary">
                   {state.preferredCategoryCount}
                 </dd>
               </div>
               <div>
-                <dt className="text-ink-secondary">Searches</dt>
+                <dt className="text-ink-secondary">{t.privacy.searches}</dt>
                 <dd className="mt-0.5 text-base font-bold text-ink-primary">{state.recentSearchCount}</dd>
               </div>
             </dl>
           ) : (
-            <p>Preference summary unavailable right now.</p>
+            <p>{t.privacy.unavailable}</p>
           )}
         </div>
 
@@ -189,7 +184,7 @@ export function PrivacyDialog() {
             onClick={toggleOptOut}
             className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-ink-primary hover:bg-surface-warm disabled:opacity-50"
           >
-            {state?.trackingOptOut ? 'Enable Personalization' : 'Disable Personalization'}
+            {state?.trackingOptOut ? t.privacy.enableBtn : t.privacy.disableBtn}
           </button>
 
           <button
@@ -199,7 +194,7 @@ export function PrivacyDialog() {
             className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
-            Clear My History
+            {t.privacy.clearBtn}
           </button>
         </div>
       </div>

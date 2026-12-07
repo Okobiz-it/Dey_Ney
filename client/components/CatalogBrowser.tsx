@@ -20,7 +20,7 @@ import { EmptySearchIllustration } from '@/components/VectorArt';
 import { LocationPickerModal } from '@/components/LocationPickerModal';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { trackEvent } from '@/lib/tracker';
-import { useLanguage } from '@/lib/i18n';
+import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 
 interface CatalogBrowserProps {
   basePath: string;
@@ -30,15 +30,6 @@ interface CatalogBrowserProps {
   heading?: string;
   subheading?: string;
 }
-
-const PRICE_PRESETS = [
-  { id: 'all', label: 'All Prices', min: '', max: '' },
-  { id: 'under-1000', label: 'Under ৳1,000', min: '', max: '1000' },
-  { id: '1000-5000', label: '৳1,000 - ৳5,000', min: '1000', max: '5000' },
-  { id: '5000-20000', label: '৳5,000 - ৳20,000', min: '5000', max: '20000' },
-  { id: '20000-50000', label: '৳20,000 - ৳50,000', min: '20000', max: '50000' },
-  { id: 'over-50000', label: 'More than ৳50,000', min: '50000', max: '' },
-];
 
 export function CatalogBrowser({
   basePath,
@@ -51,6 +42,15 @@ export function CatalogBrowser({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { lang, t } = useLanguage();
+
+  const pricePresets = [
+    { id: 'all', label: t.catalog.allPrices, min: '', max: '' },
+    { id: 'under-1000', label: t.catalog.under1000, min: '', max: '1000' },
+    { id: '1000-5000', label: t.catalog.range1000_5000, min: '1000', max: '5000' },
+    { id: '5000-20000', label: t.catalog.range5000_20000, min: '5000', max: '20000' },
+    { id: '20000-50000', label: t.catalog.range20000_50000, min: '20000', max: '50000' },
+    { id: 'over-50000', label: t.catalog.over50000, min: '50000', max: '' },
+  ];
 
   const [q, setQ] = useState(searchParams.get('q') || '');
   const [category, setCategory] = useState(
@@ -177,26 +177,37 @@ export function CatalogBrowser({
   };
 
   const activeChips: { label: string; clear: () => void }[] = [];
-  if (q) activeChips.push({ label: `Search: "${q}"`, clear: () => applyFiltersToUrl({ q: '' }) });
+  if (q) {
+    activeChips.push({
+      label: lang === 'bn' ? `খোঁজ: "${q}"` : `Search: "${q}"`,
+      clear: () => applyFiltersToUrl({ q: '' }),
+    });
+  }
   if (!lockedCategory && category) {
-    activeChips.push({ label: `Category: ${category}`, clear: () => applyFiltersToUrl({ category: '' }) });
+    activeChips.push({
+      label: `${t.catalog.categories}: ${category}`,
+      clear: () => applyFiltersToUrl({ category: '' }),
+    });
   }
   if (division) {
     activeChips.push({
-      label: `Division: ${division}`,
+      label: `${lang === 'bn' ? 'বিভাগ' : 'Division'}: ${localizeDivision(division, lang)}`,
       clear: () => applyFiltersToUrl({ division: '', district: '' }),
     });
   }
   if (district) {
-    activeChips.push({ label: `District: ${district}`, clear: () => applyFiltersToUrl({ district: '' }) });
+    activeChips.push({
+      label: `${lang === 'bn' ? 'জেলা' : 'District'}: ${localizeDistrict(district, lang)}`,
+      clear: () => applyFiltersToUrl({ district: '' }),
+    });
   }
   if (minPrice || maxPrice) {
     const label =
       minPrice && maxPrice
-        ? `Price: ৳${minPrice} - ৳${maxPrice}`
+        ? `${t.catalog.priceBdt}: ৳${minPrice} - ৳${maxPrice}`
         : minPrice
-        ? `Price: From ৳${minPrice}`
-        : `Price: Under ৳${maxPrice}`;
+        ? `${t.catalog.priceBdt}: ৳${minPrice}+`
+        : `${t.catalog.priceBdt}: ≤ ৳${maxPrice}`;
     activeChips.push({
       label,
       clear: () => {
@@ -208,47 +219,59 @@ export function CatalogBrowser({
   }
   if (ownershipType) {
     activeChips.push({
-      label: ownershipType === 'admin' ? 'DeyNey Official' : 'Community Sellers',
+      label: ownershipType === 'admin' ? t.catalog.official : t.catalog.communitySellers,
       clear: () => applyFiltersToUrl({ ownershipType: '' }),
     });
   }
   if (listingType) {
     const typeMap: Record<string, string> = {
-      sell: 'For Sale',
-      deal: 'Great Deals',
-      donate: 'Give for Free',
+      sell: t.catalog.forSale,
+      deal: t.catalog.greatDeals,
+      donate: t.catalog.giveForFree,
     };
     activeChips.push({
-      label: `Type: ${typeMap[listingType] || listingType}`,
+      label: `${t.catalog.listingType}: ${typeMap[listingType] || listingType}`,
       clear: () => applyFiltersToUrl({ listingType: '' }),
     });
   }
   if (condition) {
+    const condMap: Record<string, string> = {
+      new: t.catalog.condNew,
+      like_new: t.catalog.condLikeNew,
+      good: t.catalog.condGood,
+      fair: t.catalog.condFair,
+      used: t.catalog.condUsed,
+    };
     activeChips.push({
-      label: `Condition: ${condition.replace('_', ' ')}`,
+      label: `${t.catalog.condition}: ${condMap[condition] || condition.replace('_', ' ')}`,
       clear: () => applyFiltersToUrl({ condition: '' }),
     });
   }
   if (availability) {
     const availMap: Record<string, string> = {
-      in_stock: 'In Stock',
-      made_to_order: 'Made to Order',
-      out_of_stock: 'Out of Stock',
+      in_stock: t.catalog.inStock,
+      made_to_order: t.catalog.madeToOrder,
+      out_of_stock: t.catalog.outOfStock,
     };
     activeChips.push({
-      label: `Availability: ${availMap[availability] || availability}`,
+      label: `${t.catalog.availability}: ${availMap[availability] || availability}`,
       clear: () => applyFiltersToUrl({ availability: '' }),
     });
   }
   if (priceType) {
+    const ptMap: Record<string, string> = {
+      fixed: t.catalog.fixedPricing,
+      starting: t.catalog.startingPricing,
+      on_request: t.catalog.onRequestPricing,
+    };
     activeChips.push({
-      label: `Pricing: ${priceType.replace('_', ' ')}`,
+      label: ptMap[priceType] || priceType.replace('_', ' '),
       clear: () => applyFiltersToUrl({ priceType: '' }),
     });
   }
   if (deliveryAvailable) {
     activeChips.push({
-      label: 'Delivery Available',
+      label: t.detail.deliveryAvailable,
       clear: () => applyFiltersToUrl({ deliveryAvailable: '' }),
     });
   }
@@ -469,7 +492,7 @@ export function CatalogBrowser({
                     onClick={() => setShowAllCats((v) => !v)}
                     className="px-2 text-xs font-semibold text-brand-primary hover:underline"
                   >
-                    {showAllCats ? 'Show less' : `Show all ${topCategories.length}`}
+                    {showAllCats ? t.catalog.showLess : `${t.catalog.showAllPrefix} (${topCategories.length})`}
                   </button>
                 </li>
               )}
@@ -490,8 +513,10 @@ export function CatalogBrowser({
             <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
               <MapPin className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
               {division && district
-                ? `${division} → ${district}`
-                : district || division || t.nav.allBangladesh}
+                ? `${localizeDivision(division, lang)} → ${localizeDistrict(district, lang)}`
+                : (district ? localizeDistrict(district, lang) : '') ||
+                  (division ? localizeDivision(division, lang) : '') ||
+                  t.nav.allBangladesh}
             </p>
           </div>
           <ChevronRight className="h-4 w-4 text-ink-secondary" aria-hidden="true" />
@@ -506,7 +531,7 @@ export function CatalogBrowser({
             }}
             className="mt-2 text-[11px] font-semibold text-brand-primary hover:underline"
           >
-            Clear location
+            {t.catalog.clearLocation}
           </button>
         )}
       </div>
@@ -518,7 +543,7 @@ export function CatalogBrowser({
           onClick={() => toggleSection('price')}
           className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
         >
-          <span>Price, BDT (৳)</span>
+          <span>{t.catalog.priceBdt}</span>
           {openSections.price ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
@@ -529,7 +554,7 @@ export function CatalogBrowser({
                 type="number"
                 min={0}
                 aria-label="Minimum price in BDT"
-                placeholder="min"
+                placeholder={t.catalog.minPlaceholder}
                 value={minPrice}
                 onChange={(e) => setMinPrice(e.target.value)}
                 className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
@@ -539,7 +564,7 @@ export function CatalogBrowser({
                 type="number"
                 min={0}
                 aria-label="Maximum price in BDT"
-                placeholder="max"
+                placeholder={t.catalog.maxPlaceholder}
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
                 className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
@@ -547,7 +572,7 @@ export function CatalogBrowser({
             </div>
 
             <div className="space-y-1.5">
-              {PRICE_PRESETS.map((preset) => {
+              {pricePresets.map((preset) => {
                 const checked = minPrice === preset.min && maxPrice === preset.max;
                 return (
                   <label
@@ -582,7 +607,7 @@ export function CatalogBrowser({
                 }}
                 className="text-[11px] font-bold uppercase tracking-wide text-ink-secondary hover:text-ink-primary"
               >
-                Clear
+                {t.catalog.clear}
               </button>
               <button
                 type="button"
@@ -592,7 +617,7 @@ export function CatalogBrowser({
                 }}
                 className="rounded bg-brand-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-brand-secondary"
               >
-                Apply
+                {t.catalog.apply}
               </button>
             </div>
           </div>
@@ -606,16 +631,16 @@ export function CatalogBrowser({
           onClick={() => toggleSection('seller')}
           className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
         >
-          <span>Seller Type</span>
+          <span>{t.catalog.sellerType}</span>
           {openSections.seller ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
         {openSections.seller && (
           <div className="mt-2.5 space-y-1.5">
             {[
-              { value: '', label: 'All Sellers' },
-              { value: 'admin', label: 'DeyNey Official' },
-              { value: 'vendor', label: 'Community Sellers' },
+              { value: '', label: t.catalog.allSellers },
+              { value: 'admin', label: t.catalog.official },
+              { value: 'vendor', label: t.catalog.communitySellers },
             ].map((opt) => (
               <label
                 key={opt.value || 'all'}
@@ -646,17 +671,17 @@ export function CatalogBrowser({
           onClick={() => toggleSection('listingType')}
           className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
         >
-          <span>Listing Type</span>
+          <span>{t.catalog.listingType}</span>
           {openSections.listingType ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
         {openSections.listingType && (
           <div className="mt-2.5 space-y-1.5">
             {[
-              { value: '', label: 'All Listings' },
-              { value: 'sell', label: 'For Sale' },
-              { value: 'deal', label: 'Great Deals' },
-              { value: 'donate', label: 'Give for Free' },
+              { value: '', label: t.catalog.allListings },
+              { value: 'sell', label: t.catalog.forSale },
+              { value: 'deal', label: t.catalog.greatDeals },
+              { value: 'donate', label: t.catalog.giveForFree },
             ].map((opt) => (
               <label
                 key={opt.value || 'all-lt'}
@@ -687,19 +712,19 @@ export function CatalogBrowser({
           onClick={() => toggleSection('condition')}
           className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
         >
-          <span>Condition</span>
+          <span>{t.catalog.condition}</span>
           {openSections.condition ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
         {openSections.condition && (
           <div className="mt-2.5 space-y-1.5">
             {[
-              { value: '', label: 'Any Condition' },
-              { value: 'new', label: 'Brand New' },
-              { value: 'like_new', label: 'Like New' },
-              { value: 'good', label: 'Good' },
-              { value: 'fair', label: 'Fair' },
-              { value: 'used', label: 'Used' },
+              { value: '', label: t.catalog.anyCondition },
+              { value: 'new', label: t.catalog.condNew },
+              { value: 'like_new', label: t.catalog.condLikeNew },
+              { value: 'good', label: t.catalog.condGood },
+              { value: 'fair', label: t.catalog.condFair },
+              { value: 'used', label: t.catalog.condUsed },
             ].map((opt) => (
               <label
                 key={opt.value || 'any-cond'}
@@ -730,17 +755,17 @@ export function CatalogBrowser({
           onClick={() => toggleSection('availability')}
           className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
         >
-          <span>Availability</span>
+          <span>{t.catalog.availability}</span>
           {openSections.availability ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
         {openSections.availability && (
           <div className="mt-2.5 space-y-1.5">
             {[
-              { value: '', label: 'Any Availability' },
-              { value: 'in_stock', label: 'In Stock' },
-              { value: 'made_to_order', label: 'Made to Order' },
-              { value: 'out_of_stock', label: 'Out of Stock' },
+              { value: '', label: t.catalog.anyAvailability },
+              { value: 'in_stock', label: t.catalog.inStock },
+              { value: 'made_to_order', label: t.catalog.madeToOrder },
+              { value: 'out_of_stock', label: t.catalog.outOfStock },
             ].map((opt) => (
               <label
                 key={opt.value || 'any'}
@@ -771,7 +796,7 @@ export function CatalogBrowser({
           onClick={() => toggleSection('pricing')}
           className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
         >
-          <span>Pricing &amp; Delivery</span>
+          <span>{t.catalog.pricingDelivery}</span>
           {openSections.pricing ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
@@ -779,10 +804,10 @@ export function CatalogBrowser({
           <div className="mt-2.5 space-y-2">
             <div className="space-y-1.5">
               {[
-                { value: '', label: 'All Pricing Types' },
-                { value: 'fixed', label: 'Fixed Price (৳)' },
-                { value: 'starting', label: 'Starting Price (From ৳)' },
-                { value: 'on_request', label: 'Price on Request' },
+                { value: '', label: t.catalog.allPricingTypes },
+                { value: 'fixed', label: t.catalog.fixedPricing },
+                { value: 'starting', label: t.catalog.startingPricing },
+                { value: 'on_request', label: t.catalog.onRequestPricing },
               ].map((opt) => (
                 <label
                   key={opt.value || 'all-pt'}
@@ -816,7 +841,7 @@ export function CatalogBrowser({
                 }}
                 className="h-3.5 w-3.5 rounded accent-brand-primary"
               />
-              <span>Delivery Available Only</span>
+              <span>{t.catalog.deliveryOnly}</span>
             </label>
           </div>
         )}
@@ -836,7 +861,7 @@ export function CatalogBrowser({
             <p className="text-xs text-ink-secondary sm:text-sm">
               {subheading ? `${subheading} · ` : ''}
               {meta
-                ? `${meta.total} ${t.catalog.listingsAvailable}`
+                ? `${meta.total}${lang === 'bn' ? '' : ' '}${t.catalog.listingsAvailable}`
                 : t.catalog.loadingListings}
             </p>
           </div>
@@ -894,7 +919,7 @@ export function CatalogBrowser({
               onClick={clearAllFilters}
               className="ml-1 text-xs font-semibold text-ink-secondary hover:text-brand-primary hover:underline"
             >
-              Reset all
+              {t.catalog.clearAll}
             </button>
           </div>
         )}
@@ -914,16 +939,16 @@ export function CatalogBrowser({
           ) : (productsQuery.data?.data || []).length === 0 ? (
             <div className="flex flex-col items-center rounded border border-border bg-surface p-10 text-center">
               <EmptySearchIllustration className="h-28 w-28" />
-              <p className="mt-4 text-base font-bold text-ink-primary">No matching listings found</p>
+              <p className="mt-4 text-base font-bold text-ink-primary">{t.catalog.noMatchesTitle}</p>
               <p className="mt-1 max-w-md text-xs text-ink-secondary">
-                Try clearing a few filters, expanding your price range, or selecting All Bangladesh.
+                {t.catalog.noMatchesSub}
               </p>
               <button
                 type="button"
                 onClick={clearAllFilters}
                 className="mt-4 rounded bg-brand-primary px-5 py-2 text-xs font-semibold text-white hover:bg-brand-secondary"
               >
-                Reset Filters
+                {t.catalog.resetFilters}
               </button>
             </div>
           ) : (
@@ -942,10 +967,10 @@ export function CatalogBrowser({
                     onClick={() => applyFiltersToUrl({ page: String(page - 1) })}
                     className="min-h-[38px] rounded border border-border bg-surface px-4 text-xs font-medium disabled:opacity-40"
                   >
-                    Previous
+                    {t.catalog.prev}
                   </button>
                   <span className="px-3 text-xs text-ink-secondary">
-                    Page {meta.page} of {meta.totalPages}
+                    {t.catalog.pageLabel} {meta.page} {t.catalog.ofLabel} {meta.totalPages}
                   </span>
                   <button
                     type="button"
@@ -953,7 +978,7 @@ export function CatalogBrowser({
                     onClick={() => applyFiltersToUrl({ page: String(page + 1) })}
                     className="min-h-[38px] rounded border border-border bg-surface px-4 text-xs font-medium disabled:opacity-40"
                   >
-                    Next
+                    {t.catalog.next}
                   </button>
                 </nav>
               )}
@@ -974,7 +999,7 @@ export function CatalogBrowser({
             <div className="mb-3 flex items-center justify-between border-b border-border pb-3">
               <span className="flex items-center gap-1.5 text-sm font-bold text-ink-primary">
                 <Filter className="h-4 w-4 text-brand-primary" />
-                Filters
+                {t.catalog.filters}
               </span>
               <button
                 type="button"
