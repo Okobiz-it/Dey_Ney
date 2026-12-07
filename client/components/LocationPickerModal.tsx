@@ -2,7 +2,23 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, MapPin, Search, X } from 'lucide-react';
-import { apiFetch, BD_DIVISIONS } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
+
+function formatCompactCount(count: number): string {
+  if (count >= 1_000_000) {
+    const n = Math.floor((count / 1_000_000) * 10) / 10;
+    return `${n % 1 === 0 ? n.toFixed(0) : n}M`;
+  }
+  if (count >= 100_000) {
+    const n = Math.floor((count / 100_000) * 10) / 10;
+    return `${n % 1 === 0 ? n.toFixed(0) : n}lakh`;
+  }
+  if (count >= 1_000) {
+    const n = Math.floor((count / 1_000) * 10) / 10;
+    return `${n % 1 === 0 ? n.toFixed(0) : n}k`;
+  }
+  return String(count);
+}
 
 interface DistrictEntry {
   district: string;
@@ -52,26 +68,19 @@ export function LocationPickerModal({
       apiFetch<{ total: number; divisions?: DivisionEntry[] }>('/products/locations')
         .then((res) => {
           setTotal(res.data.total);
-          if (res.data.divisions && res.data.divisions.length > 0) {
-            setDivisions(res.data.divisions);
-          } else {
-            setDivisions(
-              Object.entries(BD_DIVISIONS).map(([division, districts]) => ({
-                division,
-                count: 0,
-                districts: districts.map((d) => ({ district: d, count: 0 })),
-              }))
-            );
+          const activeDivisions = (res.data.divisions || [])
+            .map((div) => ({
+              ...div,
+              districts: div.districts.filter((d) => d.count > 0),
+            }))
+            .filter((div) => div.count > 0 && div.districts.length > 0);
+          setDivisions(activeDivisions);
+          if (!selectedDivision && activeDivisions.length === 1) {
+            setExpandedDivs({ [activeDivisions[0].division]: true });
           }
         })
         .catch(() => {
-          setDivisions(
-            Object.entries(BD_DIVISIONS).map(([division, districts]) => ({
-              division,
-              count: 0,
-              districts: districts.map((d) => ({ district: d, count: 0 })),
-            }))
-          );
+          setDivisions([]);
         })
         .finally(() => setLoading(false));
     } else if (dialog.open) {
@@ -142,7 +151,8 @@ export function LocationPickerModal({
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4 text-brand-primary" aria-hidden="true" />
           <h1 id={titleId} className="text-sm font-bold text-ink-primary">
-            All Bangladesh &middot; <span className="text-ink-secondary">{total} listings</span>
+            All Bangladesh &middot;{' '}
+            <span className="text-ink-secondary">{formatCompactCount(total)} listings</span>
           </h1>
         </div>
 
@@ -188,7 +198,7 @@ export function LocationPickerModal({
                 : 'border-border bg-surface-warm text-ink-primary hover:border-brand-primary'
             }`}
           >
-            All Bangladesh ({total})
+            All Bangladesh ({formatCompactCount(total)})
           </button>
         </div>
 
@@ -196,7 +206,9 @@ export function LocationPickerModal({
           <p className="py-8 text-center text-xs text-ink-secondary">Loading divisions &amp; districts...</p>
         ) : filteredDivisions.length === 0 ? (
           <p className="py-8 text-center text-xs text-ink-secondary">
-            No matching division or district found.
+            {filterText.trim()
+              ? 'No matching division or district with active listings found.'
+              : 'No active product locations found.'}
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -215,16 +227,18 @@ export function LocationPickerModal({
                     <button
                       type="button"
                       onClick={() => toggleDivision(div.division)}
-                      className="flex flex-1 items-center gap-2 text-left text-xs font-bold text-ink-primary hover:text-brand-primary"
+                      className="flex flex-1 items-center justify-between gap-2 text-left text-xs font-bold text-ink-primary hover:text-brand-primary"
                     >
-                      {isExpanded ? (
-                        <ChevronDown className="h-4 w-4 shrink-0 text-brand-primary" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4 shrink-0 text-ink-secondary" />
-                      )}
-                      <span>{div.division} Division</span>
-                      <span className="text-[11px] font-medium text-ink-secondary">
-                        ({div.districts.length} districts &middot; {div.count} listings)
+                      <span className="flex items-center gap-2">
+                        {isExpanded ? (
+                          <ChevronDown className="h-4 w-4 shrink-0 text-brand-primary" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-ink-secondary" />
+                        )}
+                        <span>{div.division} Division</span>
+                      </span>
+                      <span className="rounded bg-surface px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink-secondary">
+                        {formatCompactCount(div.count)}
                       </span>
                     </button>
 
@@ -263,13 +277,10 @@ export function LocationPickerModal({
                                 : 'border-border bg-background text-ink-primary hover:border-brand-primary hover:bg-surface-warm'
                             }`}
                           >
-                            <span className="truncate">
-                              <span className="font-semibold">{loc.district}</span>
-                              {loc.count > 0 && (
-                                <span className="ml-1.5 text-ink-secondary">&middot; {loc.count}</span>
-                              )}
+                            <span className="truncate font-semibold">{loc.district}</span>
+                            <span className="ml-2 shrink-0 rounded bg-surface px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-secondary">
+                              {formatCompactCount(loc.count)}
                             </span>
-                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-secondary" aria-hidden="true" />
                           </button>
                         );
                       })}
