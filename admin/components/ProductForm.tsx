@@ -499,24 +499,32 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       }}
       className="space-y-6"
     >
-      {/* Top Exit / Unsaved Changes Confirmation Popup */}
+      {/* Top-Layer Unsaved Changes Modal */}
       {showExitPopup && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="unsaved-draft-popup-title"
-          className="fixed inset-x-0 top-4 z-50 mx-auto max-w-xl px-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowExitPopup(false);
+              setPendingNavTarget(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
         >
-          <div className="rounded border border-amber-300 bg-surface p-4 shadow-2xl ring-1 ring-black/10">
+          <div className="w-full max-w-md rounded border border-border bg-surface p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-amber-200 bg-amber-50 text-amber-600">
+                  <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+                </div>
                 <div>
-                  <h2 id="unsaved-draft-popup-title" className="text-sm font-bold text-ink-primary">
+                  <h2 id="unsaved-draft-popup-title" className="text-base font-bold text-ink-primary">
                     Unsaved Changes
                   </h2>
-                  <p className="mt-0.5 text-xs text-ink-secondary">
-                    You have unsaved edits on this product. Would you like to save them before leaving or discard your draft?
+                  <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                    You have unsaved edits on this product. Would you like to save them as a draft before leaving or discard your changes?
                   </p>
                 </div>
               </div>
@@ -527,17 +535,18 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   setPendingNavTarget(null);
                 }}
                 aria-label="Close popup"
-                className="rounded p-1 text-ink-secondary hover:bg-surface-warm"
+                className="rounded p-1.5 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2">
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
               <button
                 type="button"
                 onClick={() => {
                   clearLocalDraft();
+                  userTouchedRef.current = false;
                   baselineJsonRef.current = currentDraftJson;
                   setShowExitPopup(false);
                   const target = pendingNavTarget;
@@ -545,7 +554,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   if (target === '__back__') router.back();
                   else if (target) router.push(target);
                 }}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-danger hover:bg-rose-600 hover:text-white"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-danger hover:bg-rose-600 hover:text-white"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Discard Draft
@@ -556,7 +565,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   setShowExitPopup(false);
                   setPendingNavTarget(null);
                 }}
-                className="inline-flex min-h-[34px] items-center rounded border border-border bg-background px-3 text-xs font-semibold text-ink-primary hover:bg-surface-warm"
+                className="inline-flex min-h-[38px] items-center rounded border border-border bg-background px-3.5 text-xs font-semibold text-ink-primary hover:bg-surface-warm"
               >
                 Keep Editing
               </button>
@@ -564,7 +573,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 type="button"
                 disabled={!canSaveDraft}
                 onClick={() => void submitForm('draft', pendingNavTarget)}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded bg-brand-primary px-3.5 text-xs font-semibold text-white hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded bg-brand-primary px-4 text-xs font-semibold text-white hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" aria-hidden="true" />
                 {saving ? 'Saving...' : 'Save Draft & Exit'}
