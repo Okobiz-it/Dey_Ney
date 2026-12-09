@@ -1064,7 +1064,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
               <div>
                 <h2 className="text-sm font-bold text-ink-primary">Product Images</h2>
                 <p className="text-[11px] text-ink-secondary">
-                  JPEG, PNG, or WebP up to 5MB (max 3 &middot; Recommended 1:1 Square, e.g. 800&times;800 px)
+                  JPEG, PNG, or WebP up to 5MB (max 3 &middot; 1:1 Square)
                 </p>
               </div>
               <span className="rounded bg-surface-warm px-2 py-0.5 text-[11px] font-bold text-ink-secondary">

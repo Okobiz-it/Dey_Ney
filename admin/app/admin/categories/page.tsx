@@ -608,7 +608,7 @@ export default function AdminCategoriesPage() {
               {!parentId && (
                 <div>
                   <label className="block text-xs font-semibold text-ink-primary">
-                    Category Image (1:1 Square · e.g. 400&times;400 px, WebP compressed)
+                    Category Image (1:1 Square)
                   </label>
                   <div className="mt-1.5 flex items-center gap-2">
                     {imageUrl && (

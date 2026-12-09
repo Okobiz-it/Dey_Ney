@@ -410,6 +410,87 @@ export function CatalogBrowser({
       </div>
 
       <div className="divide-y divide-border text-sm">
+        {/* Search (Top) + Location (Directly Below, No Divider) */}
+        <div className="space-y-3 p-4">
+          <div>
+            <label
+              htmlFor="sidebar-product-search"
+              className="mb-2 block text-[13px] font-bold uppercase tracking-wider text-ink-primary"
+            >
+              {t.nav.searchBtn}
+            </label>
+            <div className="relative flex items-center">
+              <Search
+                className="pointer-events-none absolute left-3 h-4 w-4 text-ink-secondary"
+                aria-hidden="true"
+              />
+              <input
+                id="sidebar-product-search"
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t.nav.searchPlaceholder}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="min-h-[40px] w-full rounded-md border border-border bg-background pl-9 pr-8 text-[13.5px] text-ink-primary placeholder:text-ink-secondary focus:border-brand-primary focus:bg-surface focus:outline-none"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput('');
+                    setQ('');
+                    applyFiltersToUrl({ q: '' });
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-2 rounded p-1 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => setLocationModalOpen(true)}
+              className="flex w-full items-center justify-between rounded-md border border-border bg-background/70 px-3 py-2.5 text-left transition-colors hover:border-brand-primary"
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
+                  {t.catalog.location}
+                </p>
+                <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-ink-primary">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+                  <span className="truncate">
+                    {division && district
+                      ? `${localizeDivision(division, lang)} → ${localizeDistrict(district, lang)}`
+                      : (district ? localizeDistrict(district, lang) : '') ||
+                        (division ? localizeDivision(division, lang) : '') ||
+                        t.nav.allBangladesh}
+                  </span>
+                </p>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-ink-secondary" aria-hidden="true" />
+            </button>
+            {(division || district) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDivision('');
+                  setDistrict('');
+                  applyFiltersToUrl({ division: '', district: '' });
+                }}
+                className="mt-2 text-[11px] font-semibold text-brand-primary hover:underline"
+              >
+                {t.catalog.clearLocation}
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Categories */}
         <div className="p-4">
           <button
@@ -654,86 +735,6 @@ export function CatalogBrowser({
               )}
             </div>
           )}
-        </div>
-
-        {/* Location */}
-        <div className="p-4">
-          <button
-            type="button"
-            onClick={() => setLocationModalOpen(true)}
-            className="flex w-full items-center justify-between rounded-md border border-border bg-background/70 px-3 py-2.5 text-left transition-colors hover:border-brand-primary"
-          >
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
-                {t.catalog.location}
-              </p>
-              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-ink-primary">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
-                <span className="truncate">
-                  {division && district
-                    ? `${localizeDivision(division, lang)} → ${localizeDistrict(district, lang)}`
-                    : (district ? localizeDistrict(district, lang) : '') ||
-                      (division ? localizeDivision(division, lang) : '') ||
-                      t.nav.allBangladesh}
-                </span>
-              </p>
-            </div>
-            <ChevronRight className="h-4 w-4 shrink-0 text-ink-secondary" aria-hidden="true" />
-          </button>
-          {(division || district) && (
-            <button
-              type="button"
-              onClick={() => {
-                setDivision('');
-                setDistrict('');
-                applyFiltersToUrl({ division: '', district: '' });
-              }}
-              className="mt-2 text-[11px] font-semibold text-brand-primary hover:underline"
-            >
-              {t.catalog.clearLocation}
-            </button>
-          )}
-        </div>
-
-        {/* Search Input (Live Throttled + Debounced across all pages) */}
-        <div className="p-4">
-          <label
-            htmlFor="sidebar-product-search"
-            className="mb-2 block text-[13px] font-bold uppercase tracking-wider text-ink-primary"
-          >
-            {t.nav.searchBtn}
-          </label>
-          <div className="relative flex items-center">
-            <Search
-              className="pointer-events-none absolute left-3 h-4 w-4 text-ink-secondary"
-              aria-hidden="true"
-            />
-            <input
-              id="sidebar-product-search"
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t.nav.searchPlaceholder}
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              className="min-h-[40px] w-full rounded-md border border-border bg-background pl-9 pr-8 text-[13.5px] text-ink-primary placeholder:text-ink-secondary focus:border-brand-primary focus:bg-surface focus:outline-none"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchInput('');
-                  setQ('');
-                  applyFiltersToUrl({ q: '' });
-                }}
-                aria-label="Clear search"
-                className="absolute right-2 rounded p-1 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
         </div>
 
         {/* Price Range */}
