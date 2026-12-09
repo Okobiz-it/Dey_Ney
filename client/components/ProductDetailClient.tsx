@@ -393,7 +393,7 @@ export function ProductDetailClient({
                 >
                   {isFree
                     ? t.card.giveForFree
-                    : formatBdtPrice(discountInfo.finalPrice, 'fixed', lang)}
+                    : `${lang === 'bn' ? 'দাম:' : 'Price:'} ${formatBdtPrice(discountInfo.finalPrice, 'fixed', lang)}`}
                 </p>
                 {hasDiscount && discountInfo.originalPrice !== null && (
                   <span className="text-sm font-semibold tabular-nums text-ink-secondary/75 line-through">
