@@ -330,12 +330,6 @@ export function ProductDetailClient({
               )}
 
               <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
-                {fullLocationText && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                    {fullLocationText}
-                  </span>
-                )}
                 {formattedPublishedDate && (
                   <span className="inline-flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
@@ -435,48 +429,32 @@ export function ProductDetailClient({
                       className="h-8 w-8 object-contain"
                     />
                   </span>
-                ) : vendorObj?.logoUrl ? (
-                  <img
-                    src={resolveAssetUrl(vendorObj.logoUrl)}
-                    alt={sellerName}
-                    className="h-11 w-11 shrink-0 rounded-md border border-border object-cover"
-                  />
                 ) : (
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface-warm text-ink-primary">
-                    <Store className="h-5 w-5" aria-hidden="true" />
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-warm p-1">
+                    <img
+                      src={
+                        vendorObj?.logoUrl
+                          ? resolveAssetUrl(vendorObj.logoUrl)
+                          : '/images/seller-store-default.webp'
+                      }
+                      alt={sellerName}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = '/images/seller-store-default.webp';
+                      }}
+                      className="h-8 w-8 object-contain"
+                    />
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-ink-primary">{sellerName}</p>
-                  {vendorObj?.businessHours && (
-                    <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-secondary">
-                      <Clock className="h-3 w-3 shrink-0 text-brand-primary" aria-hidden="true" />
-                      <span className="truncate">
-                        {t.detail.hoursPrefix}: {vendorObj.businessHours}
-                      </span>
+                  {fullLocationText && (
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+                      <span className="truncate">{fullLocationText}</span>
                     </p>
                   )}
                 </div>
               </div>
-
-              {hasDistinctStoreAddress && (
-                <div className="mt-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddress((s) => !s)}
-                    className="text-xs font-semibold text-brand-primary hover:underline"
-                  >
-                    {showAddress
-                      ? `${t.detail.hide} ${t.detail.storeAddress}`
-                      : `${t.detail.show} ${t.detail.storeAddress}`}
-                  </button>
-                  {showAddress && (
-                    <p className="mt-1.5 rounded border border-border bg-surface-warm/70 p-2.5 text-xs text-ink-secondary">
-                      {vendorObj!.address}
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
 
             {/* Primary Contact Actions (Single instance each) */}
