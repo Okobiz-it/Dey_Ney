@@ -393,7 +393,7 @@ export function ProductDetailClient({
                 >
                   {isFree
                     ? t.card.giveForFree
-                    : formatBdtPrice(discountInfo.finalPrice, product.priceType, lang)}
+                    : formatBdtPrice(discountInfo.finalPrice, 'fixed', lang)}
                 </p>
                 {hasDiscount && discountInfo.originalPrice !== null && (
                   <span className="text-sm font-semibold tabular-nums text-ink-secondary/75 line-through">
@@ -407,15 +407,9 @@ export function ProductDetailClient({
                 )}
               </div>
 
-              <p className="mt-1 text-xs text-ink-secondary">
-                {isFree
-                  ? t.detail.freeGiveaway
-                  : product.priceType === 'fixed'
-                    ? t.detail.fixedPrice
-                    : product.priceType === 'starting'
-                      ? t.detail.startingPrice
-                      : t.detail.quotePrice}
-              </p>
+              {isFree && (
+                <p className="mt-1 text-xs text-ink-secondary">{t.detail.freeGiveaway}</p>
+              )}
             </div>
 
             {/* Seller Info */}
@@ -432,15 +426,8 @@ export function ProductDetailClient({
                 ) : (
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-warm p-1">
                     <img
-                      src={
-                        vendorObj?.logoUrl
-                          ? resolveAssetUrl(vendorObj.logoUrl)
-                          : '/images/seller-store-default.webp'
-                      }
+                      src="/images/seller-store-default.webp"
                       alt={sellerName}
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = '/images/seller-store-default.webp';
-                      }}
                       className="h-8 w-8 object-contain"
                     />
                   </span>

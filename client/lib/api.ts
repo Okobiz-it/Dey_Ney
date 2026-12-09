@@ -19,18 +19,15 @@ export function resolveAssetUrl(pathOrUrl?: string | null): string {
 
 export function formatBdtPrice(
   price?: number | null,
-  priceType: 'fixed' | 'starting' | 'on_request' = 'fixed',
+  _priceType: 'fixed' | 'starting' | 'on_request' = 'fixed',
   lang: 'bn' | 'en' = 'en'
 ): string {
-  if (priceType === 'on_request' || price === null || price === undefined) {
+  if (price === null || price === undefined) {
     return lang === 'bn' ? 'আলোচনা সাপেক্ষে' : 'Price on request';
   }
   const formatted = new Intl.NumberFormat('en-BD', {
     maximumFractionDigits: 0,
   }).format(price);
-  if (priceType === 'starting') {
-    return lang === 'bn' ? `৳${formatted} থেকে` : `From ৳${formatted}`;
-  }
   return `৳${formatted}`;
 }
 

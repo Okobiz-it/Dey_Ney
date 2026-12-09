@@ -332,7 +332,7 @@ export function AdminProductDetailView({
                     <p className="text-2xl font-extrabold tabular-nums text-brand-primary">
                       {product.listingType === 'donate' || product.price === 0
                         ? 'Give for Free'
-                        : formatBdt(product.price, product.priceType)}
+                        : formatBdt(product.price, 'fixed')}
                     </p>
                     <p className="text-[11px] text-ink-secondary">
                       Submitted {new Date(product.createdAt).toLocaleDateString('en-BD')}

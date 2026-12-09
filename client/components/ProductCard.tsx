@@ -81,9 +81,7 @@ export function ProductCard({
   const discountLabel = discountInfo.badgeLabel;
   const priceDisplay = isFree
     ? t.card.giveForFree
-    : product.priceType === 'on_request'
-    ? t.card.priceOnRequest
-    : formatBdtPrice(discountInfo.finalPrice, product.priceType, lang);
+    : formatBdtPrice(discountInfo.finalPrice, 'fixed', lang);
   const originalPriceDisplay =
     hasDiscount && discountInfo.originalPrice !== null
       ? formatBdtPrice(discountInfo.originalPrice, 'fixed', lang)
