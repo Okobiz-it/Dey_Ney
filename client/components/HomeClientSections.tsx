@@ -1,115 +1,68 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { Compass, History, TrendingUp } from 'lucide-react';
+import { ArrowRight, History } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { ProductItem } from '@/types/marketplace';
-import { ProductCard, ProductCardSkeleton } from './ProductCard';
-import { trackEvent } from '@/lib/tracker';
+import { ProductCard } from './ProductCard';
+import { FadeInSection } from './MotionPrimitives';
 import { useLanguage } from '@/lib/i18n';
-
-interface HomeRecommendationResponse {
-  mode: 'personalized' | 'cold_start';
-  products: ProductItem[];
-}
 
 export function HomeClientSections() {
   const { t } = useLanguage();
-  const homeRecs = useQuery({
-    queryKey: ['recommendations', 'home'],
-    queryFn: () => apiFetch<HomeRecommendationResponse>('/recommendations/home?limit=8').then((r) => r.data),
-    staleTime: 0,
-    refetchOnMount: 'always',
-  });
 
   const recentlyViewed = useQuery({
     queryKey: ['recommendations', 'recently-viewed'],
-    queryFn: () => apiFetch<ProductItem[]>('/recommendations/recently-viewed?limit=8').then((r) => r.data),
+    queryFn: () =>
+      apiFetch<ProductItem[]>('/recommendations/recently-viewed?limit=8').then((r) => r.data),
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
   });
 
-  useEffect(() => {
-    if (!homeRecs.data?.products?.length) return;
-    homeRecs.data.products.slice(0, 5).forEach((p) => {
-      trackEvent(
-        {
-          eventType: 'recommendation_impression',
-          productId: p._id,
-          categoryId: typeof p.categoryId === 'object' ? p.categoryId._id : p.categoryId,
-          sourceSection:
-            homeRecs.data.mode === 'personalized' ? 'home_picked_for_you' : 'home_trending_fallback',
-        },
-        `rec-imp-${p._id}`
-      );
-    });
-  }, [homeRecs.data]);
-
-  const isPersonalized = homeRecs.data?.mode === 'personalized';
+  if (!recentlyViewed.data || recentlyViewed.data.length === 0) {
+    return null;
+  }
 
   return (
-    <>
-      <section aria-labelledby="rec-section-heading">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            {isPersonalized ? (
-              <Compass className="h-5 w-5 text-accent" aria-hidden="true" />
-            ) : (
-              <TrendingUp className="h-5 w-5 text-brand-primary" aria-hidden="true" />
-            )}
-            <h2 id="rec-section-heading" className="text-xl font-bold text-ink-primary">
-              {isPersonalized ? t.home.pickedForYou : t.home.trendingNow}
-            </h2>
-          </div>
-
-          <Link href="/products" className="text-xs font-semibold text-brand-primary hover:underline">
-            {t.home.viewAllProducts}
-          </Link>
+    <FadeInSection ariaLabelledBy="recently-viewed-heading">
+      <div className="mb-5 flex items-center gap-3">
+        <span className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-brand-primary shadow-sm">
+          <History className="h-4.5 w-4.5" aria-hidden="true" />
+        </span>
+        <div>
+          <h2
+            id="recently-viewed-heading"
+            className="text-xl font-extrabold tracking-tight text-ink-primary"
+          >
+            {t.home.recentlyViewed}
+          </h2>
+          <p className="text-xs text-ink-secondary">{t.home.recentlyViewedSub}</p>
         </div>
+      </div>
 
-        {homeRecs.isLoading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <ProductCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : homeRecs.data?.products?.length ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {homeRecs.data.products.map((p, idx) => (
-              <ProductCard
-                key={p._id}
-                product={p}
-                index={idx}
-                sourceSection={isPersonalized ? 'home_picked_for_you' : 'home_trending'}
-                isRecommendation
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded border border-border bg-surface p-6 text-center text-sm text-ink-secondary">
-            {t.home.noListings}
-          </div>
-        )}
-      </section>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {recentlyViewed.data.map((p, idx) => (
+          <ProductCard key={p._id} product={p} index={idx} sourceSection="recently_viewed" />
+        ))}
+      </div>
 
-      {recentlyViewed.data && recentlyViewed.data.length > 0 && (
-        <section aria-labelledby="recently-viewed-heading">
-          <div className="mb-5 flex items-center gap-2">
-            <History className="h-5 w-5 text-brand-primary" aria-hidden="true" />
-            <h2 id="recently-viewed-heading" className="text-xl font-bold text-ink-primary">
-              {t.home.recentlyViewed}
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {recentlyViewed.data.map((p, idx) => (
-              <ProductCard key={p._id} product={p} index={idx} sourceSection="recently_viewed" />
-            ))}
-          </div>
-        </section>
-      )}
-    </>
+      <div className="mt-7 flex justify-center">
+        <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+          <Link
+            href="/products"
+            className="group inline-flex min-h-[44px] items-center gap-2 rounded-md border border-brand-primary/30 bg-surface px-7 py-2.5 text-sm font-bold text-brand-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-white hover:shadow-md"
+          >
+            <span>{t.home.viewAllProducts}</span>
+            <ArrowRight
+              className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </Link>
+        </motion.div>
+      </div>
+    </FadeInSection>
   );
 }

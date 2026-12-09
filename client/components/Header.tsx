@@ -21,7 +21,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
     { href: '/', label: t.nav.home },
     { href: '/products', label: t.nav.shop },
     { href: '/sell', label: t.nav.sell },
-    { href: '/products?listingType=deal', label: t.nav.deals },
+    { href: '/products?listingType=deal&sort=discount', label: t.nav.deals },
     { href: '/sell?listingType=donate', label: t.nav.donate },
   ];
 

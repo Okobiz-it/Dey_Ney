@@ -23,7 +23,7 @@ import {
 } from '@/lib/api';
 import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
-import { CategoryItem, ListingType, ProductCondition, ProductImageItem } from '@/types/marketplace';
+import { CategoryItem, ProductCondition, ProductImageItem } from '@/types/marketplace';
 
 interface FlatCategory extends CategoryItem {
   attributeSchema?: string[];
@@ -33,10 +33,7 @@ function PublicSellContent() {
   const { lang, t } = useLanguage();
   const searchParams = useSearchParams();
   const initialListingParam = searchParams.get('listingType');
-  const defaultType: ListingType =
-    initialListingParam === 'donate' || initialListingParam === 'deal' || initialListingParam === 'sell'
-      ? initialListingParam
-      : 'sell';
+  const defaultType: 'sell' | 'donate' = initialListingParam === 'donate' ? 'donate' : 'sell';
 
   const categoriesQuery = useQuery({
     queryKey: ['categories', 'sell-page'],
@@ -58,8 +55,7 @@ function PublicSellContent() {
   const [subcategoryId, setSubcategoryId] = useState('');
   const [childCategoryId, setChildCategoryId] = useState('');
   const [condition, setCondition] = useState<ProductCondition>('good');
-  const [listingType, setListingType] = useState<ListingType>(defaultType);
-  const [priceType, setPriceType] = useState<'fixed' | 'starting' | 'on_request'>('fixed');
+  const [listingType, setListingType] = useState<'sell' | 'donate'>(defaultType);
   const [price, setPrice] = useState(defaultType === 'donate' ? '0' : '');
   const [discountType, setDiscountType] = useState<'percent' | 'fixed'>('percent');
   const [discountValue, setDiscountValue] = useState('');
@@ -68,15 +64,13 @@ function PublicSellContent() {
     const paramType = searchParams.get('listingType');
     if (paramType === 'donate') {
       setListingType('donate');
-      setPriceType('fixed');
       setPrice('0');
       setDiscountValue('');
-    } else if (paramType === 'deal' || paramType === 'sell') {
-      setListingType(paramType);
+    } else if (paramType === 'sell') {
+      setListingType('sell');
     }
   }, [searchParams]);
-  const [availability, setAvailability] = useState<'in_stock' | 'made_to_order'>('in_stock');
-  const [inventoryQuantity, setInventoryQuantity] = useState('1');
+
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
   const [deliveryAvailable, setDeliveryAvailable] = useState(true);
@@ -160,12 +154,7 @@ function PublicSellContent() {
 
     setSubmitting(true);
     try {
-      const parsedPrice =
-        listingType === 'donate'
-          ? 0
-          : priceType === 'on_request'
-          ? null
-          : Number(price);
+      const parsedPrice = listingType === 'donate' ? 0 : Number(price);
 
       await apiFetch('/products/public-submit', {
         method: 'POST',
@@ -183,23 +172,23 @@ function PublicSellContent() {
           subcategoryId: childCategoryId || subcategoryId || null,
           condition,
           listingType,
-          priceType: listingType === 'donate' ? 'fixed' : priceType,
+          priceType: 'fixed',
           price: parsedPrice,
-          discountType: listingType === 'donate' || priceType === 'on_request' ? 'percent' : discountType,
+          discountType: listingType === 'donate' ? 'percent' : discountType,
           discountValue:
-            listingType === 'donate' || priceType === 'on_request' || !discountValue
+            listingType === 'donate' || !discountValue
               ? 0
               : Math.max(0, Number(discountValue)),
           discountPercent:
-            listingType === 'donate' || priceType === 'on_request' || !discountValue
+            listingType === 'donate' || !discountValue
               ? 0
               : discountType === 'percent'
               ? Math.min(99, Math.max(0, Number(discountValue)))
-              : parsedPrice && parsedPrice > 0
+              : parsedPrice > 0
               ? Math.min(99, Math.round((Math.max(0, Number(discountValue)) / parsedPrice) * 100))
               : 0,
-          availability,
-          inventoryQuantity: inventoryQuantity !== '' ? Number(inventoryQuantity) : 1,
+          availability: 'in_stock',
+          inventoryQuantity: 1,
           shortDescription: shortDescription || undefined,
           description,
           specifications: specRecord,
@@ -640,129 +629,69 @@ function PublicSellContent() {
                 id="sell-type"
                 value={listingType}
                 onValueChange={(val) => {
-                  const nextVal = val as ListingType;
+                  const nextVal = val as 'sell' | 'donate';
                   setListingType(nextVal);
                   if (nextVal === 'donate') {
-                    setPriceType('fixed');
                     setPrice('0');
+                    setDiscountValue('');
                   }
                 }}
                 className="mt-1"
                 buttonClassName="min-h-[40px] bg-background text-sm"
                 options={[
                   { value: 'sell', label: t.sell.sellOpt },
-                  { value: 'deal', label: t.sell.dealOpt },
                   { value: 'donate', label: t.sell.donateOpt },
                 ]}
               />
             </div>
 
             {listingType !== 'donate' && (
-              <>
+              <div className="space-y-3">
                 <div>
-                  <label htmlFor="sell-pricetype" className="block text-xs font-semibold text-ink-primary">
-                    {t.sell.pricingOption}
+                  <label htmlFor="sell-price" className="block text-xs font-semibold text-ink-primary">
+                    {t.sell.priceBdt}
                   </label>
-                  <ScrollableSelect
-                    id="sell-pricetype"
-                    value={priceType}
-                    onValueChange={(val) =>
-                      setPriceType(val as 'fixed' | 'starting' | 'on_request')
-                    }
-                    className="mt-1"
-                    buttonClassName="min-h-[40px] bg-background text-sm"
-                    options={[
-                      { value: 'fixed', label: t.sell.fixedOpt },
-                      { value: 'starting', label: t.sell.startingOpt },
-                      { value: 'on_request', label: t.sell.onRequestOpt },
-                    ]}
+                  <input
+                    id="sell-price"
+                    type="number"
+                    min={0}
+                    required
+                    placeholder="4500"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
                   />
                 </div>
-
-                {priceType !== 'on_request' && (
-                  <div className="space-y-3">
-                    <div>
-                      <label htmlFor="sell-price" className="block text-xs font-semibold text-ink-primary">
-                        {t.sell.priceBdt}
-                      </label>
-                      <input
-                        id="sell-price"
-                        type="number"
-                        min={0}
-                        required
-                        placeholder="4500"
-                        value={price}
-                        onChange={(e) => setPrice(e.target.value)}
-                        className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="sell-discount" className="block text-xs font-semibold text-ink-primary">
-                        {lang === 'bn' ? 'ডিসকাউন্ট (ঐচ্ছিক)' : 'Discount (Optional)'}
-                      </label>
-                      <div className="mt-1 flex items-center gap-2">
-                        <input
-                          id="sell-discount"
-                          type="number"
-                          min={0}
-                          max={discountType === 'percent' ? 99 : undefined}
-                          placeholder={discountType === 'percent' ? '15' : '200'}
-                          value={discountValue}
-                          onChange={(e) => setDiscountValue(e.target.value)}
-                          className="min-h-[40px] w-full flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                        />
-                        <ScrollableSelect
-                          ariaLabel="Discount type"
-                          value={discountType}
-                          onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
-                          className="w-32 shrink-0"
-                          buttonClassName="min-h-[40px] bg-background text-xs font-semibold"
-                          options={[
-                            { value: 'percent', label: lang === 'bn' ? '% শতাংশ' : '% Percent' },
-                            { value: 'fixed', label: lang === 'bn' ? '৳ টাকা' : '৳ Fixed Taka' },
-                          ]}
-                        />
-                      </div>
-                    </div>
+                <div>
+                  <label htmlFor="sell-discount" className="block text-xs font-semibold text-ink-primary">
+                    {lang === 'bn' ? 'ডিসকাউন্ট (ঐচ্ছিক)' : 'Discount (Optional)'}
+                  </label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      id="sell-discount"
+                      type="number"
+                      min={0}
+                      max={discountType === 'percent' ? 99 : undefined}
+                      placeholder={discountType === 'percent' ? '15' : '200'}
+                      value={discountValue}
+                      onChange={(e) => setDiscountValue(e.target.value)}
+                      className="min-h-[40px] w-full flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                    />
+                    <ScrollableSelect
+                      ariaLabel="Discount type"
+                      value={discountType}
+                      onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
+                      className="w-32 shrink-0"
+                      buttonClassName="min-h-[40px] bg-background text-xs font-semibold"
+                      options={[
+                        { value: 'percent', label: lang === 'bn' ? '% শতাংশ' : '% Percent' },
+                        { value: 'fixed', label: lang === 'bn' ? '৳ টাকা' : '৳ Fixed Taka' },
+                      ]}
+                    />
                   </div>
-                )}
-              </>
+                </div>
+              </div>
             )}
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="sell-avail" className="block text-xs font-semibold text-ink-primary">
-                  {t.sell.availabilityLabel}
-                </label>
-                <ScrollableSelect
-                  id="sell-avail"
-                  value={availability}
-                  onValueChange={(val) =>
-                    setAvailability(val as 'in_stock' | 'made_to_order')
-                  }
-                  className="mt-1"
-                  buttonClassName="min-h-[40px] bg-background px-2.5 text-sm"
-                  options={[
-                    { value: 'in_stock', label: t.sell.inStockOpt },
-                    { value: 'made_to_order', label: t.sell.madeToOrderOpt },
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="sell-qty" className="block text-xs font-semibold text-ink-primary">
-                  {t.sell.quantityLabel}
-                </label>
-                <input
-                  id="sell-qty"
-                  type="number"
-                  min={1}
-                  value={inventoryQuantity}
-                  onChange={(e) => setInventoryQuantity(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-2.5 text-sm focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-            </div>
 
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
               <input

@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import { ArrowUpRight, MapPin, User } from 'lucide-react';
+import { MOTION_EASE } from '@/components/MotionPrimitives';
 import { ProductItem } from '@/types/marketplace';
-import { formatBdtPrice, resolveAssetUrl } from '@/lib/api';
+import { formatBdtPrice, getDiscountedPrice, resolveAssetUrl } from '@/lib/api';
 import { trackEvent } from '@/lib/tracker';
 import { localizeDistrict, useLanguage } from '@/lib/i18n';
 
@@ -67,11 +69,25 @@ export function ProductCard({
   };
 
   const isFree = product.listingType === 'donate' || product.price === 0;
+  const discountInfo = !isFree
+    ? getDiscountedPrice(
+        product.price,
+        product.discountType,
+        product.discountValue,
+        product.discountPercent
+      )
+    : { hasDiscount: false, finalPrice: 0, originalPrice: null, badgeLabel: '' };
+  const hasDiscount = discountInfo.hasDiscount;
+  const discountLabel = discountInfo.badgeLabel;
   const priceDisplay = isFree
     ? t.card.giveForFree
     : product.priceType === 'on_request'
     ? t.card.priceOnRequest
-    : formatBdtPrice(product.price, product.priceType, lang);
+    : formatBdtPrice(discountInfo.finalPrice, product.priceType, lang);
+  const originalPriceDisplay =
+    hasDiscount && discountInfo.originalPrice !== null
+      ? formatBdtPrice(discountInfo.originalPrice, 'fixed', lang)
+      : null;
   const displayTitle = lang === 'bn' && product.titleBn ? product.titleBn : product.title;
 
   const sellerDisplayName =
@@ -80,9 +96,13 @@ export function ProductCard({
       : product.sellerInfo?.name || product.vendorId?.businessName || t.card.communitySeller;
 
   return (
-    <article
-      style={{ '--stagger': index % 8 } as React.CSSProperties}
-      className="reveal-stagger card-lift group flex flex-col overflow-hidden rounded border border-border bg-surface hover:border-brand-secondary"
+    <motion.article
+      initial={{ opacity: 0, y: 14 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.38, delay: Math.min((index % 8) * 0.04, 0.28), ease: MOTION_EASE }}
+      whileHover={{ y: -4 }}
+      className="group flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm transition-shadow hover:border-brand-secondary/70 hover:shadow-md"
     >
       <Link
         href={`/products/${product.slug}`}
@@ -98,7 +118,13 @@ export function ProductCard({
             (e.currentTarget as HTMLImageElement).src = '/images/product-placeholder.svg';
           }}
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+
+        {hasDiscount && (
+          <span className="absolute left-2.5 top-2.5 inline-flex items-center rounded bg-amber-500 px-2 py-0.5 text-[11px] font-extrabold tracking-tight text-white shadow-sm">
+            {discountLabel}
+          </span>
+        )}
 
         <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex translate-y-2 items-center gap-1 rounded bg-surface px-2.5 py-1 text-[11px] font-semibold text-brand-primary opacity-0 shadow-md transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           {t.card.viewDetails}
@@ -122,7 +148,7 @@ export function ProductCard({
 
         <div className="mt-3.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
               <span
                 className={`text-base font-extrabold tabular-nums ${
                   isFree ? 'text-purple-700' : 'text-brand-primary'
@@ -130,15 +156,11 @@ export function ProductCard({
               >
                 {priceDisplay}
               </span>
-              {!isFree &&
-                ((product.discountType === 'fixed' && Number(product.discountValue) > 0) ||
-                  Number(product.discountPercent) > 0) && (
-                  <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                    {product.discountType === 'fixed' && Number(product.discountValue) > 0
-                      ? `-৳${product.discountValue}`
-                      : `-${product.discountPercent}%`}
-                  </span>
-                )}
+              {originalPriceDisplay && (
+                <span className="text-xs font-medium tabular-nums text-ink-secondary/75 line-through">
+                  {originalPriceDisplay}
+                </span>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {product.listingType === 'donate' && <CsrDonateBadge />}
@@ -162,7 +184,7 @@ export function ProductCard({
           </div>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }
 

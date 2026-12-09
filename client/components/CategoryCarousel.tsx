@@ -59,9 +59,12 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
       onMouseLeave={() => setPaused(false)}
     >
       <div className="mb-5 flex items-center justify-between">
-        <h2 id="categories-heading" className="text-xl font-bold text-ink-primary">
-          {t.home.categories}
-        </h2>
+        <div>
+          <h2 id="categories-heading" className="text-xl font-extrabold tracking-tight text-ink-primary">
+            {t.home.categories}
+          </h2>
+          <p className="text-xs text-ink-secondary">{t.home.categoriesSub}</p>
+        </div>
 
         {showControls && (
           <div className="flex items-center gap-1.5">

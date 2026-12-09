@@ -34,6 +34,38 @@ export function formatBdtPrice(
   return `৳${formatted}`;
 }
 
+export function getDiscountedPrice(
+  price?: number | null,
+  discountType?: 'percent' | 'fixed',
+  discountValue?: number | null,
+  discountPercent?: number | null
+): { hasDiscount: boolean; finalPrice: number | null; originalPrice: number | null; badgeLabel: string } {
+  if (price === null || price === undefined || price <= 0) {
+    return { hasDiscount: false, finalPrice: price ?? null, originalPrice: null, badgeLabel: '' };
+  }
+  if (discountType === 'fixed' && Number(discountValue) > 0) {
+    const off = Number(discountValue);
+    const finalPrice = Math.max(0, Math.round(price - off));
+    return {
+      hasDiscount: finalPrice < price,
+      finalPrice,
+      originalPrice: price,
+      badgeLabel: `-৳${new Intl.NumberFormat('en-BD', { maximumFractionDigits: 0 }).format(off)}`,
+    };
+  }
+  const pct = Number(discountPercent) > 0 ? Number(discountPercent) : discountType !== 'fixed' && Number(discountValue) > 0 ? Number(discountValue) : 0;
+  if (pct > 0) {
+    const finalPrice = Math.max(0, Math.round(price - (price * pct) / 100));
+    return {
+      hasDiscount: finalPrice < price,
+      finalPrice,
+      originalPrice: price,
+      badgeLabel: `-${pct}%`,
+    };
+  }
+  return { hasDiscount: false, finalPrice: price, originalPrice: null, badgeLabel: '' };
+}
+
 export function getAvailabilityLabel(
   status: string,
   lang: 'bn' | 'en' = 'en'

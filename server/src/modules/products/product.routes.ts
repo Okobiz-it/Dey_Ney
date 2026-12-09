@@ -143,49 +143,75 @@ router.get(
     const baseFilter = activePublicFilter();
     const now = new Date();
 
-    const [featuredProducts, latestProducts, popularProducts, categories, popularVendors, promotions] =
-      await Promise.all([
-        ProductModel.find({ ...baseFilter, isFeatured: true })
-          .populate('categoryId', 'name nameBn slug')
-          .populate('vendorId', 'businessName slug district')
-          .sort({ publishedAt: -1 })
-          .limit(8)
-          .lean(),
-        ProductModel.find(baseFilter)
-          .populate('categoryId', 'name nameBn slug')
-          .populate('vendorId', 'businessName slug district')
-          .sort({ publishedAt: -1, createdAt: -1 })
-          .limit(10)
-          .lean(),
-        ProductModel.find(baseFilter)
-          .populate('categoryId', 'name nameBn slug')
-          .populate('vendorId', 'businessName slug district')
-          .sort({ popularityScore: -1, viewCount: -1 })
-          .limit(10)
-          .lean(),
-        CategoryModel.find({ isActive: true, parentId: null })
-          .sort({ isFeatured: -1, displayOrder: 1 })
-          .limit(12)
-          .lean(),
-        VendorProfileModel.find({ status: 'active' })
-          .select('businessName slug district area logoUrl isPopular approvedProductCount')
-          .sort({ isPopular: -1, approvedProductCount: -1 })
-          .limit(8)
-          .lean(),
-        PromotionModel.find({
-          isActive: true,
-          $or: [{ startsAt: null }, { startsAt: { $lte: now } }],
-        })
-          .sort({ displayOrder: 1 })
-          .limit(6)
-          .lean(),
-      ]);
+    const [
+      featuredProducts,
+      latestProducts,
+      greatDealsProducts,
+      popularProducts,
+      categories,
+      popularVendors,
+      promotions,
+    ] = await Promise.all([
+      ProductModel.find({ ...baseFilter, isFeatured: true })
+        .populate('categoryId', 'name nameBn slug')
+        .populate('vendorId', 'businessName slug district')
+        .sort({ publishedAt: -1 })
+        .limit(8)
+        .lean(),
+      ProductModel.find(baseFilter)
+        .populate('categoryId', 'name nameBn slug')
+        .populate('vendorId', 'businessName slug district')
+        .sort({ publishedAt: -1, createdAt: -1 })
+        .limit(8)
+        .lean(),
+      ProductModel.find({
+        ...baseFilter,
+        listingType: { $ne: 'donate' },
+        $and: [
+          ...(Array.isArray(baseFilter.$and) ? baseFilter.$and : []),
+          {
+            $or: [
+              { discountPercent: { $gt: 0 } },
+              { discountValue: { $gt: 0 } },
+            ],
+          },
+        ],
+      })
+        .populate('categoryId', 'name nameBn slug')
+        .populate('vendorId', 'businessName slug district')
+        .sort({ discountPercent: -1, discountValue: -1, publishedAt: -1 })
+        .limit(8)
+        .lean(),
+      ProductModel.find(baseFilter)
+        .populate('categoryId', 'name nameBn slug')
+        .populate('vendorId', 'businessName slug district')
+        .sort({ popularityScore: -1, viewCount: -1 })
+        .limit(8)
+        .lean(),
+      CategoryModel.find({ isActive: true, parentId: null })
+        .sort({ isFeatured: -1, displayOrder: 1 })
+        .limit(12)
+        .lean(),
+      VendorProfileModel.find({ status: 'active' })
+        .select('businessName slug district area logoUrl isPopular approvedProductCount')
+        .sort({ isPopular: -1, approvedProductCount: -1 })
+        .limit(8)
+        .lean(),
+      PromotionModel.find({
+        isActive: true,
+        $or: [{ startsAt: null }, { startsAt: { $lte: now } }],
+      })
+        .sort({ displayOrder: 1 })
+        .limit(6)
+        .lean(),
+    ]);
 
     return sendSuccess(
       res,
       {
         featuredProducts,
         latestProducts,
+        greatDealsProducts,
         popularProducts,
         categories,
         popularVendors,
@@ -304,7 +330,12 @@ router.get(
     const deliveryAvailable = req.query.deliveryAvailable === 'true';
     const minPrice = req.query.minPrice !== undefined && req.query.minPrice !== '' ? Number(req.query.minPrice) : null;
     const maxPrice = req.query.maxPrice !== undefined && req.query.maxPrice !== '' ? Number(req.query.maxPrice) : null;
-    const sortParam = typeof req.query.sort === 'string' ? req.query.sort : 'newest';
+    const sortParam =
+      typeof req.query.sort === 'string' && req.query.sort.trim()
+        ? req.query.sort.trim()
+        : listingType === 'deal'
+        ? 'discount'
+        : 'newest';
 
     if (categoryParam) {
       let cat = null;
@@ -350,13 +381,24 @@ router.get(
     }
 
     if (division && !district) {
-      const divDistricts = BD_DIVISIONS[division] || [];
+      const matchedDivKey = Object.keys(BD_DIVISIONS).find(
+        (k) => k.toLowerCase() === division.toLowerCase()
+      );
+      const divDistricts = matchedDivKey ? BD_DIVISIONS[matchedDivKey] : [];
       filter.$and = [
         ...((filter.$and as unknown[]) || []),
         {
           $or: [
             { locationDivision: new RegExp(`^${escapeRegex(division)}$`, 'i') },
-            ...(divDistricts.length > 0 ? [{ locationDistrict: { $in: divDistricts } }] : []),
+            ...(divDistricts.length > 0
+              ? [
+                  {
+                    locationDistrict: {
+                      $in: divDistricts.map((d) => new RegExp(`^${escapeRegex(d)}$`, 'i')),
+                    },
+                  },
+                ]
+              : []),
           ],
         },
       ];
@@ -379,18 +421,20 @@ router.get(
     }
 
     if (listingType === 'deal') {
+      filter.listingType = { $ne: 'donate' };
       filter.$and = [
         ...(Array.isArray(filter.$and) ? filter.$and : []),
         {
           $or: [
-            { listingType: 'deal' },
             { discountPercent: { $gt: 0 } },
             { discountValue: { $gt: 0 } },
           ],
         },
       ];
-    } else if (listingType && ['sell', 'donate'].includes(listingType)) {
-      filter.listingType = listingType;
+    } else if (listingType === 'sell') {
+      filter.listingType = { $in: ['sell', 'deal'] };
+    } else if (listingType === 'donate') {
+      filter.listingType = 'donate';
     }
 
     if (deliveryAvailable) {
@@ -426,6 +470,7 @@ router.get(
     let sortSpec: Record<string, 1 | -1> = { publishedAt: -1, createdAt: -1 };
     if (sortParam === 'price_asc') sortSpec = { price: 1, publishedAt: -1 };
     else if (sortParam === 'price_desc') sortSpec = { price: -1, publishedAt: -1 };
+    else if (sortParam === 'discount') sortSpec = { discountPercent: -1, discountValue: -1, publishedAt: -1 };
     else if (sortParam === 'popularity') sortSpec = { popularityScore: -1, viewCount: -1 };
     else if (sortParam === 'relevance' && q) sortSpec = { isFeatured: -1, popularityScore: -1, publishedAt: -1 };
 

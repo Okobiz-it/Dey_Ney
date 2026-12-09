@@ -1,15 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
   Filter,
+  Loader2,
   MapPin,
+  RotateCcw,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -30,6 +33,8 @@ interface CatalogBrowserProps {
   heading?: string;
   subheading?: string;
 }
+
+const PAGE_SIZE = 20;
 
 export function CatalogBrowser({
   basePath,
@@ -68,8 +73,9 @@ export function CatalogBrowser({
   );
   const [minPrice, setMinPrice] = useState(searchParams.get('minPrice') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
+  const [appliedMinPrice, setAppliedMinPrice] = useState(searchParams.get('minPrice') || '');
+  const [appliedMaxPrice, setAppliedMaxPrice] = useState(searchParams.get('maxPrice') || '');
   const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
-  const [page, setPage] = useState(Number(searchParams.get('page')) || 1);
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
@@ -77,15 +83,18 @@ export function CatalogBrowser({
   const [expandedCatIds, setExpandedCatIds] = useState<Record<string, boolean>>({});
 
   const [openSections, setOpenSections] = useState({
+    categories: true,
     price: true,
     seller: true,
-    condition: false,
     listingType: false,
+    condition: false,
     availability: false,
     pricing: false,
   });
 
   useEffect(() => {
+    const nextMin = searchParams.get('minPrice') || '';
+    const nextMax = searchParams.get('maxPrice') || '';
     setQ(searchParams.get('q') || '');
     setCategory(lockedCategory ? lockedCategory.slug : searchParams.get('category') || '');
     setDivision(searchParams.get('division') || '');
@@ -96,10 +105,11 @@ export function CatalogBrowser({
     setCondition(searchParams.get('condition') || '');
     setListingType(searchParams.get('listingType') || '');
     setDeliveryAvailable(searchParams.get('deliveryAvailable') === 'true');
-    setMinPrice(searchParams.get('minPrice') || '');
-    setMaxPrice(searchParams.get('maxPrice') || '');
+    setMinPrice(nextMin);
+    setMaxPrice(nextMax);
+    setAppliedMinPrice(nextMin);
+    setAppliedMaxPrice(nextMax);
     setSort(searchParams.get('sort') || 'newest');
-    setPage(Number(searchParams.get('page')) || 1);
   }, [searchParams, lockedCategory]);
 
   const categoriesQuery = useQuery({
@@ -111,30 +121,75 @@ export function CatalogBrowser({
 
   const effectiveCategory = lockedCategory ? lockedCategory.slug : category;
 
-  const queryString = new URLSearchParams({
-    ...(q ? { q } : {}),
-    ...(effectiveCategory ? { category: effectiveCategory } : {}),
-    ...(division ? { division } : {}),
-    ...(district ? { district } : {}),
-    ...(availability ? { availability } : {}),
-    ...(priceType ? { priceType } : {}),
-    ...(ownershipType ? { ownershipType } : {}),
-    ...(condition ? { condition } : {}),
-    ...(listingType ? { listingType } : {}),
-    ...(deliveryAvailable ? { deliveryAvailable: 'true' } : {}),
-    ...(minPrice ? { minPrice } : {}),
-    ...(maxPrice ? { maxPrice } : {}),
+  const baseFilterQuery = useMemo(() => {
+    const params = new URLSearchParams({
+      ...(q ? { q } : {}),
+      ...(effectiveCategory ? { category: effectiveCategory } : {}),
+      ...(division ? { division } : {}),
+      ...(district ? { district } : {}),
+      ...(availability ? { availability } : {}),
+      ...(priceType ? { priceType } : {}),
+      ...(ownershipType ? { ownershipType } : {}),
+      ...(condition ? { condition } : {}),
+      ...(listingType ? { listingType } : {}),
+      ...(deliveryAvailable ? { deliveryAvailable: 'true' } : {}),
+      ...(appliedMinPrice ? { minPrice: appliedMinPrice } : {}),
+      ...(appliedMaxPrice ? { maxPrice: appliedMaxPrice } : {}),
+      sort,
+      limit: String(PAGE_SIZE),
+    });
+    return params.toString();
+  }, [
+    q,
+    effectiveCategory,
+    division,
+    district,
+    availability,
+    priceType,
+    ownershipType,
+    condition,
+    listingType,
+    deliveryAvailable,
+    appliedMinPrice,
+    appliedMaxPrice,
     sort,
-    page: String(page),
-    limit: '20',
-  }).toString();
+  ]);
 
-  const productsQuery = useQuery({
-    queryKey: ['products', 'public', queryString],
-    queryFn: () => apiFetch<ProductItem[]>(`/products/public?${queryString}`),
+  const productsQuery = useInfiniteQuery({
+    queryKey: ['products', 'public', 'infinite', baseFilterQuery],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      apiFetch<ProductItem[]>(`/products/public?${baseFilterQuery}&page=${pageParam}`),
+    getNextPageParam: (lastPage) => {
+      const meta = lastPage.meta;
+      if (!meta || meta.page >= meta.totalPages) return undefined;
+      return meta.page + 1;
+    },
   });
 
+  const products = useMemo(() => {
+    const seen = new Set<string>();
+    const list: ProductItem[] = [];
+    for (const page of productsQuery.data?.pages || []) {
+      for (const item of page.data || []) {
+        if (!seen.has(item._id)) {
+          seen.add(item._id);
+          list.push(item);
+        }
+      }
+    }
+    return list;
+  }, [productsQuery.data]);
+
+  const firstMeta = productsQuery.data?.pages?.[0]?.meta;
+  const totalCount = firstMeta?.total ?? 0;
+
   const applyFiltersToUrl = (overrides: Record<string, string> = {}) => {
+    const nextMin = overrides.minPrice !== undefined ? overrides.minPrice : minPrice;
+    const nextMax = overrides.maxPrice !== undefined ? overrides.maxPrice : maxPrice;
+    setAppliedMinPrice(nextMin);
+    setAppliedMaxPrice(nextMax);
+
     const next = new URLSearchParams({
       ...(q ? { q } : {}),
       ...(!lockedCategory && category ? { category } : {}),
@@ -146,10 +201,9 @@ export function CatalogBrowser({
       ...(condition ? { condition } : {}),
       ...(listingType ? { listingType } : {}),
       ...(deliveryAvailable ? { deliveryAvailable: 'true' } : {}),
-      ...(minPrice ? { minPrice } : {}),
-      ...(maxPrice ? { maxPrice } : {}),
+      ...(nextMin ? { minPrice: nextMin } : {}),
+      ...(nextMax ? { maxPrice: nextMax } : {}),
       sort,
-      page: '1',
       ...overrides,
     });
     for (const [k, v] of Array.from(next.entries())) {
@@ -172,9 +226,17 @@ export function CatalogBrowser({
     setDeliveryAvailable(false);
     setMinPrice('');
     setMaxPrice('');
+    setAppliedMinPrice('');
+    setAppliedMaxPrice('');
     setSort('newest');
     router.push(basePath);
   };
+
+  const allCategories = categoriesQuery.data || [];
+  const topCategories = allCategories.filter((c) => !c.parentId);
+  const visibleCategories = showAllCats ? topCategories : topCategories.slice(0, 7);
+
+  const selectedCategoryObj = allCategories.find((c) => c.slug === category);
 
   const activeChips: { label: string; clear: () => void }[] = [];
   if (q) {
@@ -184,8 +246,13 @@ export function CatalogBrowser({
     });
   }
   if (!lockedCategory && category) {
+    const catName = selectedCategoryObj
+      ? lang === 'bn' && selectedCategoryObj.nameBn
+        ? selectedCategoryObj.nameBn
+        : selectedCategoryObj.name
+      : category;
     activeChips.push({
-      label: `${t.catalog.categories}: ${category}`,
+      label: `${t.catalog.categories}: ${catName}`,
       clear: () => applyFiltersToUrl({ category: '' }),
     });
   }
@@ -201,13 +268,13 @@ export function CatalogBrowser({
       clear: () => applyFiltersToUrl({ district: '' }),
     });
   }
-  if (minPrice || maxPrice) {
+  if (appliedMinPrice || appliedMaxPrice) {
     const label =
-      minPrice && maxPrice
-        ? `${t.catalog.priceBdt}: ৳${minPrice} - ৳${maxPrice}`
-        : minPrice
-        ? `${t.catalog.priceBdt}: ৳${minPrice}+`
-        : `${t.catalog.priceBdt}: ≤ ৳${maxPrice}`;
+      appliedMinPrice && appliedMaxPrice
+        ? `${t.catalog.priceBdt}: ৳${appliedMinPrice} - ৳${appliedMaxPrice}`
+        : appliedMinPrice
+        ? `${t.catalog.priceBdt}: ৳${appliedMinPrice}+`
+        : `${t.catalog.priceBdt}: ≤ ৳${appliedMaxPrice}`;
     activeChips.push({
       label,
       clear: () => {
@@ -276,10 +343,6 @@ export function CatalogBrowser({
     });
   }
 
-  const allCategories = categoriesQuery.data || [];
-  const topCategories = allCategories.filter((c) => !c.parentId);
-  const visibleCategories = showAllCats ? topCategories : topCategories.slice(0, 7);
-
   const toggleCatExpand = (id: string) => {
     setExpandedCatIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -289,579 +352,671 @@ export function CatalogBrowser({
   };
 
   const filterSidebar = (
-    <div className="space-y-3 text-sm">
-      {/* Categories box (Bikroy style) */}
-      <div className="overflow-hidden rounded border border-border bg-surface">
-        <div className="bg-brand-primary px-4 py-2.5 text-sm font-bold text-white">
-          {t.catalog.categories}
-        </div>
-        <div className="p-3.5">
-          {lockedCategory ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-bold text-brand-primary">
-                <span>{lang === 'bn' && lockedCategory.nameBn ? lockedCategory.nameBn : lockedCategory.name}</span>
-                <Link href="/products" className="font-medium text-ink-secondary hover:text-brand-primary hover:underline">
-                  {t.catalog.allCategories}
-                </Link>
-              </div>
-              {subcategories.length > 0 ? (
-                <ul className="mt-2 space-y-1.5 border-l-2 border-border pl-3">
-                  {subcategories.map((sub) => (
-                    <li key={sub._id} className="space-y-1">
-                      <Link
-                        href={`/categories/${sub.slug}`}
-                        className="block text-xs font-medium text-ink-secondary transition-colors hover:text-brand-primary"
-                      >
-                        {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
-                      </Link>
-                      {sub.children && sub.children.length > 0 && (
-                        <ul className="space-y-1 border-l border-border pl-2.5">
-                          {sub.children.map((child) => (
-                            <li key={child._id}>
-                              <Link
-                                href={`/categories/${child.slug}`}
-                                className="block text-[11px] text-ink-secondary/90 transition-colors hover:text-brand-primary"
-                              >
-                                {lang === 'bn' && child.nameBn ? child.nameBn : child.name}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="pt-1 text-xs text-ink-secondary">
-                  {lang === 'bn' && lockedCategory.nameBn ? lockedCategory.nameBn : lockedCategory.name}
-                </p>
-              )}
-            </div>
-          ) : (
-            <ul className="space-y-1.5">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCategory('');
-                    applyFiltersToUrl({ category: '' });
-                  }}
-                  className={`w-full rounded px-2 py-1 text-left text-xs transition-colors ${
-                    !category
-                      ? 'bg-emerald-50 font-bold text-brand-primary'
-                      : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
-                  }`}
-                >
-                  {t.catalog.allCategories}
-                </button>
-              </li>
-              {visibleCategories.map((c) => {
-                const subs = allCategories.filter((s) => String(s.parentId) === String(c._id));
-                const isCatActive =
-                  category === c.slug ||
-                  subs.some(
-                    (s) =>
-                      category === s.slug ||
-                      allCategories.some(
-                        (gc) => String(gc.parentId) === String(s._id) && category === gc.slug
-                      )
-                  );
-                const isExpanded = expandedCatIds[c._id] ?? isCatActive;
-
-                return (
-                  <li key={c._id} className="space-y-1">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCategory(c.slug);
-                          trackEvent({ eventType: 'filter_applied', categoryId: c.slug, sourceSection });
-                          applyFiltersToUrl({ category: c.slug });
-                        }}
-                        className={`flex-1 rounded px-2 py-1 text-left text-xs transition-colors ${
-                          category === c.slug
-                            ? 'bg-emerald-50 font-bold text-brand-primary'
-                            : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
-                        }`}
-                      >
-                        {lang === 'bn' && c.nameBn ? c.nameBn : c.name}
-                      </button>
-                      {subs.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => toggleCatExpand(c._id)}
-                          aria-label={isExpanded ? 'Collapse subcategories' : 'Expand subcategories'}
-                          className="rounded p-1 text-ink-secondary hover:bg-surface-warm hover:text-brand-primary"
-                        >
-                          {isExpanded ? (
-                            <ChevronUp className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      )}
-                    </div>
-
-                    {subs.length > 0 && isExpanded && (
-                      <ul className="ml-2.5 space-y-1 border-l border-border pl-2">
-                        {subs.map((sub) => {
-                          const childCats = allCategories.filter(
-                            (gc) => String(gc.parentId) === String(sub._id)
-                          );
-                          const isSubActive =
-                            category === sub.slug || childCats.some((gc) => category === gc.slug);
-                          const isSubExpanded = expandedCatIds[sub._id] ?? isSubActive;
-
-                          return (
-                            <li key={sub._id} className="space-y-1">
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setCategory(sub.slug);
-                                    trackEvent({
-                                      eventType: 'filter_applied',
-                                      categoryId: sub.slug,
-                                      sourceSection,
-                                    });
-                                    applyFiltersToUrl({ category: sub.slug });
-                                  }}
-                                  className={`flex-1 rounded px-2 py-0.5 text-left text-[11px] transition-colors ${
-                                    category === sub.slug
-                                      ? 'bg-emerald-50 font-bold text-brand-primary'
-                                      : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
-                                  }`}
-                                >
-                                  {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
-                                </button>
-                                {childCats.length > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleCatExpand(sub._id)}
-                                    aria-label={isSubExpanded ? 'Collapse child categories' : 'Expand child categories'}
-                                    className="rounded p-0.5 text-ink-secondary hover:bg-surface-warm hover:text-brand-primary"
-                                  >
-                                    {isSubExpanded ? (
-                                      <ChevronUp className="h-3 w-3" />
-                                    ) : (
-                                      <ChevronDown className="h-3 w-3" />
-                                    )}
-                                  </button>
-                                )}
-                              </div>
-
-                              {childCats.length > 0 && isSubExpanded && (
-                                <ul className="ml-2 space-y-0.5 border-l border-border pl-2">
-                                  {childCats.map((gc) => (
-                                    <li key={gc._id}>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setCategory(gc.slug);
-                                          trackEvent({
-                                            eventType: 'filter_applied',
-                                            categoryId: gc.slug,
-                                            sourceSection,
-                                          });
-                                          applyFiltersToUrl({ category: gc.slug });
-                                        }}
-                                        className={`w-full rounded px-2 py-0.5 text-left text-[11px] transition-colors ${
-                                          category === gc.slug
-                                            ? 'bg-emerald-50 font-bold text-brand-primary'
-                                            : 'text-ink-secondary/90 hover:bg-surface-warm hover:text-ink-primary'
-                                        }`}
-                                      >
-                                        {lang === 'bn' && gc.nameBn ? gc.nameBn : gc.name}
-                                      </button>
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })}
-              {topCategories.length > 7 && (
-                <li className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllCats((v) => !v)}
-                    className="px-2 text-xs font-semibold text-brand-primary hover:underline"
-                  >
-                    {showAllCats ? t.catalog.showLess : `${t.catalog.showAllPrefix} (${topCategories.length})`}
-                  </button>
-                </li>
-              )}
-            </ul>
+    <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
+      {/* Cohesive Filter Panel Header */}
+      <div className="flex items-center justify-between border-b border-border bg-brand-primary px-4 py-3 text-white">
+        <span className="inline-flex items-center gap-2 text-sm font-bold">
+          <Filter className="h-4 w-4 text-amber-300" aria-hidden="true" />
+          {t.catalog.filters}
+          {activeChips.length > 0 && (
+            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#131C1A]">
+              {activeChips.length}
+            </span>
           )}
-        </div>
-      </div>
-
-      {/* Location selector card (Bikroy style) */}
-      <div className="rounded border border-border bg-surface p-3.5">
-        <button
-          type="button"
-          onClick={() => setLocationModalOpen(true)}
-          className="flex w-full items-center justify-between text-left"
-        >
-          <div>
-            <p className="text-xs font-bold text-ink-primary">{t.catalog.location}</p>
-            <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
-              <MapPin className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-              {division && district
-                ? `${localizeDivision(division, lang)} → ${localizeDistrict(district, lang)}`
-                : (district ? localizeDistrict(district, lang) : '') ||
-                  (division ? localizeDivision(division, lang) : '') ||
-                  t.nav.allBangladesh}
-            </p>
-          </div>
-          <ChevronRight className="h-4 w-4 text-ink-secondary" aria-hidden="true" />
-        </button>
-        {(division || district) && (
+        </span>
+        {activeChips.length > 0 && (
           <button
             type="button"
-            onClick={() => {
-              setDivision('');
-              setDistrict('');
-              applyFiltersToUrl({ division: '', district: '' });
-            }}
-            className="mt-2 text-[11px] font-semibold text-brand-primary hover:underline"
+            onClick={clearAllFilters}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-100 hover:text-white hover:underline"
           >
-            {t.catalog.clearLocation}
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            {t.catalog.clearAll}
           </button>
         )}
       </div>
 
-      {/* Price, BDT card */}
-      <div className="rounded border border-border bg-surface p-3.5">
-        <button
-          type="button"
-          onClick={() => toggleSection('price')}
-          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
-        >
-          <span>{t.catalog.priceBdt}</span>
-          {openSections.price ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
+      <div className="divide-y divide-border text-sm">
+        {/* Categories */}
+        <div className="p-4">
+          <button
+            type="button"
+            onClick={() => toggleSection('categories')}
+            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+          >
+            <span>{t.catalog.categories}</span>
+            {openSections.categories ? (
+              <ChevronUp className="h-4 w-4 text-ink-secondary" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-ink-secondary" />
+            )}
+          </button>
 
-        {openSections.price && (
-          <div className="mt-3 space-y-3">
-            <div className="flex items-center gap-1.5">
-              <input
-                type="number"
-                min={0}
-                aria-label="Minimum price in BDT"
-                placeholder={t.catalog.minPlaceholder}
-                value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
-                className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
-              />
-              <span className="text-xs text-ink-secondary">-</span>
-              <input
-                type="number"
-                min={0}
-                aria-label="Maximum price in BDT"
-                placeholder={t.catalog.maxPlaceholder}
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              {pricePresets.map((preset) => {
-                const checked = minPrice === preset.min && maxPrice === preset.max;
-                return (
-                  <label
-                    key={preset.id}
-                    className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
-                  >
-                    <input
-                      type="radio"
-                      name="price-preset"
-                      checked={checked}
-                      onChange={() => {
-                        setMinPrice(preset.min);
-                        setMaxPrice(preset.max);
+          {openSections.categories && (
+            <div className="mt-3">
+              {lockedCategory ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-bold text-brand-primary">
+                    <span>
+                      {lang === 'bn' && lockedCategory.nameBn
+                        ? lockedCategory.nameBn
+                        : lockedCategory.name}
+                    </span>
+                    <Link
+                      href="/products"
+                      className="font-medium text-ink-secondary hover:text-brand-primary hover:underline"
+                    >
+                      {t.catalog.allCategories}
+                    </Link>
+                  </div>
+                  {subcategories.length > 0 ? (
+                    <ul className="mt-2 space-y-1.5 border-l-2 border-border pl-3">
+                      {subcategories.map((sub) => (
+                        <li key={sub._id} className="space-y-1">
+                          <Link
+                            href={`/categories/${sub.slug}`}
+                            className="block text-xs font-medium text-ink-secondary transition-colors hover:text-brand-primary"
+                          >
+                            {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
+                          </Link>
+                          {sub.children && sub.children.length > 0 && (
+                            <ul className="space-y-1 border-l border-border pl-2.5">
+                              {sub.children.map((child) => (
+                                <li key={child._id}>
+                                  <Link
+                                    href={`/categories/${child.slug}`}
+                                    className="block text-[11px] text-ink-secondary/90 transition-colors hover:text-brand-primary"
+                                  >
+                                    {lang === 'bn' && child.nameBn ? child.nameBn : child.name}
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="pt-1 text-xs text-ink-secondary">
+                      {lang === 'bn' && lockedCategory.nameBn
+                        ? lockedCategory.nameBn
+                        : lockedCategory.name}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <ul className="space-y-1">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategory('');
                         setMobileFiltersOpen(false);
-                        applyFiltersToUrl({ minPrice: preset.min, maxPrice: preset.max });
+                        applyFiltersToUrl({ category: '' });
                       }}
-                      className="h-3.5 w-3.5 accent-brand-primary"
-                    />
-                    <span>{preset.label}</span>
-                  </label>
-                );
-              })}
-            </div>
+                      className={`w-full rounded px-2.5 py-1.5 text-left text-xs transition-colors ${
+                        !category
+                          ? 'bg-emerald-50 font-bold text-brand-primary'
+                          : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
+                      }`}
+                    >
+                      {t.catalog.allCategories}
+                    </button>
+                  </li>
+                  {visibleCategories.map((c) => {
+                    const subs = allCategories.filter((s) => String(s.parentId) === String(c._id));
+                    const isCatActive =
+                      category === c.slug ||
+                      subs.some(
+                        (s) =>
+                          category === s.slug ||
+                          allCategories.some(
+                            (gc) => String(gc.parentId) === String(s._id) && category === gc.slug
+                          )
+                      );
+                    const isExpanded = expandedCatIds[c._id] ?? isCatActive;
 
-            <div className="flex items-center justify-between border-t border-border pt-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMinPrice('');
-                  setMaxPrice('');
-                  applyFiltersToUrl({ minPrice: '', maxPrice: '' });
-                }}
-                className="text-[11px] font-bold uppercase tracking-wide text-ink-secondary hover:text-ink-primary"
-              >
-                {t.catalog.clear}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
+                    return (
+                      <li key={c._id} className="space-y-1">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCategory(c.slug);
+                              setMobileFiltersOpen(false);
+                              trackEvent({
+                                eventType: 'filter_applied',
+                                categoryId: c.slug,
+                                sourceSection,
+                              });
+                              applyFiltersToUrl({ category: c.slug });
+                            }}
+                            className={`flex-1 rounded px-2.5 py-1.5 text-left text-xs transition-colors ${
+                              category === c.slug
+                                ? 'bg-emerald-50 font-bold text-brand-primary'
+                                : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
+                            }`}
+                          >
+                            {lang === 'bn' && c.nameBn ? c.nameBn : c.name}
+                          </button>
+                          {subs.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => toggleCatExpand(c._id)}
+                              aria-label={isExpanded ? 'Collapse subcategories' : 'Expand subcategories'}
+                              className="rounded p-1 text-ink-secondary hover:bg-surface-warm hover:text-brand-primary"
+                            >
+                              {isExpanded ? (
+                                <ChevronUp className="h-3.5 w-3.5" />
+                              ) : (
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+
+                        {subs.length > 0 && isExpanded && (
+                          <ul className="ml-2.5 space-y-1 border-l border-border pl-2">
+                            {subs.map((sub) => {
+                              const childCats = allCategories.filter(
+                                (gc) => String(gc.parentId) === String(sub._id)
+                              );
+                              const isSubActive =
+                                category === sub.slug || childCats.some((gc) => category === gc.slug);
+                              const isSubExpanded = expandedCatIds[sub._id] ?? isSubActive;
+
+                              return (
+                                <li key={sub._id} className="space-y-1">
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setCategory(sub.slug);
+                                        setMobileFiltersOpen(false);
+                                        trackEvent({
+                                          eventType: 'filter_applied',
+                                          categoryId: sub.slug,
+                                          sourceSection,
+                                        });
+                                        applyFiltersToUrl({ category: sub.slug });
+                                      }}
+                                      className={`flex-1 rounded px-2 py-1 text-left text-[11px] transition-colors ${
+                                        category === sub.slug
+                                          ? 'bg-emerald-50 font-bold text-brand-primary'
+                                          : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
+                                      }`}
+                                    >
+                                      {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
+                                    </button>
+                                    {childCats.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleCatExpand(sub._id)}
+                                        aria-label={
+                                          isSubExpanded
+                                            ? 'Collapse child categories'
+                                            : 'Expand child categories'
+                                        }
+                                        className="rounded p-0.5 text-ink-secondary hover:bg-surface-warm hover:text-brand-primary"
+                                      >
+                                        {isSubExpanded ? (
+                                          <ChevronUp className="h-3 w-3" />
+                                        ) : (
+                                          <ChevronDown className="h-3 w-3" />
+                                        )}
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  {childCats.length > 0 && isSubExpanded && (
+                                    <ul className="ml-2 space-y-0.5 border-l border-border pl-2">
+                                      {childCats.map((gc) => (
+                                        <li key={gc._id}>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setCategory(gc.slug);
+                                              setMobileFiltersOpen(false);
+                                              trackEvent({
+                                                eventType: 'filter_applied',
+                                                categoryId: gc.slug,
+                                                sourceSection,
+                                              });
+                                              applyFiltersToUrl({ category: gc.slug });
+                                            }}
+                                            className={`w-full rounded px-2 py-1 text-left text-[11px] transition-colors ${
+                                              category === gc.slug
+                                                ? 'bg-emerald-50 font-bold text-brand-primary'
+                                                : 'text-ink-secondary/90 hover:bg-surface-warm hover:text-ink-primary'
+                                            }`}
+                                          >
+                                            {lang === 'bn' && gc.nameBn ? gc.nameBn : gc.name}
+                                          </button>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
+                  {topCategories.length > 7 && (
+                    <li className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllCats((v) => !v)}
+                        className="px-2.5 text-xs font-semibold text-brand-primary hover:underline"
+                      >
+                        {showAllCats
+                          ? t.catalog.showLess
+                          : `${t.catalog.showAllPrefix} (${topCategories.length})`}
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Location */}
+        <div className="p-4">
+          <button
+            type="button"
+            onClick={() => setLocationModalOpen(true)}
+            className="flex w-full items-center justify-between rounded-md border border-border bg-background/70 px-3 py-2.5 text-left transition-colors hover:border-brand-primary"
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+                {t.catalog.location}
+              </p>
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs font-semibold text-ink-primary">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+                <span className="truncate">
+                  {division && district
+                    ? `${localizeDivision(division, lang)} → ${localizeDistrict(district, lang)}`
+                    : (district ? localizeDistrict(district, lang) : '') ||
+                      (division ? localizeDivision(division, lang) : '') ||
+                      t.nav.allBangladesh}
+                </span>
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-ink-secondary" aria-hidden="true" />
+          </button>
+          {(division || district) && (
+            <button
+              type="button"
+              onClick={() => {
+                setDivision('');
+                setDistrict('');
+                applyFiltersToUrl({ division: '', district: '' });
+              }}
+              className="mt-2 text-[11px] font-semibold text-brand-primary hover:underline"
+            >
+              {t.catalog.clearLocation}
+            </button>
+          )}
+        </div>
+
+        {/* Price Range */}
+        <div className="p-4">
+          <button
+            type="button"
+            onClick={() => toggleSection('price')}
+            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+          >
+            <span>{t.catalog.priceBdt}</span>
+            {openSections.price ? (
+              <ChevronUp className="h-4 w-4 text-ink-secondary" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-ink-secondary" />
+            )}
+          </button>
+
+          {openSections.price && (
+            <div className="mt-3 space-y-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
                   setMobileFiltersOpen(false);
-                  applyFiltersToUrl();
+                  applyFiltersToUrl({ minPrice, maxPrice });
                 }}
-                className="rounded bg-brand-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-brand-secondary"
+                className="space-y-2.5"
               >
-                {t.catalog.apply}
-              </button>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label="Minimum price in BDT"
+                    placeholder={t.catalog.minPlaceholder}
+                    value={minPrice}
+                    onChange={(e) => setMinPrice(e.target.value)}
+                    className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
+                  />
+                  <span className="text-xs text-ink-secondary">-</span>
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label="Maximum price in BDT"
+                    placeholder={t.catalog.maxPlaceholder}
+                    value={maxPrice}
+                    onChange={(e) => setMaxPrice(e.target.value)}
+                    className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMinPrice('');
+                      setMaxPrice('');
+                      applyFiltersToUrl({ minPrice: '', maxPrice: '' });
+                    }}
+                    className="text-[11px] font-bold uppercase tracking-wide text-ink-secondary hover:text-ink-primary"
+                  >
+                    {t.catalog.clear}
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded bg-brand-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-brand-secondary"
+                  >
+                    {t.catalog.apply}
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-1.5 border-t border-border pt-2.5">
+                {pricePresets.map((preset) => {
+                  const checked = appliedMinPrice === preset.min && appliedMaxPrice === preset.max;
+                  return (
+                    <label
+                      key={preset.id}
+                      className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
+                    >
+                      <input
+                        type="radio"
+                        name="price-preset"
+                        checked={checked}
+                        onChange={() => {
+                          setMinPrice(preset.min);
+                          setMaxPrice(preset.max);
+                          setMobileFiltersOpen(false);
+                          applyFiltersToUrl({ minPrice: preset.min, maxPrice: preset.max });
+                        }}
+                        className="h-3.5 w-3.5 accent-brand-primary"
+                      />
+                      <span className={checked ? 'font-semibold text-ink-primary' : ''}>
+                        {preset.label}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
 
-      {/* Seller Verification card */}
-      <div className="rounded border border-border bg-surface p-3.5">
-        <button
-          type="button"
-          onClick={() => toggleSection('seller')}
-          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
-        >
-          <span>{t.catalog.sellerType}</span>
-          {openSections.seller ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
+        {/* Seller Type */}
+        <div className="p-4">
+          <button
+            type="button"
+            onClick={() => toggleSection('seller')}
+            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+          >
+            <span>{t.catalog.sellerType}</span>
+            {openSections.seller ? (
+              <ChevronUp className="h-4 w-4 text-ink-secondary" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-ink-secondary" />
+            )}
+          </button>
 
-        {openSections.seller && (
-          <div className="mt-2.5 space-y-1.5">
-            {[
-              { value: '', label: t.catalog.allSellers },
-              { value: 'admin', label: t.catalog.official },
-              { value: 'vendor', label: t.catalog.communitySellers },
-            ].map((opt) => (
-              <label
-                key={opt.value || 'all'}
-                className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
-              >
-                <input
-                  type="radio"
-                  name="seller-type"
-                  checked={ownershipType === opt.value}
-                  onChange={() => {
-                    setOwnershipType(opt.value);
-                    setMobileFiltersOpen(false);
-                    applyFiltersToUrl({ ownershipType: opt.value });
-                  }}
-                  className="h-3.5 w-3.5 accent-brand-primary"
-                />
-                <span>{opt.label}</span>
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Listing Type card */}
-      <div className="rounded border border-border bg-surface p-3.5">
-        <button
-          type="button"
-          onClick={() => toggleSection('listingType')}
-          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
-        >
-          <span>{t.catalog.listingType}</span>
-          {openSections.listingType ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-
-        {openSections.listingType && (
-          <div className="mt-2.5 space-y-1.5">
-            {[
-              { value: '', label: t.catalog.allListings },
-              { value: 'sell', label: t.catalog.forSale },
-              { value: 'deal', label: t.catalog.greatDeals },
-              { value: 'donate', label: t.catalog.giveForFree },
-            ].map((opt) => (
-              <label
-                key={opt.value || 'all-lt'}
-                className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
-              >
-                <input
-                  type="radio"
-                  name="listing-type"
-                  checked={listingType === opt.value}
-                  onChange={() => {
-                    setListingType(opt.value);
-                    setMobileFiltersOpen(false);
-                    applyFiltersToUrl({ listingType: opt.value });
-                  }}
-                  className="h-3.5 w-3.5 accent-brand-primary"
-                />
-                <span>{opt.label}</span>
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Product Condition card */}
-      <div className="rounded border border-border bg-surface p-3.5">
-        <button
-          type="button"
-          onClick={() => toggleSection('condition')}
-          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
-        >
-          <span>{t.catalog.condition}</span>
-          {openSections.condition ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-
-        {openSections.condition && (
-          <div className="mt-2.5 space-y-1.5">
-            {[
-              { value: '', label: t.catalog.anyCondition },
-              { value: 'new', label: t.catalog.condNew },
-              { value: 'like_new', label: t.catalog.condLikeNew },
-              { value: 'good', label: t.catalog.condGood },
-              { value: 'fair', label: t.catalog.condFair },
-              { value: 'used', label: t.catalog.condUsed },
-            ].map((opt) => (
-              <label
-                key={opt.value || 'any-cond'}
-                className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
-              >
-                <input
-                  type="radio"
-                  name="condition-filter"
-                  checked={condition === opt.value}
-                  onChange={() => {
-                    setCondition(opt.value);
-                    setMobileFiltersOpen(false);
-                    applyFiltersToUrl({ condition: opt.value });
-                  }}
-                  className="h-3.5 w-3.5 accent-brand-primary"
-                />
-                <span>{opt.label}</span>
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Availability card */}
-      <div className="rounded border border-border bg-surface p-3.5">
-        <button
-          type="button"
-          onClick={() => toggleSection('availability')}
-          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
-        >
-          <span>{t.catalog.availability}</span>
-          {openSections.availability ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-
-        {openSections.availability && (
-          <div className="mt-2.5 space-y-1.5">
-            {[
-              { value: '', label: t.catalog.anyAvailability },
-              { value: 'in_stock', label: t.catalog.inStock },
-              { value: 'made_to_order', label: t.catalog.madeToOrder },
-              { value: 'out_of_stock', label: t.catalog.outOfStock },
-            ].map((opt) => (
-              <label
-                key={opt.value || 'any'}
-                className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
-              >
-                <input
-                  type="radio"
-                  name="availability-filter"
-                  checked={availability === opt.value}
-                  onChange={() => {
-                    setAvailability(opt.value);
-                    setMobileFiltersOpen(false);
-                    applyFiltersToUrl({ availability: opt.value });
-                  }}
-                  className="h-3.5 w-3.5 accent-brand-primary"
-                />
-                <span>{opt.label}</span>
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Pricing Type & Delivery */}
-      <div className="rounded border border-border bg-surface p-3.5">
-        <button
-          type="button"
-          onClick={() => toggleSection('pricing')}
-          className="flex w-full items-center justify-between text-xs font-bold text-ink-primary"
-        >
-          <span>{t.catalog.pricingDelivery}</span>
-          {openSections.pricing ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-
-        {openSections.pricing && (
-          <div className="mt-2.5 space-y-2">
-            <div className="space-y-1.5">
+          {openSections.seller && (
+            <div className="mt-2.5 space-y-1.5">
               {[
-                { value: '', label: t.catalog.allPricingTypes },
-                { value: 'fixed', label: t.catalog.fixedPricing },
-                { value: 'starting', label: t.catalog.startingPricing },
-                { value: 'on_request', label: t.catalog.onRequestPricing },
+                { value: '', label: t.catalog.allSellers },
+                { value: 'admin', label: t.catalog.official },
+                { value: 'vendor', label: t.catalog.communitySellers },
               ].map((opt) => (
                 <label
-                  key={opt.value || 'all-pt'}
-                  className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary hover:text-ink-primary"
+                  key={opt.value || 'all'}
+                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
                 >
                   <input
                     type="radio"
-                    name="pricetype-filter"
-                    checked={priceType === opt.value}
+                    name="seller-type"
+                    checked={ownershipType === opt.value}
                     onChange={() => {
-                      setPriceType(opt.value);
+                      setOwnershipType(opt.value);
                       setMobileFiltersOpen(false);
-                      applyFiltersToUrl({ priceType: opt.value });
+                      applyFiltersToUrl({ ownershipType: opt.value });
                     }}
                     className="h-3.5 w-3.5 accent-brand-primary"
                   />
-                  <span>{opt.label}</span>
+                  <span className={ownershipType === opt.value ? 'font-semibold text-ink-primary' : ''}>
+                    {opt.label}
+                  </span>
                 </label>
               ))}
             </div>
+          )}
+        </div>
 
-            <label className="flex cursor-pointer items-center gap-2 border-t border-border pt-2.5 text-xs font-medium text-ink-primary">
-              <input
-                type="checkbox"
-                checked={deliveryAvailable}
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  setDeliveryAvailable(checked);
-                  setMobileFiltersOpen(false);
-                  applyFiltersToUrl({ deliveryAvailable: checked ? 'true' : '' });
-                }}
-                className="h-3.5 w-3.5 rounded accent-brand-primary"
-              />
-              <span>{t.catalog.deliveryOnly}</span>
-            </label>
-          </div>
-        )}
+        {/* Listing Type (Collapsed by default) */}
+        <div className="p-4">
+          <button
+            type="button"
+            onClick={() => toggleSection('listingType')}
+            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              {t.catalog.listingType}
+              {listingType && <span className="h-1.5 w-1.5 rounded-full bg-brand-primary" />}
+            </span>
+            {openSections.listingType ? (
+              <ChevronUp className="h-4 w-4 text-ink-secondary" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-ink-secondary" />
+            )}
+          </button>
+
+          {openSections.listingType && (
+            <div className="mt-2.5 space-y-1.5">
+              {[
+                { value: '', label: t.catalog.allListings },
+                { value: 'sell', label: t.catalog.forSale },
+                { value: 'deal', label: t.catalog.greatDeals },
+                { value: 'donate', label: t.catalog.giveForFree },
+              ].map((opt) => (
+                <label
+                  key={opt.value || 'all-lt'}
+                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
+                >
+                  <input
+                    type="radio"
+                    name="listing-type"
+                    checked={listingType === opt.value}
+                    onChange={() => {
+                      setListingType(opt.value);
+                      setMobileFiltersOpen(false);
+                      applyFiltersToUrl({ listingType: opt.value });
+                    }}
+                    className="h-3.5 w-3.5 accent-brand-primary"
+                  />
+                  <span className={listingType === opt.value ? 'font-semibold text-ink-primary' : ''}>
+                    {opt.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Condition (Collapsed by default) */}
+        <div className="p-4">
+          <button
+            type="button"
+            onClick={() => toggleSection('condition')}
+            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              {t.catalog.condition}
+              {condition && <span className="h-1.5 w-1.5 rounded-full bg-brand-primary" />}
+            </span>
+            {openSections.condition ? (
+              <ChevronUp className="h-4 w-4 text-ink-secondary" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-ink-secondary" />
+            )}
+          </button>
+
+          {openSections.condition && (
+            <div className="mt-2.5 space-y-1.5">
+              {[
+                { value: '', label: t.catalog.anyCondition },
+                { value: 'new', label: t.catalog.condNew },
+                { value: 'like_new', label: t.catalog.condLikeNew },
+                { value: 'good', label: t.catalog.condGood },
+                { value: 'fair', label: t.catalog.condFair },
+                { value: 'used', label: t.catalog.condUsed },
+              ].map((opt) => (
+                <label
+                  key={opt.value || 'any-cond'}
+                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
+                >
+                  <input
+                    type="radio"
+                    name="condition-filter"
+                    checked={condition === opt.value}
+                    onChange={() => {
+                      setCondition(opt.value);
+                      setMobileFiltersOpen(false);
+                      applyFiltersToUrl({ condition: opt.value });
+                    }}
+                    className="h-3.5 w-3.5 accent-brand-primary"
+                  />
+                  <span className={condition === opt.value ? 'font-semibold text-ink-primary' : ''}>
+                    {opt.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Availability */}
+        <div className="p-4">
+          <button
+            type="button"
+            onClick={() => toggleSection('availability')}
+            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              {t.catalog.availability}
+              {availability && <span className="h-1.5 w-1.5 rounded-full bg-brand-primary" />}
+            </span>
+            {openSections.availability ? (
+              <ChevronUp className="h-4 w-4 text-ink-secondary" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-ink-secondary" />
+            )}
+          </button>
+
+          {openSections.availability && (
+            <div className="mt-2.5 space-y-1.5">
+              {[
+                { value: '', label: t.catalog.anyAvailability },
+                { value: 'in_stock', label: t.catalog.inStock },
+                { value: 'made_to_order', label: t.catalog.madeToOrder },
+                { value: 'out_of_stock', label: t.catalog.outOfStock },
+              ].map((opt) => (
+                <label
+                  key={opt.value || 'any'}
+                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
+                >
+                  <input
+                    type="radio"
+                    name="availability-filter"
+                    checked={availability === opt.value}
+                    onChange={() => {
+                      setAvailability(opt.value);
+                      setMobileFiltersOpen(false);
+                      applyFiltersToUrl({ availability: opt.value });
+                    }}
+                    className="h-3.5 w-3.5 accent-brand-primary"
+                  />
+                  <span className={availability === opt.value ? 'font-semibold text-ink-primary' : ''}>
+                    {opt.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Delivery */}
+        <div className="p-4">
+          <button
+            type="button"
+            onClick={() => toggleSection('pricing')}
+            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              {t.catalog.pricingDelivery}
+              {deliveryAvailable && (
+                <span className="h-1.5 w-1.5 rounded-full bg-brand-primary" />
+              )}
+            </span>
+            {openSections.pricing ? (
+              <ChevronUp className="h-4 w-4 text-ink-secondary" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-ink-secondary" />
+            )}
+          </button>
+
+          {openSections.pricing && (
+            <div className="mt-2.5">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-primary">
+                <input
+                  type="checkbox"
+                  checked={deliveryAvailable}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setDeliveryAvailable(checked);
+                    setMobileFiltersOpen(false);
+                    applyFiltersToUrl({ deliveryAvailable: checked ? 'true' : '' });
+                  }}
+                  className="h-3.5 w-3.5 rounded accent-brand-primary"
+                />
+                <span>{t.catalog.deliveryOnly}</span>
+              </label>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 
-  const meta = productsQuery.data?.meta;
-
   return (
     <div className="space-y-5">
       {/* Top results & sort bar */}
-      <div className="rounded border border-border bg-surface p-4">
+      <div className="rounded-lg border border-border bg-surface px-5 py-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            {heading && <h1 className="text-xl font-bold text-ink-primary sm:text-2xl">{heading}</h1>}
-            <p className="text-xs text-ink-secondary sm:text-sm">
+            {heading && (
+              <h1 className="text-xl font-extrabold tracking-tight text-ink-primary sm:text-2xl">
+                {heading}
+              </h1>
+            )}
+            <p className="mt-0.5 text-xs text-ink-secondary sm:text-sm">
               {subheading ? `${subheading} · ` : ''}
-              {meta
-                ? `${meta.total}${lang === 'bn' ? '' : ' '}${t.catalog.listingsAvailable}`
+              {firstMeta
+                ? `${totalCount}${lang === 'bn' ? '' : ' '}${t.catalog.listingsAvailable}`
                 : t.catalog.loadingListings}
             </p>
           </div>
@@ -874,6 +1029,11 @@ export function CatalogBrowser({
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
               {t.catalog.filters}
+              {activeChips.length > 0 && (
+                <span className="rounded-full bg-brand-primary px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {activeChips.length}
+                </span>
+              )}
             </button>
 
             <label htmlFor="catalog-sort" className="visually-hidden">
@@ -888,10 +1048,11 @@ export function CatalogBrowser({
                 trackEvent({ eventType: 'sort_changed', metadata: { sort: val } });
                 applyFiltersToUrl({ sort: val });
               }}
-              className="w-44 sm:w-48"
-              buttonClassName="min-h-[38px] bg-background text-xs font-medium sm:text-sm"
+              className="w-48 sm:w-52"
+              buttonClassName="min-h-[38px] bg-background text-xs font-semibold sm:text-sm"
               options={[
                 { value: 'newest', label: t.catalog.sortNewest },
+                { value: 'discount', label: t.catalog.sortDiscount },
                 { value: 'popularity', label: t.catalog.sortPopular },
                 { value: 'price_asc', label: t.catalog.sortPriceAsc },
                 { value: 'price_desc', label: t.catalog.sortPriceDesc },
@@ -908,7 +1069,7 @@ export function CatalogBrowser({
                 key={chip.label}
                 type="button"
                 onClick={chip.clear}
-                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-brand-primary hover:bg-emerald-100"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-brand-primary transition-colors hover:bg-emerald-100"
               >
                 {chip.label}
                 <X className="h-3 w-3" aria-hidden="true" />
@@ -925,9 +1086,9 @@ export function CatalogBrowser({
         )}
       </div>
 
-      {/* Main grid: Sidebar + Results */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <aside className="hidden lg:col-span-3 lg:block">{filterSidebar}</aside>
+      {/* Main grid: Cohesive Sticky Sidebar + Infinite Product Results */}
+      <div className="grid items-start gap-6 lg:grid-cols-12">
+        <aside className="hidden lg:sticky lg:top-20 lg:col-span-3 lg:block">{filterSidebar}</aside>
 
         <section className="lg:col-span-9" aria-label="Filtered products">
           {productsQuery.isLoading ? (
@@ -936,17 +1097,15 @@ export function CatalogBrowser({
                 <ProductCardSkeleton key={i} />
               ))}
             </div>
-          ) : (productsQuery.data?.data || []).length === 0 ? (
-            <div className="flex flex-col items-center rounded border border-border bg-surface p-10 text-center">
+          ) : products.length === 0 ? (
+            <div className="flex flex-col items-center rounded-lg border border-border bg-surface p-10 text-center shadow-sm">
               <EmptySearchIllustration className="h-28 w-28" />
               <p className="mt-4 text-base font-bold text-ink-primary">{t.catalog.noMatchesTitle}</p>
-              <p className="mt-1 max-w-md text-xs text-ink-secondary">
-                {t.catalog.noMatchesSub}
-              </p>
+              <p className="mt-1 max-w-md text-xs text-ink-secondary">{t.catalog.noMatchesSub}</p>
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="mt-4 rounded bg-brand-primary px-5 py-2 text-xs font-semibold text-white hover:bg-brand-secondary"
+                className="mt-4 rounded-md bg-brand-primary px-5 py-2 text-xs font-bold text-white hover:bg-brand-secondary"
               >
                 {t.catalog.resetFilters}
               </button>
@@ -954,34 +1113,42 @@ export function CatalogBrowser({
           ) : (
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {(productsQuery.data?.data || []).map((product) => (
-                  <ProductCard key={product._id} product={product} sourceSection={sourceSection} />
+                {products.map((product, idx) => (
+                  <ProductCard
+                    key={product._id}
+                    product={product}
+                    index={idx}
+                    sourceSection={sourceSection}
+                  />
                 ))}
               </div>
 
-              {meta && meta.totalPages > 1 && (
-                <nav aria-label="Pagination" className="mt-6 flex items-center justify-center gap-2">
-                  <button
+              {/* Clean Load More / End of List Footer */}
+              <div className="mt-8 flex flex-col items-center justify-center py-2">
+                {productsQuery.hasNextPage ? (
+                  <motion.button
                     type="button"
-                    disabled={page <= 1}
-                    onClick={() => applyFiltersToUrl({ page: String(page - 1) })}
-                    className="min-h-[38px] rounded border border-border bg-surface px-4 text-xs font-medium disabled:opacity-40"
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.98 }}
+                    disabled={productsQuery.isFetchingNextPage}
+                    onClick={() => void productsQuery.fetchNextPage()}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-brand-primary px-8 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary hover:shadow-md disabled:opacity-60"
                   >
-                    {t.catalog.prev}
-                  </button>
-                  <span className="px-3 text-xs text-ink-secondary">
-                    {t.catalog.pageLabel} {meta.page} {t.catalog.ofLabel} {meta.totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={page >= meta.totalPages}
-                    onClick={() => applyFiltersToUrl({ page: String(page + 1) })}
-                    className="min-h-[38px] rounded border border-border bg-surface px-4 text-xs font-medium disabled:opacity-40"
-                  >
-                    {t.catalog.next}
-                  </button>
-                </nav>
-              )}
+                    {productsQuery.isFetchingNextPage && (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    )}
+                    {productsQuery.isFetchingNextPage ? t.catalog.loadingMore : t.catalog.loadMore}
+                  </motion.button>
+                ) : (
+                  <div className="flex w-full items-center gap-4">
+                    <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                    <span className="text-xs font-medium text-ink-secondary">
+                      {t.catalog.endOfResults}
+                    </span>
+                    <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                  </div>
+                )}
+              </div>
             </>
           )}
         </section>

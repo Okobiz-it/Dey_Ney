@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 interface HomepageData {
   featuredProducts: ProductItem[];
   latestProducts: ProductItem[];
+  greatDealsProducts: ProductItem[];
   popularProducts: ProductItem[];
   categories: CategoryItem[];
 }
@@ -27,8 +28,9 @@ export default async function HomePage() {
 
   return (
     <HomePageClient
-      featuredProducts={data?.featuredProducts || []}
       latestProducts={data?.latestProducts || []}
+      featuredProducts={data?.featuredProducts || []}
+      greatDealsProducts={data?.greatDealsProducts || []}
       categories={data?.categories || []}
     />
   );

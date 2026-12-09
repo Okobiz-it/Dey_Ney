@@ -60,9 +60,6 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     initialProduct?.subcategoryId?._id || initialProduct?.subcategoryId || ''
   );
   const [childCategoryId, setChildCategoryId] = useState('');
-  const [priceType, setPriceType] = useState<'fixed' | 'starting' | 'on_request'>(
-    initialProduct?.priceType || 'fixed'
-  );
   const [price, setPrice] = useState(
     initialProduct?.price !== null && initialProduct?.price !== undefined
       ? String(initialProduct.price)
@@ -92,8 +89,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const [condition, setCondition] = useState<'new' | 'like_new' | 'good' | 'fair' | 'used'>(
     initialProduct?.condition || 'new'
   );
-  const [listingType, setListingType] = useState<'sell' | 'deal' | 'donate'>(
-    initialProduct?.listingType || 'sell'
+  const [listingType, setListingType] = useState<'sell' | 'donate'>(
+    initialProduct?.listingType === 'donate' ? 'donate' : 'sell'
   );
   const [deliveryAvailable, setDeliveryAvailable] = useState(
     initialProduct?.deliveryAvailable ?? true
@@ -213,15 +210,15 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       subcategoryId: childCategoryId || subcategoryId || null,
       condition,
       listingType,
-      priceType: listingType === 'donate' ? 'fixed' : priceType,
-      price: listingType === 'donate' ? 0 : priceType === 'on_request' ? null : Number(price),
-      discountType: listingType === 'donate' || priceType === 'on_request' ? 'percent' : discountType,
+      priceType: 'fixed',
+      price: listingType === 'donate' ? 0 : Number(price),
+      discountType: listingType === 'donate' ? 'percent' : discountType,
       discountValue:
-        listingType === 'donate' || priceType === 'on_request' || !discountValue
+        listingType === 'donate' || !discountValue
           ? 0
           : Math.max(0, Number(discountValue)),
       discountPercent:
-        listingType === 'donate' || priceType === 'on_request' || !discountValue
+        listingType === 'donate' || !discountValue
           ? 0
           : discountType === 'percent'
           ? Math.min(99, Math.max(0, Number(discountValue)))
@@ -520,18 +517,17 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   id="prod-listingtype"
                   value={listingType}
                   onValueChange={(val) => {
-                    const nextVal = val as 'sell' | 'deal' | 'donate';
+                    const nextVal = val as 'sell' | 'donate';
                     setListingType(nextVal);
                     if (nextVal === 'donate') {
-                      setPriceType('fixed');
                       setPrice('0');
+                      setDiscountValue('');
                     }
                   }}
                   className="mt-1.5"
                   buttonClassName="min-h-[42px] bg-background"
                   options={[
                     { value: 'sell', label: 'Sell Product' },
-                    { value: 'deal', label: 'Great Deal / Discounted' },
                     { value: 'donate', label: 'Give for Free (Donate)' },
                   ]}
                 />
@@ -650,24 +646,6 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
               <div>
-                <label htmlFor="prod-pricetype" className="block text-xs font-semibold text-ink-primary">
-                  Pricing Model
-                </label>
-                <ScrollableSelect
-                  id="prod-pricetype"
-                  value={priceType}
-                  onValueChange={(val) => setPriceType(val as any)}
-                  className="mt-1.5"
-                  buttonClassName="min-h-[42px] bg-background"
-                  options={[
-                    { value: 'fixed', label: 'Fixed Price (৳)' },
-                    { value: 'starting', label: 'Starting Price (From ৳)' },
-                    { value: 'on_request', label: 'Price on Request' },
-                  ]}
-                />
-              </div>
-
-              <div>
                 <label htmlFor="prod-price" className="block text-xs font-semibold text-ink-primary">
                   Price (BDT ৳)
                 </label>
@@ -675,9 +653,9 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   id="prod-price"
                   type="number"
                   min={0}
-                  disabled={priceType === 'on_request' || listingType === 'donate'}
-                  required={priceType !== 'on_request' && listingType !== 'donate'}
-                  value={listingType === 'donate' ? '0' : priceType === 'on_request' ? '' : price}
+                  disabled={listingType === 'donate'}
+                  required={listingType !== 'donate'}
+                  value={listingType === 'donate' ? '0' : price}
                   onChange={(e) => setPrice(e.target.value)}
                   className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
                 />
@@ -694,8 +672,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                     min={0}
                     max={discountType === 'percent' ? 99 : undefined}
                     placeholder={discountType === 'percent' ? 'e.g. 15' : 'e.g. 200'}
-                    disabled={priceType === 'on_request' || listingType === 'donate'}
-                    value={listingType === 'donate' || priceType === 'on_request' ? '' : discountValue}
+                    disabled={listingType === 'donate'}
+                    value={listingType === 'donate' ? '' : discountValue}
                     onChange={(e) => setDiscountValue(e.target.value)}
                     className="min-h-[42px] w-full flex-1 rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
                   />
@@ -703,7 +681,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                     ariaLabel="Discount type"
                     value={discountType}
                     onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
-                    disabled={priceType === 'on_request' || listingType === 'donate'}
+                    disabled={listingType === 'donate'}
                     className="w-36 shrink-0"
                     buttonClassName="min-h-[42px] bg-background text-xs font-semibold"
                     options={[
