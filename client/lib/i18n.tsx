@@ -939,28 +939,24 @@ const LanguageContext = createContext<LanguageContextValue>({
   t: TRANSLATIONS.bn,
 });
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<AppLang>('bn');
+export function LanguageProvider({
+  children,
+  initialLang = 'bn',
+}: {
+  children: React.ReactNode;
+  initialLang?: AppLang;
+}) {
+  const [lang, setLangState] = useState<AppLang>(initialLang);
 
   useEffect(() => {
-    try {
-      const saved = window.sessionStorage.getItem(STORAGE_KEY);
-      if (saved === 'en' || saved === 'bn') {
-        setLangState(saved);
-        document.documentElement.lang = saved;
-      } else {
-        setLangState('bn');
-        document.documentElement.lang = 'bn';
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const setLang = (next: AppLang) => {
     setLangState(next);
     try {
       window.sessionStorage.setItem(STORAGE_KEY, next);
+      document.cookie = `${STORAGE_KEY}=${next}; path=/; SameSite=Lax`;
       document.documentElement.lang = next;
     } catch {
       // Ignore storage errors

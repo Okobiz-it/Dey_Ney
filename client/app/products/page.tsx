@@ -1,26 +1,78 @@
-'use client';
-
 import { Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { API_BASE_URL, ApiEnvelope } from '@/lib/api';
+import { CategoryItem, ProductItem } from '@/types/marketplace';
 import { CatalogBrowser } from '@/components/CatalogBrowser';
-import { useLanguage } from '@/lib/i18n';
 
-function ProductsCatalogContent() {
-  const searchParams = useSearchParams();
-  const { t } = useLanguage();
-  const q = searchParams.get('q') || '';
+export const dynamic = 'force-dynamic';
 
-  return (
-    <CatalogBrowser
-      basePath="/products"
-      sourceSection="catalog"
-      heading={q ? `${t.catalog.resultsFor} "${q}"` : t.catalog.catalogTitle}
-    />
-  );
+type RawSearchParams = Record<string, string | string[] | undefined>;
+
+function readParam(params: RawSearchParams, key: string): string {
+  const val = params[key];
+  return Array.isArray(val) ? val[0] || '' : val || '';
 }
 
-export default function ProductsPage() {
-  const { t } = useLanguage();
+async function fetchInitialCatalog(params: RawSearchParams): Promise<{
+  categories: CategoryItem[];
+  productsPage: ApiEnvelope<ProductItem[]> | null;
+}> {
+  const q = readParam(params, 'q');
+  const category = readParam(params, 'category');
+  const division = readParam(params, 'division');
+  const district = readParam(params, 'district');
+  const availability = readParam(params, 'availability');
+  const priceType = readParam(params, 'priceType');
+  const ownershipType = readParam(params, 'ownershipType');
+  const condition = readParam(params, 'condition');
+  const listingType = readParam(params, 'listingType');
+  const deliveryAvailable = readParam(params, 'deliveryAvailable');
+  const minPrice = readParam(params, 'minPrice');
+  const maxPrice = readParam(params, 'maxPrice');
+  const sort = readParam(params, 'sort') || 'newest';
+
+  const query = new URLSearchParams({
+    ...(q ? { q } : {}),
+    ...(category ? { category } : {}),
+    ...(division ? { division } : {}),
+    ...(district ? { district } : {}),
+    ...(availability ? { availability } : {}),
+    ...(priceType ? { priceType } : {}),
+    ...(ownershipType ? { ownershipType } : {}),
+    ...(condition ? { condition } : {}),
+    ...(listingType ? { listingType } : {}),
+    ...(deliveryAvailable === 'true' ? { deliveryAvailable: 'true' } : {}),
+    ...(minPrice ? { minPrice } : {}),
+    ...(maxPrice ? { maxPrice } : {}),
+    sort,
+    limit: '20',
+    page: '1',
+  });
+
+  try {
+    const [catRes, prodRes] = await Promise.all([
+      fetch(`${API_BASE_URL}/categories`, { cache: 'no-store' }),
+      fetch(`${API_BASE_URL}/products/public?${query.toString()}`, { cache: 'no-store' }),
+    ]);
+
+    const catJson = catRes.ok ? await catRes.json().catch(() => null) : null;
+    const prodJson = prodRes.ok ? await prodRes.json().catch(() => null) : null;
+
+    return {
+      categories: catJson?.data?.categories || [],
+      productsPage: prodJson?.success ? (prodJson as ApiEnvelope<ProductItem[]>) : null,
+    };
+  } catch {
+    return { categories: [], productsPage: null };
+  }
+}
+
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
+  const resolvedParams = await searchParams;
+  const { categories, productsPage } = await fetchInitialCatalog(resolvedParams);
 
   return (
     <Suspense
@@ -41,7 +93,12 @@ export default function ProductsPage() {
         </div>
       }
     >
-      <ProductsCatalogContent />
+      <CatalogBrowser
+        basePath="/products"
+        sourceSection="catalog"
+        initialCategories={categories}
+        initialProductsPage={productsPage}
+      />
     </Suspense>
   );
 }

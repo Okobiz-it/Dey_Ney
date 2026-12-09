@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { ProductItem } from '@/types/marketplace';
-import { LanguageProvider } from '@/lib/i18n';
+import { AppLang, LanguageProvider } from '@/lib/i18n';
 
 interface MarketplaceUiContextValue {
   activeChatProduct: ProductItem | null;
@@ -24,7 +24,13 @@ export function useMarketplaceUi() {
   return ctx;
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  initialLang = 'bn',
+}: {
+  children: React.ReactNode;
+  initialLang?: AppLang;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -63,7 +69,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
-        <LanguageProvider>
+        <LanguageProvider initialLang={initialLang}>
           <MarketplaceUiContext.Provider
             value={{
               activeChatProduct,

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import './globals.css';
 import { Providers } from '@/components/Providers';
 import { Header } from '@/components/Header';
@@ -39,10 +40,11 @@ async function fetchNavCategories(): Promise<CategoryItem[]> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const categories = await fetchNavCategories();
+  const [categories, cookieStore] = await Promise.all([fetchNavCategories(), cookies()]);
+  const initialLang = cookieStore.get('deyney_lang')?.value === 'en' ? 'en' : 'bn';
 
   return (
-    <html lang="bn">
+    <html lang={initialLang}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -52,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body className="flex min-h-screen flex-col font-sans antialiased">
-        <Providers>
+        <Providers initialLang={initialLang}>
           <Header categories={categories} />
           <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 pb-6 pt-3">
             {children}

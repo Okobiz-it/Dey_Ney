@@ -17,7 +17,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { ApiEnvelope, apiFetch } from '@/lib/api';
 import { CategoryItem, ProductItem } from '@/types/marketplace';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { EmptySearchIllustration } from '@/components/VectorArt';
@@ -33,6 +33,8 @@ interface CatalogBrowserProps {
   sourceSection?: string;
   heading?: string;
   subheading?: string;
+  initialCategories?: CategoryItem[];
+  initialProductsPage?: ApiEnvelope<ProductItem[]> | null;
 }
 
 const PAGE_SIZE = 20;
@@ -44,6 +46,8 @@ export function CatalogBrowser({
   sourceSection = 'catalog',
   heading,
   subheading,
+  initialCategories,
+  initialProductsPage,
 }: CatalogBrowserProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -150,6 +154,7 @@ export function CatalogBrowser({
     queryFn: () =>
       apiFetch<{ categories: CategoryItem[] }>('/categories').then((r) => r.data.categories),
     enabled: !lockedCategory,
+    initialData: initialCategories,
   });
 
   const effectiveCategory = lockedCategory ? lockedCategory.slug : category;
@@ -188,11 +193,20 @@ export function CatalogBrowser({
     sort,
   ]);
 
+  const initialQueryRef = useRef<string>(baseFilterQuery);
+
   const productsQuery = useInfiniteQuery({
     queryKey: ['products', 'public', 'infinite', baseFilterQuery],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       apiFetch<ProductItem[]>(`/products/public?${baseFilterQuery}&page=${pageParam}`),
+    initialData:
+      initialProductsPage && baseFilterQuery === initialQueryRef.current
+        ? {
+            pages: [initialProductsPage],
+            pageParams: [1],
+          }
+        : undefined,
     getNextPageParam: (lastPage) => {
       const meta = lastPage.meta;
       if (!meta || meta.page >= meta.totalPages) return undefined;
@@ -1073,15 +1087,17 @@ export function CatalogBrowser({
     </div>
   );
 
+  const resolvedHeading = heading ?? (q ? `${t.catalog.resultsFor} "${q}"` : t.catalog.catalogTitle);
+
   return (
     <div className="space-y-5">
       {/* Top results & sort bar */}
       <div className="rounded-lg border border-border bg-surface px-5 py-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            {heading && (
+            {resolvedHeading && (
               <h1 className="text-xl font-extrabold tracking-tight text-ink-primary sm:text-2xl">
-                {heading}
+                {resolvedHeading}
               </h1>
             )}
             <p className="mt-0.5 text-xs text-ink-secondary sm:text-sm">
