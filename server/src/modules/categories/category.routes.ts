@@ -17,7 +17,7 @@ const categoryBodySchema = z.object({
   slug: z.string().max(120).optional(),
   parentId: z.string().nullable().optional(),
   description: z.string().max(600).optional(),
-  imageUrl: z.string().max(500).optional(),
+  imageUrl: z.string().max(500).nullable().optional(),
   displayOrder: z.number().int().min(0).max(9999).default(0),
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
@@ -148,7 +148,9 @@ router.patch(
     }
     if (body.description !== undefined) category.description = sanitizePlainText(body.description, 600);
     const oldImageUrl = category.imageUrl;
-    if (body.imageUrl !== undefined) category.imageUrl = body.imageUrl;
+    if (body.imageUrl !== undefined) {
+      category.imageUrl = body.imageUrl ? body.imageUrl : undefined;
+    }
     if (body.displayOrder !== undefined) category.displayOrder = body.displayOrder;
     if (body.isActive !== undefined) category.isActive = body.isActive;
     if (body.isFeatured !== undefined) category.isFeatured = body.isFeatured;

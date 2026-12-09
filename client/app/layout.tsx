@@ -42,7 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const categories = await fetchNavCategories();
 
   return (
-    <html lang="en">
+    <html lang="bn">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -54,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen font-sans antialiased">
         <Providers>
           <Header categories={categories} />
-          <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 pb-6 pt-5">
+          <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 pb-6 pt-3">
             {children}
           </main>
           <Footer />

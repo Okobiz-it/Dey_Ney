@@ -28,7 +28,12 @@ export interface IOrder extends Document {
   trackingCode?: string;
   courierStatus?: string;
   notes?: string;
-  createdBy: Types.ObjectId;
+  customerEmail?: string;
+  customerDivision?: string;
+  customerArea?: string;
+  deliveryZone?: 'inside_dhaka' | 'outside_dhaka';
+  deliveryFee?: number;
+  createdBy?: Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -59,7 +64,12 @@ const OrderSchema = new Schema<IOrder>(
     trackingCode: { type: String },
     courierStatus: { type: String },
     notes: { type: String },
-    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    customerEmail: { type: String, trim: true, maxlength: 160 },
+    customerDivision: { type: String, trim: true, maxlength: 60 },
+    customerArea: { type: String, trim: true, maxlength: 120 },
+    deliveryZone: { type: String, enum: ['inside_dhaka', 'outside_dhaka'] },
+    deliveryFee: { type: Number, min: 0, default: 0 },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: false, default: null },
   },
   { timestamps: true }
 );

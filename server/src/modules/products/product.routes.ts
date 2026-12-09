@@ -22,7 +22,7 @@ import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
 import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText, slugify } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
-import { deleteStoredImage } from '../uploads/storageAdapter';
+import { deleteProductImages, deleteStoredImage } from '../uploads/storageAdapter';
 import { BD_DIVISIONS, BD_DIVISION_NAMES, getDivisionForDistrict } from '../../utils/bdLocations';
 
 function activePublicFilter(): Record<string, unknown> {
@@ -951,7 +951,7 @@ router.patch(
       const nextKeys = new Set(body.images.map((img) => img.key || img.url));
       const removed = prevImages.filter((img) => !nextKeys.has(img.key || img.url));
       if (removed.length > 0) {
-        await Promise.all(removed.map((img) => deleteStoredImage(img.key || img.url)));
+        await deleteProductImages(removed);
       }
     }
 
@@ -1015,8 +1015,14 @@ router.delete(
     }
 
     const wasApproved = product.status === 'approved';
+    const imagesToDelete = [...(product.images || [])];
     product.status = 'archived';
+    product.images = [];
     await product.save();
+
+    if (imagesToDelete.length > 0) {
+      await deleteProductImages(imagesToDelete);
+    }
 
     if (wasApproved && product.vendorId) {
       await VendorProfileModel.updateOne(
@@ -1262,7 +1268,7 @@ router.patch(
       const nextKeys = new Set(body.images.map((img) => img.key || img.url));
       const removed = prevImages.filter((img) => !nextKeys.has(img.key || img.url));
       if (removed.length > 0) {
-        await Promise.all(removed.map((img) => deleteStoredImage(img.key || img.url)));
+        await deleteProductImages(removed);
       }
     }
 
@@ -1313,9 +1319,7 @@ router.delete(
     await Promise.all([
       ProductModerationLogModel.deleteMany({ productId: prodId }),
       InventoryLogModel.deleteMany({ productId: prodId }),
-      ...(Array.isArray(product.images)
-        ? product.images.map((img) => deleteStoredImage(img.key || img.url))
-        : []),
+      deleteProductImages(product.images),
     ]);
 
     await recordAuditLog({
@@ -1356,5 +1360,43 @@ router.get(
     return sendSuccess(res, product, 'Product retrieved');
   })
 );
+
+/**
+ * Automatically archives expired (2-month) listings and deletes all their stored
+ * images/variants from Cloudinary or disk so orphaned assets do not accumulate.
+ */
+export async function cleanupExpiredProducts(): Promise<number> {
+  const now = new Date();
+  const expiredProducts = await ProductModel.find({
+    expiresAt: { $ne: null, $lte: now },
+    $or: [{ status: 'approved' }, { 'images.0': { $exists: true } }],
+  });
+
+  if (expiredProducts.length === 0) return 0;
+
+  let cleaned = 0;
+  for (const product of expiredProducts) {
+    const wasApproved = product.status === 'approved';
+    const imagesToDelete = [...(product.images || [])];
+
+    if (imagesToDelete.length > 0) {
+      await deleteProductImages(imagesToDelete);
+    }
+
+    product.status = 'archived';
+    product.images = [];
+    await product.save();
+
+    if (wasApproved && product.vendorId) {
+      await VendorProfileModel.updateOne(
+        { _id: product.vendorId, approvedProductCount: { $gt: 0 } },
+        { $inc: { approvedProductCount: -1 } }
+      );
+    }
+    cleaned += 1;
+  }
+
+  return cleaned;
+}
 
 export default router;

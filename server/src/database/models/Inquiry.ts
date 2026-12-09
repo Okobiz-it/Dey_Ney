@@ -15,7 +15,7 @@ export interface IInquiry extends Document {
   entryType: InquiryEntryType;
   reportReason?: string;
   reportedSeller?: ReportedSellerSnapshot;
-  productId: Types.ObjectId;
+  productId?: Types.ObjectId | null;
   productTitleSnapshot: string;
   vendorId?: Types.ObjectId | null;
   ownershipType: 'vendor' | 'admin';
@@ -28,7 +28,7 @@ export interface IInquiry extends Document {
   vendorReply?: string;
   repliedAt?: Date;
   repliedBy?: Types.ObjectId;
-  source: 'product_page' | 'offline_chat_fallback' | 'seller_report';
+  source: 'product_page' | 'offline_chat_fallback' | 'seller_report' | 'contact_page';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -49,7 +49,7 @@ const inquirySchema = new Schema<IInquiry>(
       email: { type: String, trim: true, maxlength: 160 },
       district: { type: String, trim: true, maxlength: 80 },
     },
-    productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true, index: true },
+    productId: { type: Schema.Types.ObjectId, ref: 'Product', required: false, default: null, index: true },
     productTitleSnapshot: { type: String, required: true, maxlength: 200 },
     vendorId: { type: Schema.Types.ObjectId, ref: 'VendorProfile', default: null, index: true },
     ownershipType: { type: String, enum: ['vendor', 'admin'], required: true },
@@ -64,7 +64,7 @@ const inquirySchema = new Schema<IInquiry>(
     repliedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     source: {
       type: String,
-      enum: ['product_page', 'offline_chat_fallback', 'seller_report'],
+      enum: ['product_page', 'offline_chat_fallback', 'seller_report', 'contact_page'],
       default: 'product_page',
     },
   },

@@ -67,7 +67,7 @@ export default async function VendorProfilePage({
                 <h1 className="text-2xl font-extrabold text-ink-primary sm:text-3xl">
                   {vendor.businessName}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-brand-primary">
+                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-warm px-3 py-0.5 text-xs font-semibold text-ink-primary">
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   Verified Vendor
                 </span>

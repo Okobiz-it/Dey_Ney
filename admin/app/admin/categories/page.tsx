@@ -46,27 +46,29 @@ export default function AdminCategoriesPage() {
   const [displayOrder, setDisplayOrder] = useState('0');
   const [imageUrl, setImageUrl] = useState('');
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [submittingCat, setSubmittingCat] = useState(false);
+  const [initialCatSnapshot, setInitialCatSnapshot] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const toggleExpand = (id: string) => {
-    setCollapsedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const expandAll = () => setCollapsedIds({});
-  const collapseAll = () => {
+  const expandAll = () => {
     const next: Record<string, boolean> = {};
     categories.forEach((c) => {
       if ((childrenByParent.get(String(c._id)) || []).length > 0) {
         next[String(c._id)] = true;
       }
     });
-    setCollapsedIds(next);
+    setExpandedIds(next);
   };
+  const collapseAll = () => setExpandedIds({});
 
   const { data } = useQuery({
     queryKey: ['admin-categories'],
@@ -133,35 +135,72 @@ export default function AdminCategoriesPage() {
   const openCreateModal = (initialParentId = '') => {
     resetForm();
     setParentId(initialParentId);
+    setInitialCatSnapshot('');
     setMsg(null);
     setErr(null);
     setModalOpen(true);
   };
 
   const startEdit = (cat: CategoryItem) => {
+    const nextName = cat.name || '';
+    const nextNameBn = cat.nameBn || '';
+    const nextParentId = cat.parentId ? String(cat.parentId) : '';
+    const nextOrder = String(cat.displayOrder ?? 0);
+    const nextDesc = cat.description || '';
+    const nextAttrs = Array.isArray(cat.attributeSchema) ? cat.attributeSchema.join(', ') : '';
+    const nextImg = cat.imageUrl || '';
     setEditingId(String(cat._id));
-    setName(cat.name || '');
-    setNameBn(cat.nameBn || '');
-    setParentId(cat.parentId ? String(cat.parentId) : '');
-    setDisplayOrder(String(cat.displayOrder ?? 0));
-    setDescription(cat.description || '');
-    setAttrs(Array.isArray(cat.attributeSchema) ? cat.attributeSchema.join(', ') : '');
-    setImageUrl(cat.imageUrl || '');
+    setName(nextName);
+    setNameBn(nextNameBn);
+    setParentId(nextParentId);
+    setDisplayOrder(nextOrder);
+    setDescription(nextDesc);
+    setAttrs(nextAttrs);
+    setImageUrl(nextImg);
+    setInitialCatSnapshot(
+      JSON.stringify({
+        name: nextName,
+        nameBn: nextNameBn,
+        parentId: nextParentId,
+        displayOrder: nextOrder,
+        description: nextDesc,
+        attrs: nextAttrs,
+        imageUrl: nextImg,
+      })
+    );
     setMsg(null);
     setErr(null);
     setModalOpen(true);
   };
 
+  const currentCatSnapshot = JSON.stringify({
+    name,
+    nameBn,
+    parentId,
+    displayOrder,
+    description,
+    attrs,
+    imageUrl,
+  });
+  const isCatDirty = Boolean(editingId) ? currentCatSnapshot !== initialCatSnapshot : true;
+  const isCatReady =
+    !submittingCat &&
+    !uploadingImg &&
+    name.trim().length >= 2 &&
+    (Boolean(editingId) ? isCatDirty : true);
+
   const submitCategory = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isCatReady) return;
     setMsg(null);
     setErr(null);
+    setSubmittingCat(true);
     const payload = {
       name,
       nameBn: nameBn || undefined,
       parentId: parentId || null,
       description: description || undefined,
-      imageUrl: imageUrl || undefined,
+      imageUrl: parentId ? '' : imageUrl || (editingId ? '' : undefined),
       displayOrder: Number(displayOrder) || 0,
       attributeSchema: attrs
         .split(',')
@@ -187,6 +226,8 @@ export default function AdminCategoriesPage() {
       void qc.invalidateQueries({ queryKey: ['admin-categories'] });
     } catch (error) {
       setErr((error as Error).message);
+    } finally {
+      setSubmittingCat(false);
     }
   };
 
@@ -230,7 +271,7 @@ export default function AdminCategoriesPage() {
     if (!matchesSearch(cat)) return null;
     const children = childrenByParent.get(String(cat._id)) || [];
     const hasChildren = children.length > 0;
-    const isExpanded = search.trim() ? true : !collapsedIds[String(cat._id)];
+    const isExpanded = search.trim() ? true : Boolean(expandedIds[String(cat._id)]);
 
     const levelBadge =
       depth === 0
@@ -554,7 +595,7 @@ export default function AdminCategoriesPage() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className={parentId ? '' : 'grid gap-3 sm:grid-cols-2'}>
               <div>
                 <label className="block text-xs font-semibold text-ink-primary">Display Order</label>
                 <input
@@ -564,78 +605,80 @@ export default function AdminCategoriesPage() {
                   className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-ink-primary">
-                  Category Image (WebP compressed)
-                </label>
-                <div className="mt-1.5 flex items-center gap-2">
-                  {imageUrl && (
-                    <div className="relative shrink-0">
-                      <img
-                        src={resolveAssetUrl(imageUrl)}
-                        alt="Category preview"
-                        className="h-10 w-10 rounded-lg border border-border object-cover"
-                      />
-                      <button
-                        type="button"
-                        title="Remove image"
-                        onClick={() => {
-                          const removed = imageUrl;
-                          setImageUrl('');
-                          if (removed) {
-                            void portalFetch('/uploads/images', {
-                              method: 'DELETE',
-                              body: JSON.stringify({ key: removed }),
-                            }).catch(() => undefined);
-                          }
-                        }}
-                        className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-white shadow"
-                      >
-                        <X className="h-2.5 w-2.5" />
-                      </button>
-                    </div>
-                  )}
-                  <label className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand-primary/50 bg-background px-3 text-xs font-semibold text-brand-primary hover:bg-emerald-50">
-                    <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                    {uploadingImg ? 'Compressing...' : imageUrl ? 'Replace' : 'Upload Image'}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      disabled={uploadingImg}
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        setUploadingImg(true);
-                        setErr(null);
-                        const prevUrl = imageUrl;
-                        try {
-                          const fd = new FormData();
-                          fd.append('images', file);
-                          const res = await portalFetch<{ url: string }[]>('/uploads/images', {
-                            method: 'POST',
-                            body: fd,
-                          });
-                          if (res.data?.[0]?.url) {
-                            setImageUrl(res.data[0].url);
-                            if (prevUrl && prevUrl !== res.data[0].url) {
+              {!parentId && (
+                <div>
+                  <label className="block text-xs font-semibold text-ink-primary">
+                    Category Image (1:1 Square · e.g. 400&times;400 px, WebP compressed)
+                  </label>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    {imageUrl && (
+                      <div className="relative shrink-0">
+                        <img
+                          src={resolveAssetUrl(imageUrl)}
+                          alt="Category preview"
+                          className="h-10 w-10 rounded-lg border border-border object-cover"
+                        />
+                        <button
+                          type="button"
+                          title="Remove image"
+                          onClick={() => {
+                            const removed = imageUrl;
+                            setImageUrl('');
+                            if (removed) {
                               void portalFetch('/uploads/images', {
                                 method: 'DELETE',
-                                body: JSON.stringify({ key: prevUrl }),
+                                body: JSON.stringify({ key: removed }),
                               }).catch(() => undefined);
                             }
+                          }}
+                          className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-white shadow"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
+                    )}
+                    <label className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand-primary/50 bg-background px-3 text-xs font-semibold text-brand-primary hover:bg-emerald-50">
+                      <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                      {uploadingImg ? 'Compressing...' : imageUrl ? 'Replace' : 'Upload Image'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={uploadingImg}
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setUploadingImg(true);
+                          setErr(null);
+                          const prevUrl = imageUrl;
+                          try {
+                            const fd = new FormData();
+                            fd.append('images', file);
+                            const res = await portalFetch<{ url: string }[]>('/uploads/images', {
+                              method: 'POST',
+                              body: fd,
+                            });
+                            if (res.data?.[0]?.url) {
+                              setImageUrl(res.data[0].url);
+                              if (prevUrl && prevUrl !== res.data[0].url) {
+                                void portalFetch('/uploads/images', {
+                                  method: 'DELETE',
+                                  body: JSON.stringify({ key: prevUrl }),
+                                }).catch(() => undefined);
+                              }
+                            }
+                          } catch (error) {
+                            setErr((error as Error).message);
+                          } finally {
+                            setUploadingImg(false);
+                            e.target.value = '';
                           }
-                        } catch (error) {
-                          setErr((error as Error).message);
-                        } finally {
-                          setUploadingImg(false);
-                          e.target.value = '';
-                        }
-                      }}
-                    />
-                  </label>
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div>
@@ -673,9 +716,14 @@ export default function AdminCategoriesPage() {
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-brand-primary px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-secondary"
+                disabled={!isCatReady}
+                className="rounded-lg bg-brand-primary px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {editingId
+                {uploadingImg
+                  ? 'Uploading image...'
+                  : submittingCat
+                  ? 'Saving...'
+                  : editingId
                   ? 'Save Changes'
                   : `Create ${selectedParent ? (selectedParent.parentId ? 'Child Category' : 'Subcategory') : 'Category'}`}
               </button>

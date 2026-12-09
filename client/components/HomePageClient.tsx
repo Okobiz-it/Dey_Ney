@@ -21,6 +21,7 @@ import { ProductCard } from '@/components/ProductCard';
 import { HomeClientSections } from '@/components/HomeClientSections';
 import { CategoryCarousel } from '@/components/CategoryCarousel';
 import { FadeInSection, MOTION_EASE } from '@/components/MotionPrimitives';
+import { MarketplaceSearchBar } from '@/components/MarketplaceSearchBar';
 
 interface HomePageClientProps {
   latestProducts: ProductItem[];
@@ -35,7 +36,7 @@ function ViewAllButton({ href, label }: { href: string; label: string }) {
       <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
         <Link
           href={href}
-          className="group inline-flex min-h-[44px] items-center gap-2 rounded-md border border-brand-primary/30 bg-surface px-7 py-2.5 text-sm font-bold text-brand-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-white hover:shadow-md"
+          className="group inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#ADB5BD] bg-surface px-7 py-2.5 text-sm font-bold text-ink-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-[#F8F9FA] hover:shadow-md"
         >
           <span>{label}</span>
           <ArrowRight
@@ -51,29 +52,29 @@ function ViewAllButton({ href, label }: { href: string; label: string }) {
 function HeroVectorBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      {/* Fine architectural grid */}
+      {/* Fine architectural graphite grid */}
       <div
-        className="absolute inset-0 opacity-[0.14]"
+        className="absolute inset-0 opacity-[0.12]"
         style={{
           backgroundImage:
-            'linear-gradient(to right, rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.12) 1px, transparent 1px)',
+            'linear-gradient(to right, rgba(248,249,250,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(248,249,250,0.14) 1px, transparent 1px)',
           backgroundSize: '40px 40px',
         }}
       />
 
-      {/* Ambient warm & emerald light orbs */}
+      {/* Ambient silver & slate light orbs */}
       <motion.div
-        animate={{ scale: [1, 1.12, 1], opacity: [0.22, 0.34, 0.22] }}
+        animate={{ scale: [1, 1.12, 1], opacity: [0.16, 0.28, 0.16] }}
         transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-amber-400/25 blur-3xl"
+        className="absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-[#CED4DA]/20 blur-3xl"
       />
       <motion.div
         animate={{ scale: [1, 1.08, 1], x: [0, 18, 0] }}
         transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute -bottom-28 left-1/4 h-80 w-80 rounded-full bg-emerald-300/20 blur-3xl"
+        className="absolute -bottom-28 left-1/4 h-80 w-80 rounded-full bg-[#ADB5BD]/15 blur-3xl"
       />
 
-      {/* Flowing river/ribbon vector curves across banner */}
+      {/* Flowing architectural platinum vector curves */}
       <svg
         viewBox="0 0 1440 420"
         fill="none"
@@ -82,7 +83,7 @@ function HeroVectorBackdrop() {
       >
         <motion.path
           d="M-80 340 C 260 240, 520 420, 860 280 C 1120 175, 1300 220, 1520 120"
-          stroke="url(#heroWaveGold)"
+          stroke="url(#heroWaveSilver)"
           strokeWidth="1.5"
           strokeDasharray="6 8"
           animate={{ pathOffset: [0, 1] }}
@@ -90,26 +91,26 @@ function HeroVectorBackdrop() {
         />
         <motion.path
           d="M-60 390 C 310 290, 620 450, 960 320 C 1200 225, 1360 270, 1540 190"
-          stroke="url(#heroWaveMint)"
+          stroke="url(#heroWaveSlate)"
           strokeWidth="1.2"
           animate={{ y: [0, -8, 0] }}
           transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
         />
         <defs>
-          <linearGradient id="heroWaveGold" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FBBF24" stopOpacity="0" />
-            <stop offset="45%" stopColor="#FBBF24" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="#34D399" stopOpacity="0.15" />
+          <linearGradient id="heroWaveSilver" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#F8F9FA" stopOpacity="0" />
+            <stop offset="45%" stopColor="#F8F9FA" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#ADB5BD" stopOpacity="0.18" />
           </linearGradient>
-          <linearGradient id="heroWaveMint" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#6EE7B7" stopOpacity="0.1" />
-            <stop offset="50%" stopColor="#A7F3D0" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#FBBF24" stopOpacity="0.15" />
+          <linearGradient id="heroWaveSlate" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#CED4DA" stopOpacity="0.12" />
+            <stop offset="50%" stopColor="#E9ECEF" stopOpacity="0.4" />
+            <stop offset="100%" stopColor="#ADB5BD" stopOpacity="0.12" />
           </linearGradient>
         </defs>
       </svg>
 
-      {/* Subtle geometric Nakshi diamond & orbital ring accents */}
+      {/* Subtle rotating architectural ring left */}
       <motion.svg
         width="210"
         height="210"
@@ -119,8 +120,8 @@ function HeroVectorBackdrop() {
         transition={{ duration: 48, repeat: Infinity, ease: 'linear' }}
         className="absolute -left-16 top-6 opacity-20"
       >
-        <circle cx="105" cy="105" r="96" stroke="#FBBF24" strokeWidth="1" strokeDasharray="5 9" />
-        <circle cx="105" cy="105" r="68" stroke="#A7F3D0" strokeWidth="1" strokeOpacity="0.6" />
+        <circle cx="105" cy="105" r="96" stroke="#DEE2E6" strokeWidth="1" strokeDasharray="5 9" />
+        <circle cx="105" cy="105" r="68" stroke="#ADB5BD" strokeWidth="1" strokeOpacity="0.6" />
         <rect
           x="78"
           y="78"
@@ -128,13 +129,13 @@ function HeroVectorBackdrop() {
           height="54"
           rx="6"
           transform="rotate(45 105 105)"
-          stroke="#FFFFFF"
+          stroke="#F8F9FA"
           strokeWidth="1"
-          strokeOpacity="0.45"
+          strokeOpacity="0.4"
         />
       </motion.svg>
 
-      {/* Floating geometric diamond accent top-center */}
+      {/* Floating geometric diamond accent */}
       <motion.svg
         width="56"
         height="56"
@@ -144,19 +145,11 @@ function HeroVectorBackdrop() {
         transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
         className="absolute left-[48%] top-8 hidden opacity-30 lg:block"
       >
-        <path
-          d="M28 4 L52 28 L28 52 L4 28 Z"
-          stroke="#FBBF24"
-          strokeWidth="1.5"
-        />
-        <path
-          d="M28 14 L42 28 L28 42 L14 28 Z"
-          fill="#FBBF24"
-          fillOpacity="0.18"
-        />
+        <path d="M28 4 L52 28 L28 52 L4 28 Z" stroke="#DEE2E6" strokeWidth="1.5" />
+        <path d="M28 14 L42 28 L28 42 L14 28 Z" fill="#F8F9FA" fillOpacity="0.14" />
       </motion.svg>
 
-      {/* Floating dotted cluster bottom-center */}
+      {/* Floating dotted cluster */}
       <motion.svg
         width="96"
         height="64"
@@ -175,7 +168,7 @@ function HeroVectorBackdrop() {
               cx={8 + col * 16}
               cy={10 + row * 18}
               r="2"
-              fill={idx % 3 === 0 ? '#FBBF24' : '#A7F3D0'}
+              fill={idx % 3 === 0 ? '#F8F9FA' : '#ADB5BD'}
             />
           );
         })}
@@ -197,41 +190,33 @@ export function HomePageClient({
       title: t.quickCards.buy,
       sub: t.quickCards.buySub,
       href: '/products',
-      accentBorder: 'hover:border-[#1D6AC9]/50',
-      iconWrap: 'bg-[#E6F0FF] text-[#155EBD]',
       Icon: ShoppingCart,
     },
     {
       title: t.quickCards.sell,
       sub: t.quickCards.sellSub,
       href: '/sell',
-      accentBorder: 'hover:border-[#137A50]/50',
-      iconWrap: 'bg-[#E1F7EB] text-[#0F6B45]',
       Icon: Tag,
     },
     {
       title: t.quickCards.deals,
       sub: t.quickCards.dealsSub,
       href: '/products?listingType=deal&sort=discount',
-      accentBorder: 'hover:border-[#E07410]/50',
-      iconWrap: 'bg-[#FFF0DB] text-[#D86A08]',
       Icon: BadgePercent,
     },
     {
       title: t.quickCards.free,
       sub: t.quickCards.freeSub,
       href: '/sell?listingType=donate',
-      accentBorder: 'hover:border-[#7D3CCF]/50',
-      iconWrap: 'bg-[#F1E8FE] text-[#6D2EC0]',
       Icon: Heart,
     },
   ];
 
   return (
     <div className="space-y-7">
-      {/* Full-Bleed Animated Vector Hero Banner */}
-      <div className="relative left-1/2 -ml-[50vw] -mt-5 w-[100vw] max-w-[100vw] overflow-x-clip">
-        <section className="hero-canvas relative overflow-hidden py-12 text-white sm:py-16">
+      {/* Full-Bleed Architectural Carbon-Gunmetal Hero Banner */}
+      <div className="relative left-1/2 -ml-[50vw] -mt-3 w-[100vw] max-w-[100vw] overflow-x-clip">
+        <section className="hero-canvas relative overflow-visible border-b border-[#495057]/40 py-12 text-[#F8F9FA] sm:py-16">
           <HeroVectorBackdrop />
 
           <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10">
@@ -250,10 +235,10 @@ export function HomePageClient({
                   hidden: { opacity: 0, y: 18 },
                   visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: MOTION_EASE } },
                 }}
-                className="text-3xl font-extrabold leading-[1.12] tracking-tight text-white sm:text-5xl"
+                className="text-3xl font-extrabold leading-[1.12] tracking-tight text-[#F8F9FA] sm:text-5xl"
               >
                 {t.hero.title}{' '}
-                <span className="text-amber-300">{t.hero.titleAccent}</span>
+                <span className="text-[#ADB5BD]">{t.hero.titleAccent}</span>
               </motion.h1>
 
               <motion.p
@@ -261,7 +246,7 @@ export function HomePageClient({
                   hidden: { opacity: 0, y: 14 },
                   visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: MOTION_EASE } },
                 }}
-                className="max-w-xl text-sm leading-relaxed text-emerald-50/90 sm:text-base"
+                className="max-w-xl text-sm leading-relaxed text-[#CED4DA] sm:text-base"
               >
                 {t.hero.subtitle}
               </motion.p>
@@ -271,26 +256,9 @@ export function HomePageClient({
                   hidden: { opacity: 0, y: 14 },
                   visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: MOTION_EASE } },
                 }}
-                className="flex flex-wrap items-center gap-3 pt-1"
+                className="relative z-30 pt-2"
               >
-                <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                  <Link
-                    href="/products"
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-md bg-[#F3921F] px-6 text-sm font-bold text-[#131C1A] shadow-lg shadow-black/20 transition-colors hover:bg-[#FCA438]"
-                  >
-                    {t.hero.cta}
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </motion.div>
-                <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                  <Link
-                    href="/sell"
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-md border border-white/25 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-                  >
-                    <Tag className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                    {t.hero.secondaryCta}
-                  </Link>
-                </motion.div>
+                <MarketplaceSearchBar variant="hero" />
               </motion.div>
 
               <motion.div
@@ -298,31 +266,30 @@ export function HomePageClient({
                   hidden: { opacity: 0 },
                   visible: { opacity: 1, transition: { duration: 0.5, ease: MOTION_EASE } },
                 }}
-                className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-emerald-100/90"
+                className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-[#CED4DA]"
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  <MapPin className="h-3.5 w-3.5 text-[#ADB5BD]" aria-hidden="true" />
                   {t.hero.trust1}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#ADB5BD]" aria-hidden="true" />
                   {t.hero.trust2}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <MessageCircle className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  <MessageCircle className="h-3.5 w-3.5 text-[#ADB5BD]" aria-hidden="true" />
                   {t.hero.trust3}
                 </span>
               </motion.div>
             </motion.div>
 
-            {/* Right Framed Showcase Visual with subtle ambient motion & vector halo */}
+            {/* Right Framed Showcase Visual with subtle ambient motion & silver vector halo */}
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.15, ease: MOTION_EASE }}
               className="relative lg:col-span-5"
             >
-              {/* Decorative corner vector ring behind frame */}
               <motion.svg
                 width="140"
                 height="140"
@@ -331,26 +298,26 @@ export function HomePageClient({
                 aria-hidden="true"
                 animate={{ rotate: -360 }}
                 transition={{ duration: 36, repeat: Infinity, ease: 'linear' }}
-                className="pointer-events-none absolute -right-7 -top-7 opacity-35"
+                className="pointer-events-none absolute -right-7 -top-7 opacity-30"
               >
-                <circle cx="70" cy="70" r="62" stroke="#FBBF24" strokeWidth="1.2" strokeDasharray="4 7" />
-                <circle cx="70" cy="70" r="46" stroke="#FFFFFF" strokeWidth="1" strokeOpacity="0.45" />
+                <circle cx="70" cy="70" r="62" stroke="#DEE2E6" strokeWidth="1.2" strokeDasharray="4 7" />
+                <circle cx="70" cy="70" r="46" stroke="#ADB5BD" strokeWidth="1" strokeOpacity="0.6" />
               </motion.svg>
 
               <motion.div
                 animate={{ y: [0, -6, 0] }}
                 transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-                className="relative overflow-hidden rounded-xl border border-white/20 bg-white/10 p-2 shadow-2xl backdrop-blur-md"
+                className="relative overflow-hidden rounded-xl border border-white/15 bg-white/10 p-2 shadow-2xl backdrop-blur-md"
               >
-                <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-[#0D3B30] lg:aspect-[4/3]">
+                <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-[#212529] lg:aspect-[4/3]">
                   <img
                     src="/images/hero-banner.jpg"
                     alt="DeyNey — Buy. Sell. Share. Care."
-                    className="h-full w-full object-cover object-right contrast-[1.06] saturate-[1.12]"
+                    className="h-full w-full object-cover object-right contrast-[1.04] saturate-[0.92]"
                   />
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#082B22]/35 via-transparent to-amber-300/10"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#141719]/40 via-transparent to-white/10"
                   />
                 </div>
               </motion.div>
@@ -359,7 +326,7 @@ export function HomePageClient({
         </section>
       </div>
 
-      {/* 4 Quick Action Cards — cleanly below the banner, no -> arrows */}
+      {/* 4 Quick Action Cards — cleanly below the banner, monochrome sculptural hover */}
       <FadeInSection ariaLabelledBy="quick-actions-heading" y={14}>
         <h2 id="quick-actions-heading" className="visually-hidden">
           Quick marketplace actions
@@ -378,17 +345,13 @@ export function HomePageClient({
               >
                 <Link
                   href={card.href}
-                  className={`group flex h-full items-center gap-3.5 rounded-lg border border-border bg-surface p-4 shadow-sm transition-all duration-200 hover:shadow-md ${card.accentBorder}`}
+                  className="group flex h-full items-center gap-3.5 rounded-lg border border-border bg-surface p-4 shadow-sm transition-all duration-200 hover:border-[#495057] hover:shadow-md"
                 >
-                  <span
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition-transform duration-200 group-hover:scale-105 ${card.iconWrap}`}
-                  >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-background text-ink-primary transition-colors duration-200 group-hover:border-[#212529] group-hover:bg-[#212529] group-hover:text-[#F8F9FA]">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-ink-primary group-hover:text-brand-primary">
-                      {card.title}
-                    </p>
+                    <p className="truncate text-sm font-bold text-ink-primary">{card.title}</p>
                     <p className="mt-0.5 truncate text-xs text-ink-secondary">{card.sub}</p>
                   </div>
                 </Link>
@@ -406,7 +369,7 @@ export function HomePageClient({
       {/* 1. Latest Arrivals */}
       <FadeInSection ariaLabelledBy="latest-heading">
         <div className="mb-5 flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-md border border-emerald-200/80 bg-emerald-50 text-brand-primary">
+          <span className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm">
             <Clock className="h-4.5 w-4.5" aria-hidden="true" />
           </span>
           <div>
@@ -437,7 +400,7 @@ export function HomePageClient({
       {featuredProducts.length > 0 && (
         <FadeInSection ariaLabelledBy="featured-heading">
           <div className="mb-5 flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-md border border-teal-200/80 bg-teal-50 text-brand-primary">
+            <span className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm">
               <Award className="h-4.5 w-4.5" aria-hidden="true" />
             </span>
             <div>
@@ -464,7 +427,7 @@ export function HomePageClient({
       {greatDealsProducts.length > 0 && (
         <FadeInSection ariaLabelledBy="deals-heading">
           <div className="mb-5 flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-md border border-amber-300/80 bg-amber-100 text-amber-800">
+            <span className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm">
               <BadgePercent className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
@@ -492,21 +455,21 @@ export function HomePageClient({
         </FadeInSection>
       )}
 
-      {/* Sell Across 64 Districts Banner — positioned BEFORE Recently Viewed */}
-      <FadeInSection className="hero-canvas relative overflow-hidden rounded-xl px-6 py-8 text-white shadow-md sm:px-10">
+      {/* Sell Across 64 Districts Banner — Architectural Carbon-Gunmetal */}
+      <FadeInSection className="hero-canvas relative overflow-hidden rounded-xl border border-[#495057]/50 px-6 py-8 text-[#F8F9FA] shadow-md sm:px-10">
         <div className="relative z-10 flex flex-col items-center justify-between gap-8 md:flex-row">
           <div className="space-y-3">
             <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
               {t.home.districtBannerTitle}
             </h2>
-            <p className="max-w-lg text-xs leading-relaxed text-emerald-100 sm:text-sm">
+            <p className="max-w-lg text-xs leading-relaxed text-[#CED4DA] sm:text-sm">
               {t.home.districtBannerSub}
             </p>
             <div className="pt-1">
               <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="inline-block">
                 <Link
                   href="/sell"
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[#F3921F] px-5 text-xs font-bold text-[#131C1A] shadow transition-colors hover:bg-[#FCA438]"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[#F8F9FA] px-5 text-xs font-bold text-[#212529] shadow transition-colors hover:bg-[#DEE2E6]"
                 >
                   {t.home.districtBannerCta}
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -520,11 +483,11 @@ export function HomePageClient({
             transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
             className="shrink-0"
           >
-            <div className="rounded-lg border-2 border-amber-300/80 bg-gradient-to-br from-[#FFF7E8] via-[#FCE8C5] to-[#F4D092] p-4 shadow-xl">
+            <div className="rounded-lg border border-[#ADB5BD]/50 bg-gradient-to-br from-[#F8F9FA] via-[#E9ECEF] to-[#DEE2E6] p-4 shadow-xl">
               <img
                 src="/images/bangladesh-map.png"
                 alt="Map of Bangladesh"
-                className="h-36 w-auto object-contain drop-shadow-[0_6px_12px_rgba(19,93,79,0.28)]"
+                className="h-36 w-auto object-contain drop-shadow-[0_6px_12px_rgba(33,37,41,0.28)]"
               />
             </div>
           </motion.div>

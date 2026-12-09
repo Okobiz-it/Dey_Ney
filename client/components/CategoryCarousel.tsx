@@ -107,7 +107,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
             {categories.map((cat) => (
               <Link
                 key={cat._id}
-                href={`/categories/${cat.slug}`}
+                href={`/products?category=${encodeURIComponent(cat.slug)}`}
                 className="card-lift group flex w-[calc(50%-6px)] shrink-0 items-center gap-3 rounded border border-border bg-surface p-3.5 hover:border-brand-primary sm:w-[calc(33.333%-8px)] lg:w-[calc(20%-9.6px)]"
               >
                 <img
@@ -119,9 +119,6 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
                   <h3 className="truncate text-sm font-bold text-ink-primary group-hover:text-brand-primary">
                     {lang === 'bn' && cat.nameBn ? cat.nameBn : cat.name}
                   </h3>
-                  {lang === 'en' && cat.nameBn && (
-                    <p className="truncate text-xs text-ink-secondary">{cat.nameBn}</p>
-                  )}
                 </div>
               </Link>
             ))}

@@ -411,7 +411,7 @@ export default function AdminDashboardPage() {
                   return (
                     <Link
                       key={p._id}
-                      href={`/admin/approvals/${p._id}`}
+                      href={`/admin/products/${p._id}`}
                       className="group flex items-center gap-3 rounded-xl border border-border/80 bg-background/50 p-3 transition-all hover:border-brand-primary/50 hover:bg-surface hover:shadow-sm"
                     >
                       <span

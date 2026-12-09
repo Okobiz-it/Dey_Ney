@@ -48,7 +48,7 @@ export default function AdminEditProductPage() {
 
           {data?._id && (
             <Link
-              href={`/admin/approvals/${data._id}`}
+              href={`/admin/products/${data._id}`}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3.5 py-2 text-xs font-semibold text-ink-primary hover:bg-surface-warm"
             >
               <ExternalLink className="h-3.5 w-3.5" />

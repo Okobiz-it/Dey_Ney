@@ -19,6 +19,7 @@ import {
   MessageSquare,
   Phone,
   ShieldAlert,
+  ShoppingBag,
   Store,
 } from 'lucide-react';
 import { apiFetch, formatBdtPrice, getDiscountedPrice, resolveAssetUrl } from '@/lib/api';
@@ -62,7 +63,7 @@ export function ProductDetailClient({
   const normalizedWaDigits = waDigits.startsWith('0') ? `88${waDigits}` : waDigits;
   const whatsappDefaultMessage =
     lang === 'bn'
-      ? `আসসালামু আলাইকুম! আমি দেয়নে মার্কেটপ্লেসে "${product.title}" পণ্যটি সম্পর্কে জানতে চাচ্ছি। এটি কি এখনো পাওয়া যাবে?`
+      ? `আসসালামু আলাইকুম! আমি দেইনেই মার্কেটপ্লেসে "${product.title}" পণ্যটি সম্পর্কে জানতে চাচ্ছি। এটি কি এখনো পাওয়া যাবে?`
       : `Hello! I am interested in "${product.title}" listed on DeyNey Marketplace. Is it still available?`;
   const whatsappHref = normalizedWaDigits
     ? `https://wa.me/${normalizedWaDigits}?text=${encodeURIComponent(whatsappDefaultMessage)}`
@@ -71,11 +72,11 @@ export function ProductDetailClient({
   const isFree = product.listingType === 'donate' || product.price === 0;
   const discountInfo = !isFree
     ? getDiscountedPrice(
-        product.price,
-        product.discountType,
-        product.discountValue,
-        product.discountPercent
-      )
+      product.price,
+      product.discountType,
+      product.discountValue,
+      product.discountPercent
+    )
     : { hasDiscount: false, finalPrice: 0, originalPrice: null, badgeLabel: '' };
   const hasDiscount = discountInfo.hasDiscount;
   const discountLabel = discountInfo.badgeLabel;
@@ -163,10 +164,10 @@ export function ProductDetailClient({
 
   const formattedPublishedDate = product.publishedAt
     ? new Date(product.publishedAt).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-BD', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      })
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
     : null;
 
   return (
@@ -174,7 +175,7 @@ export function ProductDetailClient({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: MOTION_EASE }}
-      className="space-y-8"
+      className="space-y-4"
     >
       {/* Back navigation */}
       <div className="flex items-center">
@@ -252,11 +253,10 @@ export function ProductDetailClient({
                     key={`${img.url}-${i}`}
                     type="button"
                     onClick={() => setSelectedIdx(i)}
-                    className={`h-16 w-20 shrink-0 overflow-hidden rounded border-2 transition-opacity ${
-                      i === selectedIdx
+                    className={`h-16 w-20 shrink-0 overflow-hidden rounded border-2 transition-opacity ${i === selectedIdx
                         ? 'border-brand-primary opacity-100'
                         : 'border-border opacity-70 hover:opacity-100'
-                    }`}
+                      }`}
                   >
                     <img
                       src={resolveAssetUrl(img.variants?.thumb || img.url)}
@@ -394,9 +394,8 @@ export function ProductDetailClient({
             <div>
               <div className="flex flex-wrap items-baseline gap-2.5">
                 <p
-                  className={`text-2xl font-extrabold tabular-nums ${
-                    isFree ? 'text-purple-700' : 'text-brand-primary'
-                  }`}
+                  className={`text-2xl font-extrabold tabular-nums ${isFree ? 'text-[#343A40]' : 'text-ink-primary'
+                    }`}
                 >
                   {isFree
                     ? t.card.giveForFree
@@ -408,7 +407,7 @@ export function ProductDetailClient({
                   </span>
                 )}
                 {hasDiscount && (
-                  <span className="self-center rounded bg-amber-500 px-2 py-0.5 text-xs font-extrabold text-white">
+                  <span className="self-center rounded bg-[#212529] px-2 py-0.5 text-xs font-extrabold text-[#F8F9FA]">
                     {discountLabel}
                   </span>
                 )}
@@ -418,10 +417,10 @@ export function ProductDetailClient({
                 {isFree
                   ? t.detail.freeGiveaway
                   : product.priceType === 'fixed'
-                  ? t.detail.fixedPrice
-                  : product.priceType === 'starting'
-                  ? t.detail.startingPrice
-                  : t.detail.quotePrice}
+                    ? t.detail.fixedPrice
+                    : product.priceType === 'starting'
+                      ? t.detail.startingPrice
+                      : t.detail.quotePrice}
               </p>
             </div>
 
@@ -443,7 +442,7 @@ export function ProductDetailClient({
                     className="h-11 w-11 shrink-0 rounded-md border border-border object-cover"
                   />
                 ) : (
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-brand-primary">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface-warm text-ink-primary">
                     <Store className="h-5 w-5" aria-hidden="true" />
                   </span>
                 )}
@@ -553,27 +552,41 @@ export function ProductDetailClient({
                       metadata: { channel: 'whatsapp_chat_seller' },
                     });
                   }}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#ADB5BD] bg-surface-warm text-xs font-bold text-ink-primary transition-colors hover:border-[#212529] hover:bg-[#212529] hover:text-[#F8F9FA]"
                 >
-                  <MessageCircle className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
                   {t.detail.chatSeller}
                 </a>
+              )}
+
+              {isOfficialProduct && (
+                <Link
+                  href={`/checkout?product=${encodeURIComponent(product.slug)}`}
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary"
+                >
+                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                  {t.detail.orderNow}
+                </Link>
               )}
             </div>
           </div>
 
-          {/* Safety Tips Card */}
-          <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
-            <h2 className="flex items-center gap-1.5 text-sm font-bold text-ink-primary">
-              <ShieldAlert className="h-4 w-4 text-accent" aria-hidden="true" />
-              {t.detail.safetyTips}
-            </h2>
-            <ul className="mt-2.5 list-disc space-y-1.5 pl-4 text-xs text-ink-secondary">
-              <li>{t.detail.tip1}</li>
-              <li>{t.detail.tip2}</li>
-              <li>{t.detail.tip3}</li>
-            </ul>
-          </div>
+          {/* Safety Tips Card (Community Seller listings only) */}
+          {!isOfficialProduct && (
+            <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+              <h2 className="flex items-center gap-1.5 text-sm font-bold text-ink-primary">
+                <ShieldAlert className="h-4 w-4 text-accent" aria-hidden="true" />
+                {t.detail.safetyTips}
+              </h2>
+              <ul className="mt-2.5 list-disc space-y-1.5 pl-4 text-xs text-ink-secondary">
+                <li>{t.detail.tip1}</li>
+                <li>{t.detail.tip2}</li>
+                <li>{t.detail.tip3}</li>
+                <li>{t.detail.tip4}</li>
+                <li>{t.detail.tip5}</li>
+              </ul>
+            </div>
+          )}
 
           {/* Direct Inquiry Form (Official products only) OR Report Seller Card (Community Sellers) */}
           {isOfficialProduct ? (

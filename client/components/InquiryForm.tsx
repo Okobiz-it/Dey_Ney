@@ -86,13 +86,13 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
       <div
         role="status"
         aria-live="polite"
-        className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900"
+        className="rounded-xl border border-[#ADB5BD] bg-surface-warm p-5 text-sm text-ink-primary"
       >
         <div className="flex items-center gap-2 font-semibold">
           <CheckCircle2 className="h-5 w-5 text-brand-primary" aria-hidden="true" />
           {t.inquiry.successTitle}
         </div>
-        <p className="mt-1.5 text-xs text-emerald-800">{t.inquiry.successBody}</p>
+        <p className="mt-1.5 text-xs text-ink-secondary">{t.inquiry.successBody}</p>
         <button
           type="button"
           onClick={() => setSubmitted(false)}

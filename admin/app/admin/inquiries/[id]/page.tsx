@@ -160,7 +160,7 @@ export default function AdminInquiryDetailPage() {
                   <h2 className="text-sm font-bold text-ink-primary">Associated Product Listing</h2>
                   {product?._id && (
                     <Link
-                      href={`/admin/approvals/${product._id}`}
+                      href={`/admin/products/${product._id}`}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"
                     >
                       Inspect / Moderate Product

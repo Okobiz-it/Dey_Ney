@@ -22,7 +22,7 @@ const STATUS_BADGE: Record<string, string> = {
 export default function AdminProductsPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState('approved');
   const [ownership, setOwnership] = useState('');
   const [page, setPage] = useState(1);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
@@ -120,10 +120,7 @@ export default function AdminProductsPage() {
             className="w-44"
             buttonClassName="min-h-[38px] bg-background text-xs font-medium"
             options={[
-              { value: '', label: 'All Statuses' },
               { value: 'approved', label: 'Approved' },
-              { value: 'pending_review', label: 'Pending Review' },
-              { value: 'rejected', label: 'Rejected' },
               { value: 'suspended', label: 'Unlisted' },
               { value: 'archived', label: 'Archived' },
             ]}
@@ -156,7 +153,7 @@ export default function AdminProductsPage() {
                     {/* Beautified Product Column */}
                     <td className="p-3">
                       <Link
-                        href={`/admin/approvals/${p._id}`}
+                        href={`/admin/products/${p._id}`}
                         className="group flex items-center gap-3"
                       >
                         <img
@@ -245,7 +242,7 @@ export default function AdminProductsPage() {
                           </Link>
                         )}
                         <Link
-                          href={`/admin/approvals/${p._id}`}
+                          href={`/admin/products/${p._id}`}
                           title="View Details"
                           className="inline-flex items-center gap-1 rounded border border-border bg-background px-2.5 py-1.5 font-semibold text-ink-primary hover:border-brand-primary hover:text-brand-primary"
                         >

@@ -140,8 +140,8 @@ export function ScrollableSelect({
                       }}
                       className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
                         isSelected
-                          ? 'bg-emerald-50 font-bold text-brand-primary'
-                          : 'text-ink-primary hover:bg-surface-warm'
+                          ? 'bg-surface-warm font-bold text-ink-primary'
+                          : 'text-ink-primary hover:bg-background'
                       }`}
                     >
                       <span className="truncate">{opt.label}</span>

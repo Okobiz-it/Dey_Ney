@@ -11,7 +11,7 @@ export default function PrivacyPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-border bg-surface p-6 sm:p-8">
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-brand-primary">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-warm text-ink-primary">
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>

@@ -4,8 +4,11 @@ import { Types } from 'mongoose';
 import { OrderModel } from '../../database/models/Order';
 import { ProductModel } from '../../database/models/Product';
 import { CourierShipmentModel } from '../../database/models/CourierShipment';
+import { NotificationModel } from '../../database/models/Notification';
+import { UserModel } from '../../database/models/User';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
+import { inquiryRateLimiter } from '../../middleware/securityMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
 import { isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { getCourierProvider } from '../couriers/courierProvider';
@@ -36,6 +39,120 @@ const updateOrderSchema = z.object({
 const dispatchSchema = z.object({
   provider: z.enum(['auto', 'steadfast', 'pathao']).default('auto'),
 });
+
+const publicOrderSchema = z.object({
+  productSlug: z.string().min(1).max(200).optional(),
+  productId: z.string().optional(),
+  quantity: z.number().int().min(1).max(50).default(1),
+  customerName: z.string().min(2).max(120),
+  customerPhone: z.string().refine(isValidBdPhone, 'Please enter a valid Bangladeshi mobile number (e.g. 017XXXXXXXX)'),
+  customerEmail: z.string().email().max(160).optional().or(z.literal('')),
+  customerDivision: z.string().min(2).max(60),
+  customerArea: z.string().min(2).max(120),
+  customerAddress: z.string().min(5).max(400),
+  deliveryZone: z.enum(['inside_dhaka', 'outside_dhaka']),
+  paymentMethod: z.enum(['cod']).default('cod'),
+  notes: z.string().max(500).optional(),
+  website: z.string().max(100).optional(),
+});
+
+router.post(
+  '/public',
+  inquiryRateLimiter,
+  validateBody(publicOrderSchema),
+  asyncHandler(async (req, res) => {
+    const body = req.body as z.infer<typeof publicOrderSchema>;
+
+    if (body.website && body.website.trim().length > 0) {
+      return sendSuccess(res, { received: true }, 'Order received', 202);
+    }
+
+    const query: Record<string, unknown> = { status: 'approved', ownershipType: 'admin' };
+    if (body.productId && Types.ObjectId.isValid(body.productId)) {
+      query._id = body.productId;
+    } else if (body.productSlug) {
+      query.slug = body.productSlug.trim();
+    } else {
+      throw new AppError(400, 'Product reference is required', 'PRODUCT_REQUIRED');
+    }
+
+    const product = await ProductModel.findOne(query).lean();
+    if (!product) {
+      throw new AppError(404, 'Official product not found or unavailable for direct checkout', 'PRODUCT_NOT_FOUND');
+    }
+
+    const basePrice = product.listingType === 'donate' ? 0 : Math.max(0, Number(product.price ?? 0));
+    let unitPrice = basePrice;
+    if (basePrice > 0) {
+      if (product.discountType === 'fixed' && product.discountValue && product.discountValue > 0) {
+        unitPrice = Math.max(0, Math.round(basePrice - product.discountValue));
+      } else if (product.discountPercent && product.discountPercent > 0) {
+        unitPrice = Math.max(0, Math.round(basePrice * (1 - product.discountPercent / 100)));
+      }
+    }
+
+    const deliveryRate = body.deliveryZone === 'inside_dhaka' ? 60 : 120;
+    const deliveryFee = deliveryRate * body.quantity;
+    const totalAmount = Math.max(0, unitPrice * body.quantity + deliveryFee);
+    const orderNumber = `DN-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+
+    const order = await OrderModel.create({
+      orderNumber,
+      productId: product._id,
+      productTitle: product.title,
+      quantity: body.quantity,
+      unitPrice,
+      totalAmount,
+      customerName: sanitizePlainText(body.customerName, 120),
+      customerPhone: normalizeBdPhone(body.customerPhone),
+      customerEmail: body.customerEmail?.trim() || undefined,
+      customerDivision: sanitizePlainText(body.customerDivision, 60),
+      customerArea: sanitizePlainText(body.customerArea, 120),
+      customerDistrict: sanitizePlainText(body.customerArea, 80),
+      customerAddress: sanitizePlainText(body.customerAddress, 400),
+      deliveryZone: body.deliveryZone,
+      deliveryFee,
+      paymentMethod: 'cod',
+      codAmount: totalAmount,
+      weightKg: 0.5,
+      notes: body.notes ? sanitizePlainText(body.notes, 500) : undefined,
+      createdBy: null,
+    });
+
+    const admins = await UserModel.find({ role: { $in: ['admin', 'super_admin'] }, status: 'active' })
+      .select('_id role')
+      .lean();
+    if (admins.length > 0) {
+      await NotificationModel.insertMany(
+        admins.map((a) => ({
+          recipientUserId: a._id,
+          recipientRole: a.role,
+          type: 'new_order',
+          title: 'New Customer Order Placed',
+          message: `${order.orderNumber}: ${order.customerName} ordered ${order.quantity}x ${order.productTitle} (৳${order.totalAmount})`,
+          link: '/admin/orders',
+        }))
+      );
+    }
+
+    return sendSuccess(
+      res,
+      {
+        orderNumber: order.orderNumber,
+        productTitle: order.productTitle,
+        quantity: order.quantity,
+        unitPrice,
+        basePrice,
+        deliveryFee,
+        totalAmount: order.totalAmount,
+        paymentMethod: order.paymentMethod,
+        status: order.status,
+      },
+      'Order confirmed',
+      201
+    );
+  })
+);
 
 router.get(
   '/',

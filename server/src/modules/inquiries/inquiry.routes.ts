@@ -42,6 +42,15 @@ const createReportSchema = z.object({
   website: z.string().max(100).optional(),
 });
 
+const createContactSchema = z.object({
+  customerName: z.string().min(2).max(120),
+  customerPhone: z.string().max(30).optional().or(z.literal('')),
+  customerEmail: z.string().email().max(160).optional().or(z.literal('')),
+  subject: z.string().min(2).max(160),
+  message: z.string().min(10).max(3000),
+  website: z.string().max(100).optional(),
+});
+
 router.post(
   '/',
   inquiryRateLimiter,
@@ -228,6 +237,62 @@ router.post(
     }
 
     return sendSuccess(res, report, 'Seller report submitted to admin', 201);
+  })
+);
+
+router.post(
+  '/contact',
+  inquiryRateLimiter,
+  resolveAnonymousVisitor,
+  validateBody(createContactSchema),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const body = req.body as z.infer<typeof createContactSchema>;
+
+    if (body.website && body.website.trim().length > 0) {
+      return sendSuccess(res, { received: true }, 'Message received', 202);
+    }
+
+    const phone = body.customerPhone?.trim();
+    const email = body.customerEmail?.trim();
+    if (!phone && !email) {
+      throw new AppError(400, 'Please provide a phone number or email address', 'CONTACT_REQUIRED');
+    }
+    if (phone && !isValidBdPhone(phone)) {
+      throw new AppError(400, 'Please enter a valid Bangladeshi mobile number (e.g. 017XXXXXXXX)', 'INVALID_PHONE');
+    }
+
+    const contactEntry = await InquiryModel.create({
+      entryType: 'inquiry',
+      productId: null,
+      productTitleSnapshot: sanitizePlainText(body.subject, 200),
+      vendorId: null,
+      ownershipType: 'admin',
+      visitorId: req.visitor!.visitorId,
+      customerName: sanitizePlainText(body.customerName, 120),
+      customerPhone: phone ? normalizeBdPhone(phone) : undefined,
+      customerEmail: email || undefined,
+      message: sanitizePlainText(body.message, 3000),
+      source: 'contact_page',
+      status: 'new',
+    });
+
+    const admins = await UserModel.find({ role: { $in: ['admin', 'super_admin'] }, status: 'active' })
+      .select('_id role')
+      .lean();
+    if (admins.length > 0) {
+      await NotificationModel.insertMany(
+        admins.map((a) => ({
+          recipientUserId: a._id,
+          recipientRole: a.role,
+          type: 'contact_inquiry',
+          title: 'New Contact Message',
+          message: `${contactEntry.customerName}: ${contactEntry.productTitleSnapshot}`,
+          link: `/admin/inquiries/${String(contactEntry._id)}`,
+        }))
+      );
+    }
+
+    return sendSuccess(res, contactEntry, 'Message sent successfully', 201);
   })
 );
 

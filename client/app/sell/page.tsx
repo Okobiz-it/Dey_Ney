@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/api';
 import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
+import { MOTION_EASE } from '@/components/MotionPrimitives';
 import { CategoryItem, ProductCondition, ProductImageItem } from '@/types/marketplace';
 
 interface FlatCategory extends CategoryItem {
@@ -169,7 +171,12 @@ function PublicSellContent() {
           title,
           titleBn: titleBn || undefined,
           categoryId,
-          subcategoryId: childCategoryId || subcategoryId || null,
+          subcategoryId:
+            childCategoryId && childCategoryId !== '__others__'
+              ? childCategoryId
+              : subcategoryId && subcategoryId !== '__others__'
+              ? subcategoryId
+              : null,
           condition,
           listingType,
           priceType: 'fixed',
@@ -206,7 +213,12 @@ function PublicSellContent() {
 
   if (submittedTitle) {
     return (
-      <div className="mx-auto max-w-2xl rounded border border-border bg-surface p-8 text-center shadow-sm">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: MOTION_EASE }}
+        className="mx-auto max-w-2xl rounded border border-border bg-surface p-8 text-center shadow-sm"
+      >
         <CheckCircle2 className="mx-auto h-12 w-12 text-brand-primary" aria-hidden="true" />
         <h1 className="mt-4 text-2xl font-bold text-ink-primary">{t.sell.successTitle}</h1>
         <p className="mt-2 text-sm text-ink-secondary">{t.sell.successBody}</p>
@@ -234,12 +246,17 @@ function PublicSellContent() {
             {t.sell.postAnotherBtn}
           </button>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   return (
-    <div className="w-full space-y-5">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: MOTION_EASE }}
+      className="w-full space-y-5"
+    >
       {/* Header + 2-Month Auto-Unlist Warning */}
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="rounded border border-border bg-surface p-5 shadow-sm lg:col-span-7">
@@ -252,12 +269,12 @@ function PublicSellContent() {
 
         <div
           role="note"
-          className="flex items-start gap-3 rounded border border-amber-300 bg-amber-50 p-5 text-amber-950 shadow-sm lg:col-span-5"
+          className="flex items-start gap-3 rounded border border-[#ADB5BD] bg-surface-warm p-5 text-ink-primary shadow-sm lg:col-span-5"
         >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#495057]" aria-hidden="true" />
           <div className="text-xs leading-relaxed">
             <p className="font-bold">{t.sell.expiryWarningTitle}</p>
-            <p className="mt-0.5 text-amber-900">{t.sell.expiryWarningBody}</p>
+            <p className="mt-0.5 text-ink-secondary">{t.sell.expiryWarningBody}</p>
           </div>
         </div>
       </div>
@@ -457,7 +474,7 @@ function PublicSellContent() {
                 />
               </div>
 
-              {subcategories.length > 0 && (
+              {categoryId && (
                 <div>
                   <label htmlFor="sell-subcat" className="block text-xs font-semibold text-ink-primary">
                     {t.sell.subcategory}
@@ -483,12 +500,16 @@ function PublicSellContent() {
                         value: sub._id,
                         label: lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name,
                       })),
+                      {
+                        value: '__others__',
+                        label: lang === 'bn' ? 'অন্যান্য' : 'Others',
+                      },
                     ]}
                   />
                 </div>
               )}
 
-              {childCategories.length > 0 && (
+              {subcategoryId && subcategoryId !== '__others__' && (
                 <div>
                   <label htmlFor="sell-childcat" className="block text-xs font-semibold text-ink-primary">
                     {t.sell.childCategory}
@@ -505,6 +526,10 @@ function PublicSellContent() {
                         value: child._id,
                         label: lang === 'bn' && child.nameBn ? child.nameBn : child.name,
                       })),
+                      {
+                        value: '__others__',
+                        label: lang === 'bn' ? 'অন্যান্য' : 'Others',
+                      },
                     ]}
                   />
                 </div>
@@ -708,29 +733,10 @@ function PublicSellContent() {
           <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <h2 className="text-sm font-bold text-ink-primary">{t.sell.step3}</h2>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-brand-primary px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-secondary">
-                {uploading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>{uploading ? t.sell.uploading : t.sell.addPhotos}</span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  disabled={uploading || images.length >= 3}
-                  onChange={(e) => void handleImageUpload(e.target.files)}
-                  className="hidden"
-                />
-              </label>
+              <span className="text-xs font-semibold text-ink-secondary">{images.length}/3</span>
             </div>
 
-            {images.length === 0 ? (
-              <p className="rounded border border-dashed border-border bg-background p-6 text-center text-xs text-ink-secondary">
-                {t.sell.photoHint}
-              </p>
-            ) : (
+            {images.length > 0 && (
               <div className="grid grid-cols-3 gap-2.5">
                 {images.map((img, i) => (
                   <div
@@ -755,6 +761,46 @@ function PublicSellContent() {
               </div>
             )}
 
+            {images.length < 3 && (
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!uploading && e.dataTransfer.files?.length) {
+                    void handleImageUpload(e.dataTransfer.files);
+                  }
+                }}
+                className={`group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-[#ADB5BD] bg-background px-4 text-center transition-colors hover:border-brand-primary hover:bg-surface-warm/70 ${
+                  images.length === 0 ? 'py-9' : 'py-5'
+                }`}
+              >
+                {uploading ? (
+                  <Loader2 className="h-8 w-8 animate-spin text-brand-primary" aria-hidden="true" />
+                ) : (
+                  <ImagePlus
+                    className="h-8 w-8 text-brand-primary transition-transform group-hover:scale-105"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="text-xs font-bold text-ink-primary">
+                  {uploading
+                    ? t.sell.uploading
+                    : lang === 'bn'
+                    ? 'ছবি আপলোড করতে ক্লিক করুন'
+                    : 'Click to upload image'}
+                </span>
+                <span className="text-[11px] text-ink-secondary">{t.sell.photoHint}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={uploading || images.length >= 3}
+                  onChange={(e) => void handleImageUpload(e.target.files)}
+                  className="hidden"
+                />
+              </label>
+            )}
+
             <button
               type="submit"
               disabled={submitting || uploading}
@@ -765,7 +811,7 @@ function PublicSellContent() {
           </section>
         </div>
       </form>
-    </div>
+    </motion.div>
   );
 }
 

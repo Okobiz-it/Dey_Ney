@@ -122,7 +122,7 @@ export function PrivacyDialog() {
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-brand-primary">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface-warm text-ink-primary">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
@@ -172,7 +172,7 @@ export function PrivacyDialog() {
         </div>
 
         {statusMsg && (
-          <div role="status" aria-live="polite" className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900">
+          <div role="status" aria-live="polite" className="rounded-lg border border-[#ADB5BD] bg-surface-warm p-3 text-xs text-ink-primary">
             {statusMsg}
           </div>
         )}

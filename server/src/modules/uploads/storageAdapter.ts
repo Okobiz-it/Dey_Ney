@@ -165,3 +165,29 @@ export async function deleteStoredImage(keyOrUrl?: string | null): Promise<void>
 
   await Promise.all(Array.from(variants).map((k) => sharedStorageAdapter.delete(k)));
 }
+
+export interface StoredImageRef {
+  key?: string | null;
+  url?: string | null;
+  variants?: {
+    thumb?: string | null;
+    medium?: string | null;
+  } | null;
+}
+
+/**
+ * Deletes an array of stored product images along with all medium/thumb variants
+ * from Cloudinary or local storage, deduplicating keys across URLs and variants.
+ */
+export async function deleteProductImages(images?: StoredImageRef[] | null): Promise<void> {
+  if (!Array.isArray(images) || images.length === 0) return;
+  const targets = new Set<string>();
+  for (const img of images) {
+    if (!img) continue;
+    if (img.key) targets.add(img.key);
+    if (img.url) targets.add(img.url);
+    if (img.variants?.medium) targets.add(img.variants.medium);
+    if (img.variants?.thumb) targets.add(img.variants.thumb);
+  }
+  await Promise.all(Array.from(targets).map((t) => deleteStoredImage(t)));
+}

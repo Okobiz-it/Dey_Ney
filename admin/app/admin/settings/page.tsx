@@ -8,15 +8,24 @@ import { BD_DIVISION_NAMES, BD_DIVISIONS, portalFetch } from '@/lib/api';
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<any>(null);
+  const [initialSnapshot, setInitialSnapshot] = useState<string>('');
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    portalFetch('/analytics/settings').then((r) => setSettings(r.data)).catch(() => undefined);
+    portalFetch('/analytics/settings')
+      .then((r) => {
+        setSettings(r.data);
+        setInitialSnapshot(JSON.stringify(r.data));
+      })
+      .catch(() => undefined);
   }, []);
+
+  const hasChanges = Boolean(settings) && JSON.stringify(settings) !== initialSnapshot;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!hasChanges || saving) return;
     setMsg(null);
     setSaving(true);
     try {
@@ -36,6 +45,7 @@ export default function AdminSettingsPage() {
           defaultStreetAddress: settings.defaultStreetAddress || '',
         }),
       });
+      setInitialSnapshot(JSON.stringify(settings));
       setMsg('Marketplace settings and default admin location updated.');
     } finally {
       setSaving(false);
@@ -206,8 +216,8 @@ export default function AdminSettingsPage() {
               <div className="border-t border-border pt-4">
                 <button
                   type="submit"
-                  disabled={saving}
-                  className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-secondary disabled:opacity-50"
+                  disabled={saving || !hasChanges}
+                  className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Save className="h-4 w-4" />
                   {saving ? 'Saving Settings...' : 'Save Settings'}

@@ -440,8 +440,14 @@ export default function AdminOrdersPage() {
               </button>
               <button
                 type="submit"
-                disabled={busy}
-                className="rounded-lg bg-brand-primary px-5 py-2 text-xs font-bold text-white hover:bg-brand-secondary disabled:opacity-50"
+                disabled={
+                  busy ||
+                  form.productTitle.trim().length < 2 ||
+                  form.customerName.trim().length < 2 ||
+                  !form.customerPhone.trim() ||
+                  form.customerAddress.trim().length < 5
+                }
+                className="rounded-lg bg-brand-primary px-5 py-2 text-xs font-bold text-white hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? 'Creating...' : 'Save Order'}
               </button>

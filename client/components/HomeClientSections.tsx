@@ -53,7 +53,7 @@ export function HomeClientSections() {
         <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
           <Link
             href="/products"
-            className="group inline-flex min-h-[44px] items-center gap-2 rounded-md border border-brand-primary/30 bg-surface px-7 py-2.5 text-sm font-bold text-brand-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-white hover:shadow-md"
+            className="group inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#ADB5BD] bg-surface px-7 py-2.5 text-sm font-bold text-ink-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-[#F8F9FA] hover:shadow-md"
           >
             <span>{t.home.viewAllProducts}</span>
             <ArrowRight

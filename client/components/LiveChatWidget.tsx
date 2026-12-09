@@ -30,18 +30,18 @@ import { useLanguage } from '@/lib/i18n';
 
 const CHAT_DOODLE_SVG = encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140" fill="none">
-    <path d="M18 24h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H26l-6 5v-5h-2a4 4 0 0 1-4-4V28a4 4 0 0 1 4-4Z" stroke="#0F5C46" stroke-opacity="0.07" stroke-width="1.4"/>
-    <path d="M96 20h14l2 14H94l2-14Zm3 0a4 4 0 0 1 8 0" stroke="#C48A3A" stroke-opacity="0.09" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M30 88l8-8 9 9-8 8-9-9Z" stroke="#0F5C46" stroke-opacity="0.065" stroke-width="1.4" stroke-linejoin="round"/>
-    <circle cx="35" cy="87" r="1.4" fill="#0F5C46" fill-opacity="0.08"/>
-    <path d="M94 82h20a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-3v5l-6-5H94a4 4 0 0 1-4-4V86a4 4 0 0 1 4-4Z" stroke="#0F5C46" stroke-opacity="0.07" stroke-width="1.4"/>
-    <path d="M68 54l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7L68 54Z" stroke="#C48A3A" stroke-opacity="0.09" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M18 118c4-4 10-4 14 0m90-54c3-3 7-3 10 0" stroke="#0F5C46" stroke-opacity="0.06" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M18 24h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H26l-6 5v-5h-2a4 4 0 0 1-4-4V28a4 4 0 0 1 4-4Z" stroke="#212529" stroke-opacity="0.06" stroke-width="1.4"/>
+    <path d="M96 20h14l2 14H94l2-14Zm3 0a4 4 0 0 1 8 0" stroke="#495057" stroke-opacity="0.08" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 88l8-8 9 9-8 8-9-9Z" stroke="#212529" stroke-opacity="0.055" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="35" cy="87" r="1.4" fill="#212529" fill-opacity="0.07"/>
+    <path d="M94 82h20a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-3v5l-6-5H94a4 4 0 0 1-4-4V86a4 4 0 0 1 4-4Z" stroke="#212529" stroke-opacity="0.06" stroke-width="1.4"/>
+    <path d="M68 54l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7L68 54Z" stroke="#495057" stroke-opacity="0.08" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M18 118c4-4 10-4 14 0m90-54c3-3 7-3 10 0" stroke="#212529" stroke-opacity="0.055" stroke-width="1.4" stroke-linecap="round"/>
   </svg>`
 );
 
 const CHAT_DOODLE_BG_STYLE: React.CSSProperties = {
-  backgroundColor: '#F3EFE6',
+  backgroundColor: '#E9ECEF',
   backgroundImage: `url("data:image/svg+xml,${CHAT_DOODLE_SVG}")`,
   backgroundRepeat: 'repeat',
   backgroundSize: '140px 140px',
@@ -406,22 +406,22 @@ export function LiveChatWidget() {
       className="fixed bottom-0 right-0 z-50 flex h-[min(86vh,40rem)] w-full flex-col overflow-hidden rounded border border-border bg-surface shadow-2xl sm:bottom-5 sm:right-5 sm:w-[27rem]"
     >
       {/* Header */}
-      <div className="hero-canvas flex items-center justify-between px-4 py-3 text-white">
+      <div className="hero-canvas flex items-center justify-between px-4 py-3 text-[#F8F9FA]">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+            <MessageSquare className="h-4 w-4 shrink-0 text-[#CED4DA]" aria-hidden="true" />
             <h2 className="truncate text-sm font-bold">{sellerLabel}</h2>
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-emerald-100">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#CED4DA]">
             <span className="inline-flex items-center gap-1">
               {connected ? (
-                <Wifi className="h-3 w-3 text-amber-300" aria-hidden="true" />
+                <Wifi className="h-3 w-3 text-[#F8F9FA]" aria-hidden="true" />
               ) : (
                 <WifiOff className="h-3 w-3" aria-hidden="true" />
               )}
               {vendorOnline ? t.chat.adminOnline : t.chat.adminOffline}
             </span>
-            <span className="inline-flex items-center gap-1 text-emerald-200">
+            <span className="inline-flex items-center gap-1 text-[#ADB5BD]">
               <Clock className="h-3 w-3" aria-hidden="true" />
               {t.chat.autoClear}
             </span>
@@ -432,7 +432,7 @@ export function LiveChatWidget() {
           type="button"
           onClick={closeChat}
           aria-label="Close live chat"
-          className="rounded p-1.5 text-emerald-100 transition-colors hover:bg-white/15 hover:text-white"
+          className="rounded p-1.5 text-[#CED4DA] transition-colors hover:bg-white/15 hover:text-white"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -440,13 +440,13 @@ export function LiveChatWidget() {
 
       {/* Offline non-blocking notice */}
       {selectedConvId && !vendorOnline && (
-        <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3.5 py-2 text-[11px] text-amber-900">
+        <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-warm px-3.5 py-2 text-[11px] text-ink-primary">
           <span>{t.chat.offlineNotice}</span>
           {!offlineSent && (
             <button
               type="button"
               onClick={() => setShowCallbackForm((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-300 bg-white px-2 py-0.5 font-semibold text-amber-900 hover:bg-amber-100"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#ADB5BD] bg-surface px-2 py-0.5 font-semibold text-ink-primary hover:bg-background"
             >
               <PhoneCall className="h-3 w-3" aria-hidden="true" />
               {showCallbackForm ? t.chat.hide : t.chat.callback}
@@ -489,7 +489,7 @@ export function LiveChatWidget() {
       )}
 
       {offlineSent && (
-        <div className="border-b border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-900">
+        <div className="border-b border-border bg-surface-warm px-3.5 py-2 text-xs font-medium text-ink-primary">
           {t.chat.callbackSaved}
         </div>
       )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import {
   Loader2,
   MapPin,
   RotateCcw,
+  Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -58,6 +59,8 @@ export function CatalogBrowser({
   ];
 
   const [q, setQ] = useState(searchParams.get('q') || '');
+  const [searchInput, setSearchInput] = useState(searchParams.get('q') || '');
+  const lastSearchThrottleRef = useRef<number>(0);
   const [category, setCategory] = useState(
     lockedCategory ? lockedCategory.slug : searchParams.get('category') || ''
   );
@@ -95,7 +98,9 @@ export function CatalogBrowser({
   useEffect(() => {
     const nextMin = searchParams.get('minPrice') || '';
     const nextMax = searchParams.get('maxPrice') || '';
-    setQ(searchParams.get('q') || '');
+    const nextQ = searchParams.get('q') || '';
+    setQ(nextQ);
+    setSearchInput(nextQ);
     setCategory(lockedCategory ? lockedCategory.slug : searchParams.get('category') || '');
     setDivision(searchParams.get('division') || '');
     setDistrict(searchParams.get('district') || '');
@@ -111,6 +116,34 @@ export function CatalogBrowser({
     setAppliedMaxPrice(nextMax);
     setSort(searchParams.get('sort') || 'newest');
   }, [searchParams, lockedCategory]);
+
+  // Combined leading-edge throttle (450ms) + trailing-edge debounce (280ms) for live sidebar search
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === q) return;
+
+    const commitSearch = (val: string) => {
+      lastSearchThrottleRef.current = Date.now();
+      setQ(val);
+      const next = new URLSearchParams(searchParams.toString());
+      if (val) next.set('q', val);
+      else next.delete('q');
+      const qs = next.toString();
+      router.replace(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
+    };
+
+    const elapsed = Date.now() - lastSearchThrottleRef.current;
+    if (elapsed >= 450) {
+      commitSearch(trimmed);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      commitSearch(trimmed);
+    }, 280);
+
+    return () => clearTimeout(timer);
+  }, [searchInput, q, searchParams, basePath, router]);
 
   const categoriesQuery = useQuery({
     queryKey: ['categories', 'all'],
@@ -354,12 +387,12 @@ export function CatalogBrowser({
   const filterSidebar = (
     <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
       {/* Cohesive Filter Panel Header */}
-      <div className="flex items-center justify-between border-b border-border bg-brand-primary px-4 py-3 text-white">
-        <span className="inline-flex items-center gap-2 text-sm font-bold">
-          <Filter className="h-4 w-4 text-amber-300" aria-hidden="true" />
+      <div className="flex items-center justify-between border-b border-border bg-brand-primary px-4 py-3 text-[#F8F9FA]">
+        <span className="inline-flex items-center gap-2 text-[15px] font-bold">
+          <Filter className="h-4 w-4 text-[#CED4DA]" aria-hidden="true" />
           {t.catalog.filters}
           {activeChips.length > 0 && (
-            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#131C1A]">
+            <span className="rounded-full bg-[#F8F9FA] px-2 py-0.5 text-[11px] font-extrabold text-[#212529]">
               {activeChips.length}
             </span>
           )}
@@ -368,9 +401,9 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={clearAllFilters}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-100 hover:text-white hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#CED4DA] hover:text-[#F8F9FA] hover:underline"
           >
-            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             {t.catalog.clearAll}
           </button>
         )}
@@ -382,7 +415,7 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => toggleSection('categories')}
-            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+            className="flex w-full items-center justify-between text-[13px] font-bold uppercase tracking-wider text-ink-primary"
           >
             <span>{t.catalog.categories}</span>
             {openSections.categories ? (
@@ -454,9 +487,9 @@ export function CatalogBrowser({
                         setMobileFiltersOpen(false);
                         applyFiltersToUrl({ category: '' });
                       }}
-                      className={`w-full rounded px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      className={`w-full rounded px-2.5 py-1.5 text-left text-[13.5px] transition-colors ${
                         !category
-                          ? 'bg-emerald-50 font-bold text-brand-primary'
+                          ? 'bg-surface-warm font-bold text-ink-primary'
                           : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
                       }`}
                     >
@@ -491,9 +524,9 @@ export function CatalogBrowser({
                               });
                               applyFiltersToUrl({ category: c.slug });
                             }}
-                            className={`flex-1 rounded px-2.5 py-1.5 text-left text-xs transition-colors ${
+                            className={`flex-1 rounded px-2.5 py-1.5 text-left text-[13.5px] transition-colors ${
                               category === c.slug
-                                ? 'bg-emerald-50 font-bold text-brand-primary'
+                                ? 'bg-surface-warm font-bold text-ink-primary'
                                 : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
                             }`}
                           >
@@ -540,9 +573,9 @@ export function CatalogBrowser({
                                         });
                                         applyFiltersToUrl({ category: sub.slug });
                                       }}
-                                      className={`flex-1 rounded px-2 py-1 text-left text-[11px] transition-colors ${
+                                      className={`flex-1 rounded px-2 py-1 text-left text-[13px] transition-colors ${
                                         category === sub.slug
-                                          ? 'bg-emerald-50 font-bold text-brand-primary'
+                                          ? 'bg-surface-warm font-bold text-ink-primary'
                                           : 'text-ink-secondary hover:bg-surface-warm hover:text-ink-primary'
                                       }`}
                                     >
@@ -584,9 +617,9 @@ export function CatalogBrowser({
                                               });
                                               applyFiltersToUrl({ category: gc.slug });
                                             }}
-                                            className={`w-full rounded px-2 py-1 text-left text-[11px] transition-colors ${
+                                            className={`w-full rounded px-2 py-1 text-left text-xs transition-colors ${
                                               category === gc.slug
-                                                ? 'bg-emerald-50 font-bold text-brand-primary'
+                                                ? 'bg-surface-warm font-bold text-ink-primary'
                                                 : 'text-ink-secondary/90 hover:bg-surface-warm hover:text-ink-primary'
                                             }`}
                                           >
@@ -631,10 +664,10 @@ export function CatalogBrowser({
             className="flex w-full items-center justify-between rounded-md border border-border bg-background/70 px-3 py-2.5 text-left transition-colors hover:border-brand-primary"
           >
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
                 {t.catalog.location}
               </p>
-              <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs font-semibold text-ink-primary">
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-ink-primary">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
                 <span className="truncate">
                   {division && district
@@ -662,12 +695,53 @@ export function CatalogBrowser({
           )}
         </div>
 
+        {/* Search Input (Live Throttled + Debounced across all pages) */}
+        <div className="p-4">
+          <label
+            htmlFor="sidebar-product-search"
+            className="mb-2 block text-[13px] font-bold uppercase tracking-wider text-ink-primary"
+          >
+            {t.nav.searchBtn}
+          </label>
+          <div className="relative flex items-center">
+            <Search
+              className="pointer-events-none absolute left-3 h-4 w-4 text-ink-secondary"
+              aria-hidden="true"
+            />
+            <input
+              id="sidebar-product-search"
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={t.nav.searchPlaceholder}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="min-h-[40px] w-full rounded-md border border-border bg-background pl-9 pr-8 text-[13.5px] text-ink-primary placeholder:text-ink-secondary focus:border-brand-primary focus:bg-surface focus:outline-none"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setQ('');
+                  applyFiltersToUrl({ q: '' });
+                }}
+                aria-label="Clear search"
+                className="absolute right-2 rounded p-1 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Price Range */}
         <div className="p-4">
           <button
             type="button"
             onClick={() => toggleSection('price')}
-            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+            className="flex w-full items-center justify-between text-[13px] font-bold uppercase tracking-wider text-ink-primary"
           >
             <span>{t.catalog.priceBdt}</span>
             {openSections.price ? (
@@ -736,7 +810,7 @@ export function CatalogBrowser({
                   return (
                     <label
                       key={preset.id}
-                      className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
+                      className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[13.5px] text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
                     >
                       <input
                         type="radio"
@@ -748,7 +822,7 @@ export function CatalogBrowser({
                           setMobileFiltersOpen(false);
                           applyFiltersToUrl({ minPrice: preset.min, maxPrice: preset.max });
                         }}
-                        className="h-3.5 w-3.5 accent-brand-primary"
+                        className="h-4 w-4 accent-brand-primary"
                       />
                       <span className={checked ? 'font-semibold text-ink-primary' : ''}>
                         {preset.label}
@@ -766,7 +840,7 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => toggleSection('seller')}
-            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+            className="flex w-full items-center justify-between text-[13px] font-bold uppercase tracking-wider text-ink-primary"
           >
             <span>{t.catalog.sellerType}</span>
             {openSections.seller ? (
@@ -785,7 +859,7 @@ export function CatalogBrowser({
               ].map((opt) => (
                 <label
                   key={opt.value || 'all'}
-                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
+                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[13.5px] text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
                 >
                   <input
                     type="radio"
@@ -796,7 +870,7 @@ export function CatalogBrowser({
                       setMobileFiltersOpen(false);
                       applyFiltersToUrl({ ownershipType: opt.value });
                     }}
-                    className="h-3.5 w-3.5 accent-brand-primary"
+                    className="h-4 w-4 accent-brand-primary"
                   />
                   <span className={ownershipType === opt.value ? 'font-semibold text-ink-primary' : ''}>
                     {opt.label}
@@ -812,7 +886,7 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => toggleSection('listingType')}
-            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+            className="flex w-full items-center justify-between text-[13px] font-bold uppercase tracking-wider text-ink-primary"
           >
             <span className="inline-flex items-center gap-1.5">
               {t.catalog.listingType}
@@ -835,7 +909,7 @@ export function CatalogBrowser({
               ].map((opt) => (
                 <label
                   key={opt.value || 'all-lt'}
-                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
+                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[13.5px] text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
                 >
                   <input
                     type="radio"
@@ -846,7 +920,7 @@ export function CatalogBrowser({
                       setMobileFiltersOpen(false);
                       applyFiltersToUrl({ listingType: opt.value });
                     }}
-                    className="h-3.5 w-3.5 accent-brand-primary"
+                    className="h-4 w-4 accent-brand-primary"
                   />
                   <span className={listingType === opt.value ? 'font-semibold text-ink-primary' : ''}>
                     {opt.label}
@@ -862,7 +936,7 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => toggleSection('condition')}
-            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+            className="flex w-full items-center justify-between text-[13px] font-bold uppercase tracking-wider text-ink-primary"
           >
             <span className="inline-flex items-center gap-1.5">
               {t.catalog.condition}
@@ -887,7 +961,7 @@ export function CatalogBrowser({
               ].map((opt) => (
                 <label
                   key={opt.value || 'any-cond'}
-                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
+                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[13.5px] text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
                 >
                   <input
                     type="radio"
@@ -898,7 +972,7 @@ export function CatalogBrowser({
                       setMobileFiltersOpen(false);
                       applyFiltersToUrl({ condition: opt.value });
                     }}
-                    className="h-3.5 w-3.5 accent-brand-primary"
+                    className="h-4 w-4 accent-brand-primary"
                   />
                   <span className={condition === opt.value ? 'font-semibold text-ink-primary' : ''}>
                     {opt.label}
@@ -914,7 +988,7 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => toggleSection('availability')}
-            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+            className="flex w-full items-center justify-between text-[13px] font-bold uppercase tracking-wider text-ink-primary"
           >
             <span className="inline-flex items-center gap-1.5">
               {t.catalog.availability}
@@ -937,7 +1011,7 @@ export function CatalogBrowser({
               ].map((opt) => (
                 <label
                   key={opt.value || 'any'}
-                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
+                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[13.5px] text-ink-secondary hover:bg-surface-warm/60 hover:text-ink-primary"
                 >
                   <input
                     type="radio"
@@ -948,7 +1022,7 @@ export function CatalogBrowser({
                       setMobileFiltersOpen(false);
                       applyFiltersToUrl({ availability: opt.value });
                     }}
-                    className="h-3.5 w-3.5 accent-brand-primary"
+                    className="h-4 w-4 accent-brand-primary"
                   />
                   <span className={availability === opt.value ? 'font-semibold text-ink-primary' : ''}>
                     {opt.label}
@@ -964,7 +1038,7 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => toggleSection('pricing')}
-            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-primary"
+            className="flex w-full items-center justify-between text-[13px] font-bold uppercase tracking-wider text-ink-primary"
           >
             <span className="inline-flex items-center gap-1.5">
               {t.catalog.pricingDelivery}
@@ -981,7 +1055,7 @@ export function CatalogBrowser({
 
           {openSections.pricing && (
             <div className="mt-2.5">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-primary">
+              <label className="flex cursor-pointer items-center gap-2 text-[13.5px] font-medium text-ink-primary">
                 <input
                   type="checkbox"
                   checked={deliveryAvailable}
@@ -991,7 +1065,7 @@ export function CatalogBrowser({
                     setMobileFiltersOpen(false);
                     applyFiltersToUrl({ deliveryAvailable: checked ? 'true' : '' });
                   }}
-                  className="h-3.5 w-3.5 rounded accent-brand-primary"
+                  className="h-4 w-4 rounded accent-brand-primary"
                 />
                 <span>{t.catalog.deliveryOnly}</span>
               </label>
@@ -1069,7 +1143,7 @@ export function CatalogBrowser({
                 key={chip.label}
                 type="button"
                 onClick={chip.clear}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-brand-primary transition-colors hover:bg-emerald-100"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#ADB5BD] bg-surface-warm px-3 py-1 text-xs font-semibold text-ink-primary transition-colors hover:bg-[#CED4DA]"
               >
                 {chip.label}
                 <X className="h-3 w-3" aria-hidden="true" />

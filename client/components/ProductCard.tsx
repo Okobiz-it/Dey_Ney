@@ -121,7 +121,7 @@ export function ProductCard({
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
         {hasDiscount && (
-          <span className="absolute left-2.5 top-2.5 inline-flex items-center rounded bg-amber-500 px-2 py-0.5 text-[11px] font-extrabold tracking-tight text-white shadow-sm">
+          <span className="absolute left-2.5 top-2.5 inline-flex items-center rounded bg-[#212529] px-2 py-0.5 text-[11px] font-extrabold tracking-tight text-[#F8F9FA] shadow-sm">
             {discountLabel}
           </span>
         )}
@@ -151,7 +151,7 @@ export function ProductCard({
             <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
               <span
                 className={`text-base font-extrabold tabular-nums ${
-                  isFree ? 'text-purple-700' : 'text-brand-primary'
+                  isFree ? 'text-[#343A40]' : 'text-ink-primary'
                 }`}
               >
                 {priceDisplay}

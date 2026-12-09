@@ -1,18 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   FileText,
   Globe,
   ImagePlus,
   Layers,
+  Loader2,
   Plus,
+  RotateCcw,
+  Save,
   Search,
   Tag,
   Trash2,
   Truck,
+  X,
 } from 'lucide-react';
 import { BD_DIVISION_NAMES, BD_DIVISIONS, getDivisionForDistrict, portalFetch, resolveAssetUrl } from '@/lib/api';
 import { ScrollableSelect } from './ScrollableSelect';
@@ -115,6 +120,183 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const draftStorageKey = `dn_admin_product_draft_${mode}_${initialProduct?._id || 'new'}`;
+  const baselineJsonRef = useRef<string | null>(null);
+  const userTouchedRef = useRef(false);
+  const [readyForDirty, setReadyForDirty] = useState(false);
+  const [restorableDraft, setRestorableDraft] = useState<{ savedAt: number; data: any } | null>(null);
+  const [showExitPopup, setShowExitPopup] = useState(false);
+  const [pendingNavTarget, setPendingNavTarget] = useState<string | null>(null);
+
+  const currentDraftData = useMemo(
+    () => ({
+      title,
+      titleBn,
+      shortDescription,
+      description,
+      categoryId,
+      subcategoryId,
+      childCategoryId,
+      price,
+      discountType,
+      discountValue,
+      locationDivision,
+      locationDistrict,
+      streetAddress,
+      condition,
+      listingType,
+      deliveryAvailable,
+      isFeatured,
+      keywordsText,
+      seoTitle,
+      seoDescription,
+      specs,
+      images,
+    }),
+    [
+      title,
+      titleBn,
+      shortDescription,
+      description,
+      categoryId,
+      subcategoryId,
+      childCategoryId,
+      price,
+      discountType,
+      discountValue,
+      locationDivision,
+      locationDistrict,
+      streetAddress,
+      condition,
+      listingType,
+      deliveryAvailable,
+      isFeatured,
+      keywordsText,
+      seoTitle,
+      seoDescription,
+      specs,
+      images,
+    ]
+  );
+
+  const currentDraftJson = useMemo(() => JSON.stringify(currentDraftData), [currentDraftData]);
+  const isDirty =
+    readyForDirty &&
+    baselineJsonRef.current !== null &&
+    currentDraftJson !== baselineJsonRef.current;
+
+  const isCreateMode = mode === 'admin_create' || mode === 'vendor_create';
+  const hasRequiredFields =
+    title.trim().length >= 3 &&
+    shortDescription.trim().length >= 5 &&
+    description.trim().length >= 10 &&
+    Boolean(categoryId) &&
+    (listingType === 'donate' || (price !== '' && Number(price) >= 0));
+  const isCreateReady = hasRequiredFields && images.length > 0;
+  const canPrimarySave =
+    !saving && !uploading && (isCreateMode ? isCreateReady : isDirty && hasRequiredFields);
+  const canSaveDraft =
+    !saving && !uploading && (isCreateMode ? title.trim().length >= 2 : isDirty);
+
+  useEffect(() => {
+    if (!userTouchedRef.current) {
+      baselineJsonRef.current = currentDraftJson;
+    }
+    if (!readyForDirty) {
+      setReadyForDirty(true);
+    }
+  }, [currentDraftJson, readyForDirty]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(draftStorageKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed?.data) {
+        setRestorableDraft(parsed);
+      }
+    } catch {
+      // Ignore invalid localStorage draft
+    }
+  }, [draftStorageKey]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const timer = setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          draftStorageKey,
+          JSON.stringify({ savedAt: Date.now(), data: currentDraftData })
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [isDirty, draftStorageKey, currentDraftData]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    const handleLinkClick = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest('a[href]') as HTMLAnchorElement | null;
+      if (!target) return;
+      const href = target.getAttribute('href');
+      if (!href || href.startsWith('#') || target.target === '_blank') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPendingNavTarget(href);
+      setShowExitPopup(true);
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('click', handleLinkClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('click', handleLinkClick, true);
+    };
+  }, [isDirty]);
+
+  const clearLocalDraft = () => {
+    try {
+      window.localStorage.removeItem(draftStorageKey);
+    } catch {
+      // Ignore storage errors
+    }
+    setRestorableDraft(null);
+  };
+
+  const applyRestoredDraft = () => {
+    if (!restorableDraft?.data) return;
+    const d = restorableDraft.data;
+    if (typeof d.title === 'string') setTitle(d.title);
+    if (typeof d.titleBn === 'string') setTitleBn(d.titleBn);
+    if (typeof d.shortDescription === 'string') setShortDescription(d.shortDescription);
+    if (typeof d.description === 'string') setDescription(d.description);
+    if (typeof d.categoryId === 'string') setCategoryId(d.categoryId);
+    if (typeof d.subcategoryId === 'string') setSubcategoryId(d.subcategoryId);
+    if (typeof d.childCategoryId === 'string') setChildCategoryId(d.childCategoryId);
+    if (typeof d.price === 'string') setPrice(d.price);
+    if (d.discountType === 'fixed' || d.discountType === 'percent') setDiscountType(d.discountType);
+    if (typeof d.discountValue === 'string') setDiscountValue(d.discountValue);
+    if (typeof d.locationDivision === 'string') setLocationDivision(d.locationDivision);
+    if (typeof d.locationDistrict === 'string') setLocationDistrict(d.locationDistrict);
+    if (typeof d.streetAddress === 'string') setStreetAddress(d.streetAddress);
+    if (d.condition) setCondition(d.condition);
+    if (d.listingType === 'sell' || d.listingType === 'donate') setListingType(d.listingType);
+    if (typeof d.deliveryAvailable === 'boolean') setDeliveryAvailable(d.deliveryAvailable);
+    if (typeof d.isFeatured === 'boolean') setIsFeatured(d.isFeatured);
+    if (typeof d.keywordsText === 'string') setKeywordsText(d.keywordsText);
+    if (typeof d.seoTitle === 'string') setSeoTitle(d.seoTitle);
+    if (typeof d.seoDescription === 'string') setSeoDescription(d.seoDescription);
+    if (Array.isArray(d.specs) && d.specs.length > 0) setSpecs(d.specs);
+    if (Array.isArray(d.images)) setImages(d.images);
+    userTouchedRef.current = true;
+    setRestorableDraft(null);
+  };
+
   const allCats = categoriesQuery.data || [];
   const parentCats = allCats.filter((c) => !c.parentId);
   const subCats = allCats.filter((c) => String(c.parentId) === String(categoryId));
@@ -154,16 +336,15 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     }
   }, [categoryId, allCats, initialProduct, specs]);
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  const uploadImageFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
     setUploading(true);
     setErrorMsg(null);
 
     try {
       const formData = new FormData();
       const remaining = Math.max(1, 3 - images.length);
-      Array.from(files)
+      Array.from(fileList)
         .slice(0, remaining)
         .forEach((f) => formData.append('images', f));
       const res = await portalFetch<{ key: string; url: string; variants?: any }[]>(
@@ -185,11 +366,18 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       setErrorMsg((err as Error).message);
     } finally {
       setUploading(false);
-      e.target.value = '';
     }
   };
 
-  const submitForm = async (submitAction: 'draft' | 'review' | 'publish') => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    await uploadImageFiles(e.target.files);
+    e.target.value = '';
+  };
+
+  const submitForm = async (
+    submitAction: 'draft' | 'review' | 'publish',
+    redirectAfter?: string | null
+  ) => {
     setErrorMsg(null);
     setSuccessMsg(null);
     setSaving(true);
@@ -207,7 +395,12 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       shortDescription,
       description,
       categoryId,
-      subcategoryId: childCategoryId || subcategoryId || null,
+      subcategoryId:
+        childCategoryId && childCategoryId !== '__others__'
+          ? childCategoryId
+          : subcategoryId && subcategoryId !== '__others__'
+          ? subcategoryId
+          : null,
       condition,
       listingType,
       priceType: 'fixed',
@@ -247,23 +440,40 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     try {
       if (mode === 'vendor_create') {
         await portalFetch('/products/vendor', { method: 'POST', body: JSON.stringify(payload) });
-        router.push('/vendor/products');
+        clearLocalDraft();
+        userTouchedRef.current = false;
+        baselineJsonRef.current = currentDraftJson;
+        router.push(redirectAfter && redirectAfter !== '__back__' ? redirectAfter : '/vendor/products');
       } else if (mode === 'vendor_edit') {
         const res = await portalFetch(`/products/vendor/${initialProduct._id}`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        setSuccessMsg(res.message);
+        clearLocalDraft();
+        userTouchedRef.current = false;
+        baselineJsonRef.current = currentDraftJson;
+        if (redirectAfter === '__back__') router.back();
+        else if (redirectAfter) router.push(redirectAfter);
+        else setSuccessMsg(res.message);
       } else if (mode === 'admin_create') {
         await portalFetch('/products/admin', { method: 'POST', body: JSON.stringify(payload) });
-        router.push('/admin/products');
+        clearLocalDraft();
+        userTouchedRef.current = false;
+        baselineJsonRef.current = currentDraftJson;
+        router.push(redirectAfter && redirectAfter !== '__back__' ? redirectAfter : '/admin/products');
       } else {
         await portalFetch(`/products/admin/${initialProduct._id}`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        setSuccessMsg('Product updated successfully.');
+        clearLocalDraft();
+        userTouchedRef.current = false;
+        baselineJsonRef.current = currentDraftJson;
+        if (redirectAfter === '__back__') router.back();
+        else if (redirectAfter) router.push(redirectAfter);
+        else setSuccessMsg('Product updated successfully.');
       }
+      setShowExitPopup(false);
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {
@@ -273,12 +483,131 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
 
   return (
     <form
+      onPointerDownCapture={() => {
+        userTouchedRef.current = true;
+      }}
+      onKeyDownCapture={() => {
+        userTouchedRef.current = true;
+      }}
+      onDropCapture={() => {
+        userTouchedRef.current = true;
+      }}
       onSubmit={(e) => {
         e.preventDefault();
+        if (!canPrimarySave) return;
         void submitForm(isAdmin ? 'publish' : 'review');
       }}
       className="space-y-6"
     >
+      {/* Top Exit / Unsaved Changes Confirmation Popup */}
+      {showExitPopup && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="unsaved-draft-popup-title"
+          className="fixed inset-x-0 top-4 z-50 mx-auto max-w-xl px-4"
+        >
+          <div className="rounded border border-amber-300 bg-surface p-4 shadow-2xl ring-1 ring-black/10">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+                <div>
+                  <h2 id="unsaved-draft-popup-title" className="text-sm font-bold text-ink-primary">
+                    Unsaved Changes
+                  </h2>
+                  <p className="mt-0.5 text-xs text-ink-secondary">
+                    You have unsaved edits on this product. Would you like to save them before leaving or discard your draft?
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExitPopup(false);
+                  setPendingNavTarget(null);
+                }}
+                aria-label="Close popup"
+                className="rounded p-1 text-ink-secondary hover:bg-surface-warm"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  clearLocalDraft();
+                  baselineJsonRef.current = currentDraftJson;
+                  setShowExitPopup(false);
+                  const target = pendingNavTarget;
+                  setPendingNavTarget(null);
+                  if (target === '__back__') router.back();
+                  else if (target) router.push(target);
+                }}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-danger hover:bg-rose-600 hover:text-white"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Discard Draft
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExitPopup(false);
+                  setPendingNavTarget(null);
+                }}
+                className="inline-flex min-h-[34px] items-center rounded border border-border bg-background px-3 text-xs font-semibold text-ink-primary hover:bg-surface-warm"
+              >
+                Keep Editing
+              </button>
+              <button
+                type="button"
+                disabled={!canSaveDraft}
+                onClick={() => void submitForm('draft', pendingNavTarget)}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded bg-brand-primary px-3.5 text-xs font-semibold text-white hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                {saving ? 'Saving...' : 'Save Draft & Exit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Top Saved Local Draft Recovery Banner */}
+      {restorableDraft && !showExitPopup && (
+        <div
+          role="status"
+          className="sticky top-3 z-40 flex flex-wrap items-center justify-between gap-3 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 shadow-md"
+        >
+          <div className="flex items-center gap-2.5">
+            <RotateCcw className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <div>
+              <p className="font-bold">Unsaved draft available</p>
+              <p className="text-[11px] text-amber-800">
+                You made edits earlier without saving ({new Date(restorableDraft.savedAt).toLocaleTimeString()}).
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={clearLocalDraft}
+              className="rounded border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              Discard Draft
+            </button>
+            <button
+              type="button"
+              onClick={applyRestoredDraft}
+              className="rounded bg-brand-primary px-3 py-1.5 font-semibold text-white hover:bg-brand-secondary"
+            >
+              Restore Draft
+            </button>
+          </div>
+        </div>
+      )}
+
       {initialProduct?.status === 'rejected' && initialProduct.rejectionReason && (
         <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 shadow-sm">
           <strong>Moderation Rejection Reason:</strong> {initialProduct.rejectionReason}
@@ -417,6 +746,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   options={[
                     { value: '', label: 'None' },
                     ...subCats.map((c) => ({ value: c._id, label: c.name })),
+                    { value: '__others__', label: 'Others' },
                   ]}
                   className="mt-1.5"
                 />
@@ -428,12 +758,13 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 </label>
                 <ScrollableSelect
                   id="prod-childcat"
-                  disabled={childCats.length === 0}
+                  disabled={!subcategoryId || subcategoryId === '__others__'}
                   value={childCategoryId}
                   onValueChange={(val) => setChildCategoryId(val)}
                   options={[
-                    { value: '', label: childCats.length === 0 ? 'No child categories' : 'None' },
+                    { value: '', label: 'None' },
                     ...childCats.map((c) => ({ value: c._id, label: c.name })),
+                    { value: '__others__', label: 'Others' },
                   ]}
                   className="mt-1.5"
                 />
@@ -732,24 +1063,17 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div>
                 <h2 className="text-sm font-bold text-ink-primary">Product Images</h2>
-                <p className="text-[11px] text-ink-secondary">JPEG, PNG, or WebP up to 5MB (max 3)</p>
+                <p className="text-[11px] text-ink-secondary">
+                  JPEG, PNG, or WebP up to 5MB (max 3 &middot; Recommended 1:1 Square, e.g. 800&times;800 px)
+                </p>
               </div>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-secondary">
-                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                {uploading ? 'Uploading...' : 'Upload'}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  disabled={uploading || images.length >= 3}
-                  onChange={handleImageUpload}
-                  className="hidden"
-                />
-              </label>
+              <span className="rounded bg-surface-warm px-2 py-0.5 text-[11px] font-bold text-ink-secondary">
+                {images.length}/3
+              </span>
             </div>
 
-            {images.length > 0 ? (
-              <div className="grid grid-cols-3 gap-2.5">
+            {images.length > 0 && (
+              <div className="mb-3 grid grid-cols-3 gap-2.5">
                 {images.map((img, idx) => (
                   <div
                     key={`${img.url}-${idx}`}
@@ -798,10 +1122,44 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-xs text-ink-secondary">
-                No images uploaded yet. Add up to 3 product photos.
-              </div>
+            )}
+
+            {images.length < 3 && (
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!uploading && e.dataTransfer.files?.length) {
+                    void uploadImageFiles(e.dataTransfer.files);
+                  }
+                }}
+                className={`group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[#CBD5E1] bg-background px-4 text-center transition-colors hover:border-brand-primary hover:bg-surface-warm/70 ${
+                  images.length === 0 ? 'py-9' : 'py-5'
+                }`}
+              >
+                {uploading ? (
+                  <Loader2 className="h-8 w-8 animate-spin text-brand-primary" aria-hidden="true" />
+                ) : (
+                  <ImagePlus
+                    className="h-8 w-8 text-brand-primary transition-transform group-hover:scale-105"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="text-xs font-bold text-ink-primary">
+                  {uploading ? 'Uploading...' : 'Click to upload image'}
+                </span>
+                <span className="text-[11px] text-ink-secondary">
+                  Drag &amp; drop or click to browse ({3 - images.length} remaining)
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={uploading || images.length >= 3}
+                  onChange={handleImageUpload}
+                  className="hidden"
+                />
+              </label>
             )}
           </section>
 
@@ -843,10 +1201,12 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             <div className="mt-5 flex flex-col gap-2.5 border-t border-border pt-4">
               <button
                 type="submit"
-                disabled={saving}
-                className="min-h-[42px] w-full rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-secondary disabled:opacity-50"
+                disabled={!canPrimarySave}
+                className="min-h-[42px] w-full rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {saving
+                {uploading
+                  ? 'Uploading image...'
+                  : saving
                   ? 'Saving...'
                   : isAdmin
                   ? mode === 'admin_create'
@@ -860,9 +1220,9 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
               {!isAdmin && (
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={!canSaveDraft}
                   onClick={() => void submitForm('draft')}
-                  className="min-h-[40px] w-full rounded-lg border border-border bg-surface-warm px-4 text-sm font-medium text-ink-primary hover:border-brand-primary disabled:opacity-50"
+                  className="min-h-[40px] w-full rounded-lg border border-border bg-surface-warm px-4 text-sm font-medium text-ink-primary hover:border-brand-primary disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Save Draft
                 </button>
@@ -870,7 +1230,14 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
 
               <button
                 type="button"
-                onClick={() => router.back()}
+                onClick={() => {
+                  if (isDirty) {
+                    setPendingNavTarget('__back__');
+                    setShowExitPopup(true);
+                  } else {
+                    router.back();
+                  }
+                }}
                 className="min-h-[40px] w-full rounded-lg border border-border bg-background px-4 text-sm font-medium text-ink-secondary hover:bg-surface-warm"
               >
                 Back
