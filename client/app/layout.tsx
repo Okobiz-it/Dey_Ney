@@ -51,10 +51,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen font-sans antialiased">
+      <body className="flex min-h-screen flex-col font-sans antialiased">
         <Providers>
           <Header categories={categories} />
-          <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 pb-6 pt-3">
+          <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 pb-6 pt-3">
             {children}
           </main>
           <Footer />

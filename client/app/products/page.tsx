@@ -25,8 +25,19 @@ export default function ProductsPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded border border-border bg-surface p-10 text-center text-sm text-ink-secondary">
-          {t.catalog.loadingListings}
+        <div className="min-h-[75vh] space-y-5">
+          <div className="h-20 animate-pulse rounded-lg border border-border bg-surface" />
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="hidden h-[560px] animate-pulse rounded-lg border border-border bg-surface lg:col-span-3 lg:block" />
+            <div className="grid gap-4 sm:grid-cols-2 lg:col-span-9 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-72 animate-pulse rounded-lg border border-border bg-surface"
+                />
+              ))}
+            </div>
+          </div>
         </div>
       }
     >
