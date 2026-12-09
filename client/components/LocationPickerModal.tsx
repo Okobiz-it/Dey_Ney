@@ -63,9 +63,7 @@ export function LocationPickerModal({
     if (open) {
       if (!dialog.open) dialog.showModal();
       setFilterText('');
-      if (selectedDivision) {
-        setExpandedDivs((prev) => ({ ...prev, [selectedDivision]: true }));
-      }
+      setExpandedDivs({});
       setLoading(true);
       apiFetch<{ total: number; divisions?: DivisionEntry[] }>('/products/locations')
         .then((res) => {
@@ -77,9 +75,6 @@ export function LocationPickerModal({
             }))
             .filter((div) => div.count > 0 && div.districts.length > 0);
           setDivisions(activeDivisions);
-          if (!selectedDivision && activeDivisions.length === 1) {
-            setExpandedDivs({ [activeDivisions[0].division]: true });
-          }
         })
         .catch(() => {
           setDivisions([]);
