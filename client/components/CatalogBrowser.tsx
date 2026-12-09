@@ -456,23 +456,19 @@ export function CatalogBrowser({
             <button
               type="button"
               onClick={() => setLocationModalOpen(true)}
-              className="flex w-full items-center justify-between rounded-md border border-border bg-background/70 px-3 py-2.5 text-left transition-colors hover:border-brand-primary"
+              aria-label={t.catalog.location}
+              className="flex min-h-[40px] w-full items-center justify-between rounded-md border border-border bg-background/70 px-3 py-2 text-left transition-colors hover:border-brand-primary"
             >
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
-                  {t.catalog.location}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-ink-primary">
-                  <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
-                  <span className="truncate">
-                    {division && district
-                      ? `${localizeDivision(division, lang)} → ${localizeDistrict(district, lang)}`
-                      : (district ? localizeDistrict(district, lang) : '') ||
-                        (division ? localizeDivision(division, lang) : '') ||
-                        t.nav.allBangladesh}
-                  </span>
-                </p>
-              </div>
+              <p className="flex min-w-0 items-center gap-1.5 truncate text-[13.5px] font-semibold text-ink-primary">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+                <span className="truncate">
+                  {division && district
+                    ? `${localizeDivision(division, lang)} → ${localizeDistrict(district, lang)}`
+                    : (district ? localizeDistrict(district, lang) : '') ||
+                      (division ? localizeDivision(division, lang) : '') ||
+                      t.nav.allBangladesh}
+                </span>
+              </p>
               <ChevronRight className="h-4 w-4 shrink-0 text-ink-secondary" aria-hidden="true" />
             </button>
             {(division || district) && (
