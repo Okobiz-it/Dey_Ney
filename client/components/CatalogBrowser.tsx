@@ -538,7 +538,7 @@ export function CatalogBrowser({
                       {subcategories.map((sub) => (
                         <li key={sub._id} className="space-y-1">
                           <Link
-                            href={`/categories/${sub.slug}`}
+                            href={`/products?category=${encodeURIComponent(sub.slug)}`}
                             className="block text-xs font-medium text-ink-secondary transition-colors hover:text-brand-primary"
                           >
                             {lang === 'bn' && sub.nameBn ? sub.nameBn : sub.name}
@@ -548,7 +548,7 @@ export function CatalogBrowser({
                               {sub.children.map((child) => (
                                 <li key={child._id}>
                                   <Link
-                                    href={`/categories/${child.slug}`}
+                                    href={`/products?category=${encodeURIComponent(child.slug)}`}
                                     className="block text-[11px] text-ink-secondary/90 transition-colors hover:text-brand-primary"
                                   >
                                     {lang === 'bn' && child.nameBn ? child.nameBn : child.name}

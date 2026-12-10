@@ -305,14 +305,20 @@ export function ProductDetailClient({
               {(categoryObj || subcategoryObj) && (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-brand-primary">
                   {categoryObj && (
-                    <Link href={`/categories/${categoryObj.slug}`} className="hover:underline">
+                    <Link
+                      href={`/products?category=${encodeURIComponent(categoryObj.slug)}`}
+                      className="hover:underline"
+                    >
                       {lang === 'bn' && categoryObj.nameBn ? categoryObj.nameBn : categoryObj.name}
                     </Link>
                   )}
                   {subcategoryObj && (
                     <>
                       <span className="text-ink-secondary">/</span>
-                      <Link href={`/categories/${subcategoryObj.slug}`} className="hover:underline">
+                      <Link
+                        href={`/products?category=${encodeURIComponent(subcategoryObj.slug)}`}
+                        className="hover:underline"
+                      >
                         {lang === 'bn' && subcategoryObj.nameBn
                           ? subcategoryObj.nameBn
                           : subcategoryObj.name}

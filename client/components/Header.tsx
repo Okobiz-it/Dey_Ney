@@ -189,7 +189,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
               {categories.map((cat) => (
                 <Link
                   key={cat._id}
-                  href={`/categories/${cat.slug}`}
+                  href={`/products?category=${encodeURIComponent(cat.slug)}`}
                   onClick={() => setMobileMenuOpen(false)}
                   className="block rounded px-3 py-2 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
                 >

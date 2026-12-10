@@ -226,7 +226,7 @@ export function MarketplaceSearchBar({
                     {suggestions.categories.map((c) => (
                       <Link
                         key={c._id}
-                        href={`/categories/${c.slug}`}
+                        href={`/products?category=${encodeURIComponent(c.slug)}`}
                         onClick={() => setShowDropdown(false)}
                         className="rounded border border-border bg-surface-warm px-2.5 py-1 text-xs font-medium text-ink-primary hover:border-brand-primary hover:text-brand-primary"
                       >
