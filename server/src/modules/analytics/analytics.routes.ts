@@ -16,7 +16,7 @@ import { OrderModel } from '../../database/models/Order';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { parsePagination, sendSuccess } from '../../utils/apiResponse';
-import { sanitizePlainText } from '../../utils/sanitize';
+import { normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 
 const router = Router();
@@ -261,12 +261,123 @@ router.get(
   })
 );
 
+/**
+ * Backfills SellerContactModel from existing vendor profiles and community/vendor
+ * product listings so /admin/sellers always reflects onboarded sellers & listings.
+ */
+async function syncMissingSellerContacts(): Promise<void> {
+  const [vendorProducts, vendors] = await Promise.all([
+    ProductModel.find({ ownershipType: 'vendor' })
+      .populate('vendorId', 'businessName publicContactPhone publicContactEmail whatsapp district createdAt')
+      .select('title status sellerInfo vendorId locationDistrict createdAt')
+      .lean(),
+    VendorProfileModel.find({ publicContactPhone: { $exists: true, $ne: '' } })
+      .select('businessName publicContactPhone publicContactEmail whatsapp district createdAt')
+      .lean(),
+  ]);
+
+  const byMobile = new Map<
+    string,
+    {
+      name: string;
+      mobile: string;
+      whatsapp?: string;
+      email?: string;
+      district: string;
+      totalListings: number;
+      approvedListings: number;
+      lastListingTitle?: string;
+      lastSubmittedAt: Date;
+    }
+  >();
+
+  for (const v of vendors) {
+    const rawPhone = v.publicContactPhone?.trim();
+    if (!rawPhone) continue;
+    const mobile = normalizeBdPhone(rawPhone);
+    byMobile.set(mobile, {
+      name: v.businessName || 'Community Seller',
+      mobile,
+      whatsapp: v.whatsapp || mobile,
+      email: v.publicContactEmail || undefined,
+      district: v.district || 'Dhaka',
+      totalListings: 0,
+      approvedListings: 0,
+      lastSubmittedAt: new Date(v.createdAt || Date.now()),
+    });
+  }
+
+  for (const p of vendorProducts) {
+    const vendorObj = p.vendorId as unknown as {
+      businessName?: string;
+      publicContactPhone?: string;
+      publicContactEmail?: string;
+      whatsapp?: string;
+      district?: string;
+    } | null;
+
+    const rawPhone = (p.sellerInfo?.mobile || vendorObj?.publicContactPhone || '').trim();
+    if (!rawPhone) continue;
+    const mobile = normalizeBdPhone(rawPhone);
+
+    const existing = byMobile.get(mobile);
+    const submittedAt = new Date(p.createdAt || Date.now());
+    const isApproved = p.status === 'approved';
+
+    if (!existing) {
+      byMobile.set(mobile, {
+        name: p.sellerInfo?.name || vendorObj?.businessName || 'Community Seller',
+        mobile,
+        whatsapp: p.sellerInfo?.whatsapp || vendorObj?.whatsapp || mobile,
+        email: p.sellerInfo?.email || vendorObj?.publicContactEmail || undefined,
+        district: p.locationDistrict || vendorObj?.district || 'Dhaka',
+        totalListings: 1,
+        approvedListings: isApproved ? 1 : 0,
+        lastListingTitle: p.title,
+        lastSubmittedAt: submittedAt,
+      });
+    } else {
+      existing.totalListings += 1;
+      if (isApproved) existing.approvedListings += 1;
+      if (submittedAt >= existing.lastSubmittedAt) {
+        existing.lastSubmittedAt = submittedAt;
+        existing.lastListingTitle = p.title;
+      }
+    }
+  }
+
+  if (byMobile.size === 0) return;
+
+  const ops = Array.from(byMobile.values()).map((entry) => ({
+    updateOne: {
+      filter: { mobile: entry.mobile },
+      update: {
+        $setOnInsert: {
+          name: entry.name,
+          mobile: entry.mobile,
+          whatsapp: entry.whatsapp,
+          email: entry.email,
+          district: entry.district,
+          totalListings: entry.totalListings,
+          approvedListings: entry.approvedListings,
+          lastListingTitle: entry.lastListingTitle,
+          lastSubmittedAt: entry.lastSubmittedAt,
+        },
+      },
+      upsert: true,
+    },
+  }));
+
+  await SellerContactModel.bulkWrite(ops, { ordered: false });
+}
+
 // Admin: Persistent unique community seller profiles (preserved even if products are deleted)
 router.get(
   '/sellers',
   requireAuth,
   requireRole('admin', 'super_admin', 'support_staff'),
   asyncHandler(async (req, res) => {
+    await syncMissingSellerContacts();
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 30, 100);
     const q = typeof req.query.q === 'string' ? sanitizePlainText(req.query.q, 100) : '';
     const filter: Record<string, unknown> = {};
