@@ -287,7 +287,7 @@ export function ProductDetailClient({
                       />
                     </span>
                   )}
-                  {isOfficialProduct && (
+                  {isOfficialProduct && product.priceType !== 'on_request' && (
                     <span
                       title="DeyNey Official Product"
                       className="inline-flex items-center rounded border border-border bg-surface px-2 py-1 shadow-sm"
@@ -399,6 +399,8 @@ export function ProductDetailClient({
                 >
                   {isFree
                     ? t.card.giveForFree
+                    : product.priceType === 'on_request'
+                    ? `${lang === 'bn' ? 'দাম:' : 'Price:'} ${t.card.priceOnRequest}`
                     : `${lang === 'bn' ? 'দাম:' : 'Price:'} ${formatBdtPrice(discountInfo.finalPrice, 'fixed', lang)}`}
                 </p>
                 {hasDiscount && discountInfo.originalPrice !== null && (
@@ -530,7 +532,7 @@ export function ProductDetailClient({
                 </a>
               )}
 
-              {isOfficialProduct && (
+              {isOfficialProduct && product.priceType !== 'on_request' && (
                 <Link
                   href={`/checkout?product=${encodeURIComponent(product.slug)}`}
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary"

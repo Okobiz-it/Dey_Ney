@@ -7,49 +7,76 @@ import { CategoryItem } from '@/types/marketplace';
 import { resolveAssetUrl } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 
-const VISIBLE_COUNT = 5;
-
 export function CategoryCarousel({ categories }: { categories: CategoryItem[] }) {
   const { lang, t } = useLanguage();
+  const [visibleCount, setVisibleCount] = useState(5);
   const [offset, setOffset] = useState(0);
-  const [direction, setDirection] = useState<1 | -1>(1);
+  const [animateTransition, setAnimateTransition] = useState(true);
   const [paused, setPaused] = useState(false);
 
-  const maxOffset = Math.max(0, categories.length - VISIBLE_COUNT);
-  const showControls = categories.length > VISIBLE_COUNT;
+  useEffect(() => {
+    const updateVisibleCount = () => {
+      const w = window.innerWidth;
+      if (w < 640) setVisibleCount(2);
+      else if (w < 1024) setVisibleCount(3);
+      else setVisibleCount(5);
+    };
+    updateVisibleCount();
+    window.addEventListener('resize', updateVisibleCount);
+    return () => window.removeEventListener('resize', updateVisibleCount);
+  }, []);
+
+  const showControls = categories.length > visibleCount;
+  const trackItems = showControls ? [...categories, ...categories] : categories;
 
   useEffect(() => {
-    if (!showControls || paused) return;
+    if (!showControls) {
+      setOffset(0);
+      return;
+    }
+    if (paused) return;
 
     const timer = setInterval(() => {
-      setOffset((prev) => {
-        if (direction === 1) {
-          if (prev >= maxOffset) {
-            setDirection(-1);
-            return Math.max(0, prev - 1);
-          }
-          return prev + 1;
-        } else {
-          if (prev <= 0) {
-            setDirection(1);
-            return Math.min(maxOffset, prev + 1);
-          }
-          return prev - 1;
-        }
-      });
-    }, 2800);
+      setAnimateTransition(true);
+      setOffset((prev) => prev + 1);
+    }, 2600);
 
     return () => clearInterval(timer);
-  }, [showControls, paused, direction, maxOffset]);
+  }, [showControls, paused]);
+
+  // Seamlessly reset to 0 after sliding through the first full loop
+  useEffect(() => {
+    if (!showControls || categories.length === 0) return;
+    if (offset >= categories.length) {
+      const resetTimer = setTimeout(() => {
+        setAnimateTransition(false);
+        setOffset(0);
+      }, 520);
+      return () => clearTimeout(resetTimer);
+    }
+  }, [offset, showControls, categories.length]);
 
   const handlePrev = () => {
-    setDirection(-1);
+    if (!showControls) return;
+    if (offset === 0) {
+      setAnimateTransition(false);
+      setOffset(categories.length);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setAnimateTransition(true);
+          setOffset(categories.length - 1);
+        });
+      });
+      return;
+    }
+    setAnimateTransition(true);
     setOffset((prev) => Math.max(0, prev - 1));
   };
 
   const handleNext = () => {
-    setDirection(1);
-    setOffset((prev) => Math.min(maxOffset, prev + 1));
+    if (!showControls) return;
+    setAnimateTransition(true);
+    setOffset((prev) => prev + 1);
   };
 
   return (
@@ -58,7 +85,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div className="mb-5 flex items-center justify-between">
+      <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h2 id="categories-heading" className="text-xl font-extrabold tracking-tight text-ink-primary">
             {t.home.categories}
@@ -67,22 +94,20 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
         </div>
 
         {showControls && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={handlePrev}
-              disabled={offset === 0}
               aria-label="Previous category"
-              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-surface text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary disabled:opacity-40"
+              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-surface text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={handleNext}
-              disabled={offset >= maxOffset}
               aria-label="Next category"
-              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-surface text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary disabled:opacity-40"
+              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-surface text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -95,28 +120,30 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
           {t.home.noCategories}
         </div>
       ) : (
-        <div className="overflow-x-hidden py-2 -my-2">
+        <div className="-my-2 overflow-x-hidden py-2">
           <div
-            className="flex gap-3 transition-transform duration-500 ease-out"
+            className={`flex gap-2.5 sm:gap-3 ${
+              animateTransition ? 'transition-transform duration-500 ease-out' : ''
+            }`}
             style={{
               transform: showControls
-                ? `translateX(calc(-${offset} * (20% + 2.4px)))`
+                ? `translateX(calc(-${offset} * (${100 / visibleCount}% + ${visibleCount === 2 ? '5px' : '4px'})))`
                 : 'none',
             }}
           >
-            {categories.map((cat) => (
+            {trackItems.map((cat, idx) => (
               <Link
-                key={cat._id}
+                key={`${cat._id}-${idx}`}
                 href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                className="card-lift group flex w-[calc(50%-6px)] shrink-0 items-center gap-3 rounded border border-border bg-surface p-3.5 hover:border-brand-primary sm:w-[calc(33.333%-8px)] lg:w-[calc(20%-9.6px)]"
+                className="card-lift group flex w-[calc(50%-5px)] shrink-0 items-center gap-2.5 rounded border border-border bg-surface p-2.5 hover:border-brand-primary sm:w-[calc(33.333%-8px)] sm:gap-3 sm:p-3.5 lg:w-[calc(20%-9.6px)]"
               >
                 <img
                   src={resolveAssetUrl(cat.imageUrl)}
                   alt={cat.name}
-                  className="h-11 w-11 shrink-0 rounded border border-border bg-surface-warm object-cover transition-transform duration-300 group-hover:scale-105"
+                  className="h-10 w-10 shrink-0 rounded border border-border bg-surface-warm object-cover transition-transform duration-300 group-hover:scale-105 sm:h-11 sm:w-11"
                 />
-                <div className="min-w-0">
-                  <h3 className="truncate text-sm font-bold text-ink-primary group-hover:text-brand-primary">
+                <div className="min-w-0 flex-1">
+                  <h3 className="line-clamp-2 text-xs font-bold leading-snug text-ink-primary group-hover:text-brand-primary sm:truncate sm:text-sm">
                     {lang === 'bn' && cat.nameBn ? cat.nameBn : cat.name}
                   </h3>
                 </div>

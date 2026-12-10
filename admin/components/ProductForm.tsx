@@ -70,6 +70,9 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       ? String(initialProduct.price)
       : ''
   );
+  const [priceOnRequest, setPriceOnRequest] = useState(
+    initialProduct?.priceType === 'on_request'
+  );
   const [discountType, setDiscountType] = useState<'percent' | 'fixed'>(
     initialProduct?.discountType === 'fixed' ? 'fixed' : 'percent'
   );
@@ -138,6 +141,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       subcategoryId,
       childCategoryId,
       price,
+      priceOnRequest,
       discountType,
       discountValue,
       locationDivision,
@@ -162,6 +166,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       subcategoryId,
       childCategoryId,
       price,
+      priceOnRequest,
       discountType,
       discountValue,
       locationDivision,
@@ -191,7 +196,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     shortDescription.trim().length >= 5 &&
     description.trim().length >= 10 &&
     Boolean(categoryId) &&
-    (listingType === 'donate' || (price !== '' && Number(price) >= 0));
+    (listingType === 'donate' || priceOnRequest || (price !== '' && Number(price) >= 0));
   const isCreateReady = hasRequiredFields && images.length > 0;
   const canPrimarySave =
     !saving && !uploading && (isCreateMode ? isCreateReady : isDirty && hasRequiredFields);
@@ -279,6 +284,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     if (typeof d.subcategoryId === 'string') setSubcategoryId(d.subcategoryId);
     if (typeof d.childCategoryId === 'string') setChildCategoryId(d.childCategoryId);
     if (typeof d.price === 'string') setPrice(d.price);
+    if (typeof d.priceOnRequest === 'boolean') setPriceOnRequest(d.priceOnRequest);
     if (d.discountType === 'fixed' || d.discountType === 'percent') setDiscountType(d.discountType);
     if (typeof d.discountValue === 'string') setDiscountValue(d.discountValue);
     if (typeof d.locationDivision === 'string') setLocationDivision(d.locationDivision);
@@ -389,6 +395,11 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       }
     }
 
+    const effectiveListingType: 'sell' | 'donate' =
+      listingType === 'donate' || (!priceOnRequest && price !== '' && Number(price) === 0)
+        ? 'donate'
+        : 'sell';
+
     const payload = {
       title,
       titleBn: titleBn || undefined,
@@ -402,16 +413,16 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
           ? subcategoryId
           : null,
       condition,
-      listingType,
-      priceType: 'fixed',
-      price: listingType === 'donate' ? 0 : Number(price),
-      discountType: listingType === 'donate' ? 'percent' : discountType,
+      listingType: effectiveListingType,
+      priceType: effectiveListingType === 'donate' ? 'fixed' : priceOnRequest ? 'on_request' : 'fixed',
+      price: effectiveListingType === 'donate' ? 0 : priceOnRequest ? null : Number(price),
+      discountType: effectiveListingType === 'donate' ? 'percent' : discountType,
       discountValue:
-        listingType === 'donate' || !discountValue
+        effectiveListingType === 'donate' || priceOnRequest || !discountValue
           ? 0
           : Math.max(0, Number(discountValue)),
       discountPercent:
-        listingType === 'donate' || !discountValue
+        effectiveListingType === 'donate' || priceOnRequest || !discountValue
           ? 0
           : discountType === 'percent'
           ? Math.min(99, Math.max(0, Number(discountValue)))
@@ -991,14 +1002,40 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                 </label>
                 <input
                   id="prod-price"
-                  type="number"
+                  type={priceOnRequest && listingType !== 'donate' ? 'text' : 'number'}
                   min={0}
-                  disabled={listingType === 'donate'}
-                  required={listingType !== 'donate'}
-                  value={listingType === 'donate' ? '0' : price}
+                  disabled={listingType === 'donate' || priceOnRequest}
+                  required={listingType !== 'donate' && !priceOnRequest}
+                  value={
+                    listingType === 'donate'
+                      ? '0'
+                      : priceOnRequest
+                      ? 'Price on request'
+                      : price
+                  }
                   onChange={(e) => setPrice(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
+                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60 focus:border-brand-primary focus:outline-none"
                 />
+                {listingType !== 'donate' && !priceOnRequest && price !== '' && Number(price) === 0 && (
+                  <p className="mt-1 text-[11px] text-ink-secondary">
+                    Price 0 will be listed as Give for free (donate).
+                  </p>
+                )}
+                {listingType !== 'donate' && (
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
+                    <input
+                      type="checkbox"
+                      checked={priceOnRequest}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setPriceOnRequest(checked);
+                        if (checked) setDiscountValue('');
+                      }}
+                      className="h-4 w-4 rounded accent-brand-primary"
+                    />
+                    Price on request
+                  </label>
+                )}
               </div>
 
               <div>
@@ -1012,16 +1049,16 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                     min={0}
                     max={discountType === 'percent' ? 99 : undefined}
                     placeholder={discountType === 'percent' ? 'e.g. 15' : 'e.g. 200'}
-                    disabled={listingType === 'donate'}
-                    value={listingType === 'donate' ? '' : discountValue}
+                    disabled={listingType === 'donate' || priceOnRequest}
+                    value={listingType === 'donate' || priceOnRequest ? '' : discountValue}
                     onChange={(e) => setDiscountValue(e.target.value)}
-                    className="min-h-[42px] w-full flex-1 rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50 focus:border-brand-primary focus:outline-none"
+                    className="min-h-[42px] w-full flex-1 rounded-lg border border-border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50 focus:border-brand-primary focus:outline-none"
                   />
                   <ScrollableSelect
                     ariaLabel="Discount type"
                     value={discountType}
                     onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
-                    disabled={listingType === 'donate'}
+                    disabled={listingType === 'donate' || priceOnRequest}
                     className="w-36 shrink-0"
                     buttonClassName="min-h-[42px] bg-background text-xs font-semibold"
                     options={[

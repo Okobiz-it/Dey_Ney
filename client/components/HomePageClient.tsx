@@ -331,7 +331,7 @@ export function HomePageClient({
         <h2 id="quick-actions-heading" className="visually-hidden">
           Quick marketplace actions
         </h2>
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
           {featureCards.map((card, idx) => {
             const Icon = card.Icon;
             return (
@@ -345,14 +345,18 @@ export function HomePageClient({
               >
                 <Link
                   href={card.href}
-                  className="group flex h-full items-center gap-3.5 rounded-lg border border-border bg-surface p-4 shadow-sm transition-all duration-200 hover:border-[#495057] hover:shadow-md"
+                  className="group flex h-full items-center gap-2.5 rounded-lg border border-border bg-surface p-3 shadow-sm transition-all duration-200 hover:border-[#495057] hover:shadow-md sm:gap-3.5 sm:p-4"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-background text-ink-primary transition-colors duration-200 group-hover:border-[#212529] group-hover:bg-[#212529] group-hover:text-[#F8F9FA]">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-ink-primary transition-colors duration-200 group-hover:border-[#212529] group-hover:bg-[#212529] group-hover:text-[#F8F9FA] sm:h-11 sm:w-11">
+                    <Icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-ink-primary">{card.title}</p>
-                    <p className="mt-0.5 truncate text-xs text-ink-secondary">{card.sub}</p>
+                    <p className="text-[13px] font-bold leading-snug text-ink-primary sm:truncate sm:text-sm">
+                      {card.title}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-ink-secondary sm:truncate sm:text-xs">
+                      {card.sub}
+                    </p>
                   </div>
                 </Link>
               </motion.div>

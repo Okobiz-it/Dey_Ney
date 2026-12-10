@@ -59,6 +59,7 @@ function PublicSellContent() {
   const [condition, setCondition] = useState<ProductCondition>('good');
   const [listingType, setListingType] = useState<'sell' | 'donate'>(defaultType);
   const [price, setPrice] = useState(defaultType === 'donate' ? '0' : '');
+  const [priceOnRequest, setPriceOnRequest] = useState(false);
   const [discountType, setDiscountType] = useState<'percent' | 'fixed'>('percent');
   const [discountValue, setDiscountValue] = useState('');
 
@@ -67,6 +68,7 @@ function PublicSellContent() {
     if (paramType === 'donate') {
       setListingType('donate');
       setPrice('0');
+      setPriceOnRequest(false);
       setDiscountValue('');
     } else if (paramType === 'sell') {
       setListingType('sell');
@@ -156,7 +158,9 @@ function PublicSellContent() {
 
     setSubmitting(true);
     try {
-      const parsedPrice = listingType === 'donate' ? 0 : Number(price);
+      const parsedPrice = listingType === 'donate' || priceOnRequest ? 0 : Number(price);
+      const effectiveListingType: 'sell' | 'donate' =
+        listingType === 'donate' || (!priceOnRequest && parsedPrice === 0) ? 'donate' : 'sell';
 
       await apiFetch('/products/public-submit', {
         method: 'POST',
@@ -178,16 +182,16 @@ function PublicSellContent() {
               ? subcategoryId
               : null,
           condition,
-          listingType,
-          priceType: 'fixed',
-          price: parsedPrice,
-          discountType: listingType === 'donate' ? 'percent' : discountType,
+          listingType: effectiveListingType,
+          priceType: effectiveListingType === 'donate' ? 'fixed' : priceOnRequest ? 'on_request' : 'fixed',
+          price: effectiveListingType === 'donate' ? 0 : priceOnRequest ? null : parsedPrice,
+          discountType: effectiveListingType === 'donate' ? 'percent' : discountType,
           discountValue:
-            listingType === 'donate' || !discountValue
+            effectiveListingType === 'donate' || priceOnRequest || !discountValue
               ? 0
               : Math.max(0, Number(discountValue)),
           discountPercent:
-            listingType === 'donate' || !discountValue
+            effectiveListingType === 'donate' || priceOnRequest || !discountValue
               ? 0
               : discountType === 'percent'
               ? Math.min(99, Math.max(0, Number(discountValue)))
@@ -658,6 +662,7 @@ function PublicSellContent() {
                   setListingType(nextVal);
                   if (nextVal === 'donate') {
                     setPrice('0');
+                    setPriceOnRequest(false);
                     setDiscountValue('');
                   }
                 }}
@@ -678,43 +683,68 @@ function PublicSellContent() {
                   </label>
                   <input
                     id="sell-price"
-                    type="number"
+                    type={priceOnRequest ? 'text' : 'number'}
                     min={0}
-                    required
+                    disabled={priceOnRequest}
+                    required={!priceOnRequest}
                     placeholder="4500"
-                    value={price}
+                    value={priceOnRequest ? (lang === 'bn' ? 'আলোচনা সাপেক্ষে' : 'Price on request') : price}
                     onChange={(e) => setPrice(e.target.value)}
-                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60 focus:border-brand-primary focus:outline-none"
                   />
-                </div>
-                <div>
-                  <label htmlFor="sell-discount" className="block text-xs font-semibold text-ink-primary">
-                    {lang === 'bn' ? 'ডিসকাউন্ট (ঐচ্ছিক)' : 'Discount (Optional)'}
-                  </label>
-                  <div className="mt-1 flex items-center gap-2">
+                  {!priceOnRequest && price !== '' && Number(price) === 0 && (
+                    <p className="mt-1 text-[11px] font-medium text-ink-secondary">
+                      {lang === 'bn'
+                        ? 'দাম ০ দিলে এটি "ফ্রি দিন (ডোনেট)" হিসেবে প্রকাশিত হবে।'
+                        : 'Setting price to 0 will list this product as Give for free (Donate).'}
+                    </p>
+                  )}
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
                     <input
-                      id="sell-discount"
-                      type="number"
-                      min={0}
-                      max={discountType === 'percent' ? 99 : undefined}
-                      placeholder={discountType === 'percent' ? '15' : '200'}
-                      value={discountValue}
-                      onChange={(e) => setDiscountValue(e.target.value)}
-                      className="min-h-[40px] w-full flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                      type="checkbox"
+                      checked={priceOnRequest}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setPriceOnRequest(checked);
+                        if (checked) {
+                          setDiscountValue('');
+                        }
+                      }}
+                      className="h-4 w-4 rounded accent-brand-primary"
                     />
-                    <ScrollableSelect
-                      ariaLabel="Discount type"
-                      value={discountType}
-                      onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
-                      className="w-32 shrink-0"
-                      buttonClassName="min-h-[40px] bg-background text-xs font-semibold"
-                      options={[
-                        { value: 'percent', label: lang === 'bn' ? '% শতাংশ' : '% Percent' },
-                        { value: 'fixed', label: lang === 'bn' ? '৳ টাকা' : '৳ Fixed Taka' },
-                      ]}
-                    />
-                  </div>
+                    {lang === 'bn' ? 'দাম আলোচনা সাপেক্ষে' : 'Price on request'}
+                  </label>
                 </div>
+                {!priceOnRequest && (
+                  <div>
+                    <label htmlFor="sell-discount" className="block text-xs font-semibold text-ink-primary">
+                      {lang === 'bn' ? 'ডিসকাউন্ট (ঐচ্ছিক)' : 'Discount (Optional)'}
+                    </label>
+                    <div className="mt-1 flex items-center gap-2">
+                      <input
+                        id="sell-discount"
+                        type="number"
+                        min={0}
+                        max={discountType === 'percent' ? 99 : undefined}
+                        placeholder={discountType === 'percent' ? '15' : '200'}
+                        value={discountValue}
+                        onChange={(e) => setDiscountValue(e.target.value)}
+                        className="min-h-[40px] w-full flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                      />
+                      <ScrollableSelect
+                        ariaLabel="Discount type"
+                        value={discountType}
+                        onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
+                        className="w-32 shrink-0"
+                        buttonClassName="min-h-[40px] bg-background text-xs font-semibold"
+                        options={[
+                          { value: 'percent', label: lang === 'bn' ? '% শতাংশ' : '% Percent' },
+                          { value: 'fixed', label: lang === 'bn' ? '৳ টাকা' : '৳ Fixed Taka' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
