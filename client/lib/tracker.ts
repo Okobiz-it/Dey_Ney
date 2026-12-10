@@ -1,6 +1,6 @@
 'use client';
 
-import { API_BASE_URL } from './api';
+import { API_BASE_URL, getStoredVisitorToken, storeVisitorToken } from './api';
 
 export type ClientEventType =
   | 'product_impression'
@@ -74,13 +74,21 @@ export async function flushBehaviorEvents(useKeepAlive = false): Promise<void> {
   if (typeof window === 'undefined' || queue.length === 0) return;
   const batch = queue.splice(0, 40);
   try {
-    await fetch(`${API_BASE_URL}/events/batch`, {
+    const visitorToken = getStoredVisitorToken();
+    const res = await fetch(`${API_BASE_URL}/events/batch`, {
       method: 'POST',
       credentials: 'include',
       keepalive: useKeepAlive,
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(visitorToken ? { 'X-Visitor-Token': visitorToken } : {}),
+      },
       body: JSON.stringify({ events: batch }),
     });
+    const serverVisitorToken = res.headers.get('x-visitor-token');
+    if (serverVisitorToken) {
+      storeVisitorToken(serverVisitorToken);
+    }
   } catch {
     // Drop silently on network failure so tracking never breaks UX
   }

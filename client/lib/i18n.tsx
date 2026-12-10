@@ -324,7 +324,7 @@ export const TRANSLATIONS = {
       step3: '৩. পণ্যের ছবি * (সর্বোচ্চ ৩টি)',
       addPhotos: 'ছবি যোগ করুন',
       uploading: 'আপলোড হচ্ছে...',
-      photoHint: 'পরিষ্কার JPEG, PNG বা WebP ছবি আপলোড করুন (সর্বোচ্চ ৩টি · ৪:৩)।',
+      photoHint: 'পরিষ্কার JPEG, PNG বা WebP ছবি আপলোড করুন (সর্বোচ্চ ৩টি · ৪:৩ রেশিও)।',
       submitBtn: 'অ্যাডমিনের যাচাইয়ের জন্য জমা দিন',
       submitting: 'জমা দেওয়া হচ্ছে...',
       successTitle: 'বিজ্ঞাপনটি সফলভাবে জমা হয়েছে!',

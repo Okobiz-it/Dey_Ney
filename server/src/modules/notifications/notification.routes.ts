@@ -1,11 +1,69 @@
 import { Router } from 'express';
 import { Types } from 'mongoose';
 import { NotificationModel } from '../../database/models/Notification';
+import { InquiryModel } from '../../database/models/Inquiry';
+import { ConversationModel, CHAT_TTL_MS } from '../../database/models/Conversation';
 import { asyncHandler } from '../../middleware/errorMiddleware';
-import { AuthenticatedRequest, requireAuth } from '../../middleware/authMiddleware';
+import { AuthenticatedRequest, isAdminRole, requireAuth } from '../../middleware/authMiddleware';
 import { sendSuccess } from '../../utils/apiResponse';
 
 const router = Router();
+
+router.get(
+  '/unread-summary',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    if (!isAdminRole(req.auth!.role)) {
+      const unreadInquiries = await InquiryModel.countDocuments({
+        vendorId: new Types.ObjectId(req.auth!.vendorId!),
+        entryType: 'inquiry',
+        status: 'new',
+      });
+      return sendSuccess(
+        res,
+        { unreadInquiries, unreadChats: 0 },
+        'Unread counts retrieved'
+      );
+    }
+
+    const now = new Date();
+    const cutoff = new Date(Date.now() - CHAT_TTL_MS);
+
+    const [unreadInquiries, unreadChatAgg] = await Promise.all([
+      InquiryModel.countDocuments({
+        seenByAdmin: { $ne: true },
+        status: 'new',
+      }),
+      ConversationModel.aggregate([
+        {
+          $match: {
+            unreadByVendor: { $gt: 0 },
+            lastMessagePreview: { $exists: true, $ne: '' },
+            $or: [
+              { expiresAt: { $gt: now } },
+              { expiresAt: { $exists: false }, lastMessageAt: { $gt: cutoff } },
+            ],
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$unreadByVendor' },
+          },
+        },
+      ]),
+    ]);
+
+    return sendSuccess(
+      res,
+      {
+        unreadInquiries,
+        unreadChats: unreadChatAgg[0]?.total ?? 0,
+      },
+      'Admin unread summary retrieved'
+    );
+  })
+);
 
 router.get(
   '/',

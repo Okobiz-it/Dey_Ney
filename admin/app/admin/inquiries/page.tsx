@@ -2,22 +2,28 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Flag, MessageSquare, Phone, Search, User } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronRight, Flag, MessageSquare, Phone, Search, User } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { PaginationBar } from '@/components/PaginationBar';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { portalFetch, resolveAssetUrl } from '@/lib/api';
 
-const INQ_BADGE: Record<string, string> = {
-  new: 'bg-amber-50 text-amber-800 border-amber-200',
-  replied: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  closed: 'bg-surface-warm text-ink-secondary border-border',
-  spam: 'bg-rose-50 text-rose-800 border-rose-200',
-};
+function formatRowDate(iso?: string): string {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleDateString('en-BD', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
 
 export default function AdminInquiriesPage() {
-  const qc = useQueryClient();
   const [status, setStatus] = useState('');
   const [entryType, setEntryType] = useState('');
   const [q, setQ] = useState('');
@@ -34,14 +40,6 @@ export default function AdminInquiriesPage() {
     },
   });
 
-  const markStatus = async (id: string, nextStatus: 'replied' | 'closed' | 'spam') => {
-    await portalFetch(`/inquiries/${id}/reply`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    void qc.invalidateQueries({ queryKey: ['admin-inquiries'] });
-  };
-
   const items = listQuery.data?.data || [];
   const meta = listQuery.data?.meta || { page: 1, limit: 20, total: items.length, totalPages: 1 };
 
@@ -52,7 +50,7 @@ export default function AdminInquiriesPage() {
           <div>
             <h1 className="text-xl font-bold text-ink-primary">Inquiry &amp; Reports</h1>
             <p className="text-xs text-ink-secondary">
-              Review customer product inquiries and seller fraud/issue reports. Click any row to open full details.
+              Review customer product inquiries and seller fraud/issue reports. Click any item to inspect and resolve.
             </p>
           </div>
           <span className="rounded border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink-secondary">
@@ -96,13 +94,12 @@ export default function AdminInquiriesPage() {
               setStatus(val);
               setPage(1);
             }}
-            className="w-40"
+            className="w-44"
             buttonClassName="min-h-[38px] bg-background text-xs font-medium"
             options={[
               { value: '', label: 'All Statuses' },
-              { value: 'new', label: 'New' },
+              { value: 'unseen', label: 'New (Unseen)' },
               { value: 'replied', label: 'Replied' },
-              { value: 'closed', label: 'Closed' },
               { value: 'spam', label: 'Spam' },
             ]}
           />
@@ -116,18 +113,19 @@ export default function AdminInquiriesPage() {
           <div className="divide-y divide-border overflow-hidden rounded border border-border bg-surface shadow-sm">
             {items.map((item) => {
               const isReport = item.entryType === 'report';
+              const isUnseen = item.seenByAdmin !== true && item.status === 'new';
               const thumb =
                 item.productId?.images?.[0]?.variants?.thumb || item.productId?.images?.[0]?.url;
 
               return (
-                <div
+                <Link
                   key={item._id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-warm sm:flex-nowrap"
+                  href={`/admin/inquiries/${item._id}`}
+                  className={`group flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-surface-warm sm:flex-nowrap ${
+                    isUnseen ? 'bg-amber-50/30' : ''
+                  }`}
                 >
-                  <Link
-                    href={`/admin/inquiries/${item._id}`}
-                    className="group flex min-w-0 flex-1 items-center gap-3.5"
-                  >
+                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
                     {thumb ? (
                       <img
                         src={resolveAssetUrl(thumb)}
@@ -160,7 +158,11 @@ export default function AdminInquiriesPage() {
                           </span>
                         )}
 
-                        <p className="truncate text-sm font-bold text-ink-primary group-hover:text-brand-primary">
+                        <p
+                          className={`truncate text-sm text-ink-primary group-hover:text-brand-primary ${
+                            isUnseen ? 'font-extrabold' : 'font-semibold'
+                          }`}
+                        >
                           {item.productTitleSnapshot}
                         </p>
 
@@ -183,39 +185,38 @@ export default function AdminInquiriesPage() {
                           </span>
                         )}
                         {isReport && item.reportedSeller?.name && (
-                          <span className="text-danger font-semibold">
+                          <span className="font-semibold text-danger">
                             Reported Seller: {item.reportedSeller.name}
                           </span>
                         )}
-                        <span className="truncate max-w-md">{item.message}</span>
+                        <span className="max-w-md truncate">{item.message}</span>
                       </div>
                     </div>
-                  </Link>
-
-                  <div className="flex shrink-0 items-center gap-2 text-xs">
-                    <span
-                      className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold capitalize ${
-                        INQ_BADGE[item.status] || 'border-border bg-surface-warm text-ink-secondary'
-                      }`}
-                    >
-                      {item.status}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void markStatus(item._id, 'closed')}
-                      className="rounded border border-border bg-background px-2.5 py-1 font-semibold text-brand-primary hover:border-brand-primary"
-                    >
-                      Close
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void markStatus(item._id, 'spam')}
-                      className="rounded border border-rose-200 bg-rose-50 px-2.5 py-1 font-semibold text-danger hover:bg-rose-600 hover:text-white"
-                    >
-                      Spam
-                    </button>
                   </div>
-                </div>
+
+                  <div className="flex shrink-0 items-center gap-3 text-xs">
+                    {isUnseen && (
+                      <span className="inline-flex items-center gap-1.5 rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-600" aria-hidden="true" />
+                        New
+                      </span>
+                    )}
+                    {item.status === 'replied' && (
+                      <span className="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        Replied
+                      </span>
+                    )}
+                    {item.status === 'spam' && (
+                      <span className="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                        Spam
+                      </span>
+                    )}
+                    <span className="hidden whitespace-nowrap text-[11px] text-ink-secondary md:inline">
+                      {formatRowDate(item.createdAt)}
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-ink-secondary transition-transform group-hover:translate-x-0.5 group-hover:text-brand-primary" />
+                  </div>
+                </Link>
               );
             })}
           </div>

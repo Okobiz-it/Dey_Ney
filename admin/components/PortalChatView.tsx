@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCheck,
   Clock,
@@ -13,7 +13,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { portalFetch, SOCKET_BASE_URL } from '@/lib/api';
+import { formatCompactCount, portalFetch, SOCKET_BASE_URL } from '@/lib/api';
 
 interface PortalConversation {
   _id: string;
@@ -68,6 +68,7 @@ function formatShortTime(iso: string): string {
 }
 
 export function PortalChatView({ heading }: { heading: string }) {
+  const qc = useQueryClient();
   const socketRef = useRef<Socket | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -148,11 +149,23 @@ export function PortalChatView({ heading }: { heading: string }) {
           }
           return [...prev, { ...msg, deliveryState: 'sent' }];
         });
+        // Admin is actively viewing this thread: mark incoming visitor message as read immediately
+        if (msg.senderType === 'visitor') {
+          void portalFetch(`/conversations/portal/${msg.conversationId}/messages`)
+            .then(() => {
+              void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
+              void convsQuery.refetch();
+            })
+            .catch(() => undefined);
+          return;
+        }
       }
+      void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
       void convsQuery.refetch();
     });
 
     socket.on('conversation:updated', () => {
+      void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
       void convsQuery.refetch();
     });
 
@@ -192,6 +205,7 @@ export function PortalChatView({ heading }: { heading: string }) {
         if (cancelled) return;
         setMessages(res.data.messages.map((m) => ({ ...m, deliveryState: 'sent' })));
         socketRef.current?.emit('conversation:join', { conversationId: selectedId });
+        void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
         void convsQuery.refetch();
       })
       .catch(() => undefined);
@@ -358,7 +372,7 @@ export function PortalChatView({ heading }: { heading: string }) {
                               </span>
                               {c.unreadByVendor > 0 && (
                                 <span className="rounded bg-brand-primary px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                  {c.unreadByVendor}
+                                  {formatCompactCount(c.unreadByVendor)}
                                 </span>
                               )}
                             </div>

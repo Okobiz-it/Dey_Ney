@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   BarChart3,
-  Bell,
   CheckSquare,
   FolderTree,
   LayoutDashboard,
@@ -21,9 +20,9 @@ import {
   X,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { portalFetch } from '@/lib/api';
+import { formatCompactCount, portalFetch } from '@/lib/api';
 import { usePortalAuth } from './Providers';
-import { PortalLogoMark } from './PortalArt';
+import { AdminRealtimeNotifier } from './AdminRealtimeNotifier';
 
 interface NavItem {
   href: string;
@@ -64,12 +63,18 @@ export function PortalShell({
   const { user, vendor, loading, logout } = usePortalAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const notificationsQuery = useQuery({
-    queryKey: ['portal-notifications'],
-    enabled: Boolean(user),
+  const unreadSummaryQuery = useQuery({
+    queryKey: ['admin-unread-counts'],
+    enabled: Boolean(user && portalKind === 'admin'),
     queryFn: () =>
-      portalFetch<{ unreadCount: number }>('/notifications').then((r) => r.data),
+      portalFetch<{ unreadInquiries: number; unreadChats: number }>(
+        '/notifications/unread-summary'
+      ).then((r) => r.data),
+    refetchInterval: 30_000,
   });
+
+  const unreadInquiries = unreadSummaryQuery.data?.unreadInquiries ?? 0;
+  const unreadChats = unreadSummaryQuery.data?.unreadChats ?? 0;
 
   useEffect(() => {
     if (loading) return;
@@ -128,12 +133,22 @@ export function PortalShell({
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const badgeCount =
+            portalKind === 'admin' && item.href === '/admin/inquiries'
+              ? unreadInquiries
+              : portalKind === 'admin' && item.href === '/admin/chats'
+              ? unreadChats
+              : 0;
+          const badgeText = formatCompactCount(badgeCount);
+
           return (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setSidebarOpen(false)}
-              className={`flex items-center gap-3 rounded px-3 py-2.5 text-xs font-semibold transition-all ${
+              className={`relative flex items-center gap-3 rounded px-3 py-2.5 text-xs font-semibold transition-all ${
+                badgeText ? 'pr-11' : ''
+              } ${
                 active
                   ? 'bg-accent text-ink-primary shadow-sm'
                   : 'text-emerald-100/80 hover:bg-white/10 hover:text-white'
@@ -141,6 +156,18 @@ export function PortalShell({
             >
               <Icon className="h-4 w-4 shrink-0" />
               <span className="truncate">{item.label}</span>
+              {badgeText && (
+                <span
+                  aria-label={`${badgeCount} unread`}
+                  className={`absolute right-2 top-1.5 inline-flex min-w-[18px] items-center justify-center rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                    active
+                      ? 'bg-[#0C3B32] text-white'
+                      : 'bg-amber-400 text-[#0C3B32]'
+                  }`}
+                >
+                  {badgeText}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -199,7 +226,7 @@ export function PortalShell({
           <div className="flex items-center gap-3">
             {portalKind === 'vendor' && vendor && (
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-semibold ${
                   vendor.status === 'active'
                     ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
                     : vendor.status === 'pending'
@@ -220,15 +247,10 @@ export function PortalShell({
                 {vendor.status}
               </span>
             )}
-            <span
-              aria-label="Unread notifications"
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-warm px-3 py-1.5 text-xs font-semibold text-ink-primary"
-            >
-              <Bell className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-              {notificationsQuery.data?.unreadCount ?? 0}
-            </span>
           </div>
         </header>
+
+        {portalKind === 'admin' && <AdminRealtimeNotifier />}
 
         {portalKind === 'vendor' && vendor?.status === 'pending' && (
           <div className="border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-xs text-amber-900">

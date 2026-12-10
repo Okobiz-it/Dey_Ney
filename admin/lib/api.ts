@@ -62,6 +62,17 @@ export function formatWaMeNumber(raw?: string | null): string {
   return digits;
 }
 
+export function formatCompactCount(count: number): string {
+  if (!Number.isFinite(count) || count <= 0) return '';
+  if (count < 1000) return String(Math.floor(count));
+  if (count < 1_000_000) {
+    const k = Math.floor(count / 1000);
+    return count % 1000 === 0 ? `${k}k` : `${k}k+`;
+  }
+  const m = Math.floor(count / 1_000_000);
+  return count % 1_000_000 === 0 ? `${m}M` : `${m}M+`;
+}
+
 export interface ApiEnvelope<T> {
   success: boolean;
   message: string;

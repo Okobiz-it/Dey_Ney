@@ -71,34 +71,57 @@ router.post(
 
     const visitorId = req.visitor!.visitorId;
 
-    // Live chat is exclusively with DeyNey Admin — unified per anonymous visitor
-    let conversation = await ConversationModel.findOne({
+    // Live chat is exclusively with DeyNey Admin — unified per anonymous visitor.
+    // Use an atomic upsert so StrictMode double-invocations or concurrent tabs never create duplicate sessions.
+    const now = new Date();
+    const expiry = next24hExpiry();
+    const setFields: Record<string, unknown> = {
+      productId: product._id,
+      productTitleSnapshot: product.title,
+      expiresAt: expiry,
+    };
+    if (body.guestDisplayName) {
+      setFields.guestDisplayName = sanitizePlainText(body.guestDisplayName, 80);
+    }
+    if (body.guestContactOptional) {
+      setFields.guestContactOptional = sanitizePlainText(body.guestContactOptional, 120);
+    }
+
+    const setOnInsertFields: Record<string, unknown> = {
       visitorId,
       vendorId: null,
       ownershipType: 'admin',
       status: 'open',
-      ...notExpiredConvFilter(),
-    }).sort({ lastMessageAt: -1 });
+      lastMessageAt: now,
+    };
+    if (!body.guestDisplayName) {
+      setOnInsertFields.guestDisplayName = `Guest-${visitorId.slice(0, 6).toUpperCase()}`;
+    }
 
-    const isNew = !conversation;
-    if (!conversation) {
-      conversation = await ConversationModel.create({
+    const rawResult = await ConversationModel.findOneAndUpdate(
+      {
         visitorId,
-        guestDisplayName: body.guestDisplayName
-          ? sanitizePlainText(body.guestDisplayName, 80)
-          : `Guest-${visitorId.slice(0, 6).toUpperCase()}`,
-        guestContactOptional: body.guestContactOptional
-          ? sanitizePlainText(body.guestContactOptional, 120)
-          : undefined,
-        productId: product._id,
-        productTitleSnapshot: product.title,
         vendorId: null,
         ownershipType: 'admin',
         status: 'open',
-        lastMessageAt: new Date(),
-        expiresAt: next24hExpiry(),
-      });
+        ...notExpiredConvFilter(),
+      },
+      {
+        $set: setFields,
+        $setOnInsert: setOnInsertFields,
+      },
+      {
+        upsert: true,
+        new: true,
+        sort: { lastMessageAt: -1 },
+        includeResultMetadata: true,
+      }
+    );
 
+    const conversation = rawResult.value!;
+    const isNew = !rawResult.lastErrorObject?.updatedExisting;
+
+    if (isNew) {
       await ProductModel.updateOne(
         { _id: product._id },
         { $inc: { chatCount: 1, popularityScore: 2 } }
@@ -117,17 +140,6 @@ router.post(
           },
         ],
       });
-    } else {
-      conversation.productId = product._id;
-      conversation.productTitleSnapshot = product.title;
-      conversation.expiresAt = next24hExpiry();
-      if (body.guestDisplayName) {
-        conversation.guestDisplayName = sanitizePlainText(body.guestDisplayName, 80);
-      }
-      if (body.guestContactOptional) {
-        conversation.guestContactOptional = sanitizePlainText(body.guestContactOptional, 120);
-      }
-      await conversation.save();
     }
 
     const vendorOnline = isAdminOnline();
@@ -257,8 +269,11 @@ router.post(
       } else {
         io.to('admin:support').emit('conversation:updated', {
           conversationId: String(conv._id),
+          guestDisplayName: conv.guestDisplayName || `Guest-${conv.visitorId.slice(0, 6).toUpperCase()}`,
+          productTitle: conv.productTitleSnapshot,
           lastMessagePreview: conv.lastMessagePreview,
           unreadByVendor: conv.unreadByVendor,
+          isNewVisitorMessage: true,
         });
       }
     }
@@ -278,6 +293,7 @@ router.get(
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 25, 100);
     const filter: Record<string, unknown> = {
       ...notExpiredConvFilter(),
+      lastMessagePreview: { $exists: true, $ne: '' },
     };
 
     const [conversations, total] = await Promise.all([
@@ -326,6 +342,7 @@ router.get(
       .lean();
 
     await ConversationModel.updateOne({ _id: conv._id }, { $set: { unreadByVendor: 0 } });
+    getIO()?.to('admin:support').emit('admin:counts_changed');
     return sendSuccess(res, { conversation: conv, messages }, 'Messages retrieved');
   })
 );
@@ -371,6 +388,7 @@ router.post(
     const io = getIO();
     if (io) {
       io.to(`conv:${conv._id}`).emit('message:new', msg);
+      io.to('admin:support').emit('admin:counts_changed');
     }
 
     return sendSuccess(res, msg, 'Message sent', 201);

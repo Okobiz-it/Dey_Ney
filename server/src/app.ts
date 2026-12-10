@@ -47,6 +47,7 @@ export function createApp() {
     cors({
       origin: [env.CLIENT_URL, env.ADMIN_URL],
       credentials: true,
+      exposedHeaders: ['X-Visitor-Token', 'X-Request-Id'],
     })
   );
   app.use(compression());

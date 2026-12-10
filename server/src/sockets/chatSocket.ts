@@ -86,10 +86,15 @@ export function attachChatSocket(server: http.Server): Server {
       const cookies = parseCookies(socket.handshake.headers.cookie);
       const clientType = socket.handshake.auth?.clientType as string | undefined;
       const tokenFromAuth = typeof socket.handshake.auth?.token === 'string' ? socket.handshake.auth.token : undefined;
+      const visitorTokenFromAuth =
+        typeof socket.handshake.auth?.visitorToken === 'string'
+          ? socket.handshake.auth.visitorToken
+          : undefined;
 
       // Public client explicitly connects as guest so shared localhost portal cookies never hijack guest chat
       if (clientType === 'guest') {
-        const verifiedVisitorId = verifyVisitorCookie(cookies.bh_vid);
+        const verifiedVisitorId =
+          verifyVisitorCookie(visitorTokenFromAuth) || verifyVisitorCookie(cookies.bh_vid);
         if (verifiedVisitorId) {
           (socket.data as { identity: SocketIdentity }).identity = {
             kind: 'guest',
@@ -130,8 +135,9 @@ export function attachChatSocket(server: http.Server): Server {
         return next();
       }
 
-      // Guest authentication strictly via signed first-party cookie
-      const verifiedVisitorId = verifyVisitorCookie(cookies.bh_vid);
+      // Guest authentication strictly via server-signed visitor token or first-party cookie
+      const verifiedVisitorId =
+        verifyVisitorCookie(visitorTokenFromAuth) || verifyVisitorCookie(cookies.bh_vid);
       if (verifiedVisitorId) {
         (socket.data as { identity: SocketIdentity }).identity = {
           kind: 'guest',
@@ -315,10 +321,15 @@ export function attachChatSocket(server: http.Server): Server {
           } else {
             io.to('admin:support').emit('conversation:updated', {
               conversationId: String(conv._id),
+              guestDisplayName: conv.guestDisplayName || `Guest-${conv.visitorId.slice(0, 6).toUpperCase()}`,
+              productTitle: conv.productTitleSnapshot,
               lastMessagePreview: conv.lastMessagePreview,
               unreadByVendor: conv.unreadByVendor,
+              isNewVisitorMessage: true,
             });
           }
+        } else if (!conv.vendorId) {
+          io.to('admin:support').emit('admin:counts_changed');
         }
 
         ack?.({ ok: true, message: msg });

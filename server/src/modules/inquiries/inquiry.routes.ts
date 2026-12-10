@@ -15,6 +15,7 @@ import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText } from
 import { ingestBehaviorEvents } from '../recommendations/recommendation.service';
 import { generateOpaqueToken } from '../../utils/crypto';
 import { activePublicFilter } from '../products/product.routes';
+import { getIO } from '../../sockets/chatSocket';
 
 const router = Router();
 
@@ -29,7 +30,7 @@ const createInquirySchema = z.object({
 });
 
 const replyInquirySchema = z.object({
-  status: z.enum(['replied', 'closed', 'spam']),
+  status: z.enum(['new', 'replied', 'closed', 'spam']),
   vendorReply: z.string().max(3000).optional(),
 });
 
@@ -160,6 +161,17 @@ router.post(
       ],
     });
 
+    if (!product.vendorId) {
+      getIO()?.to('admin:support').emit('inquiry:new', {
+        id: String(inquiry._id),
+        entryType: 'inquiry',
+        customerName: inquiry.customerName,
+        productTitle: product.title,
+        message: inquiry.message.slice(0, 140),
+        createdAt: inquiry.createdAt,
+      });
+    }
+
     return sendSuccess(res, inquiry, 'Inquiry sent successfully', 201);
   })
 );
@@ -237,6 +249,16 @@ router.post(
       );
     }
 
+    getIO()?.to('admin:support').emit('inquiry:new', {
+      id: String(report._id),
+      entryType: 'report',
+      customerName: report.customerName,
+      productTitle: product.title,
+      reportReason: report.reportReason,
+      message: report.message.slice(0, 140),
+      createdAt: report.createdAt,
+    });
+
     return sendSuccess(res, report, 'Seller report submitted to admin', 201);
   })
 );
@@ -293,6 +315,15 @@ router.post(
       );
     }
 
+    getIO()?.to('admin:support').emit('inquiry:new', {
+      id: String(contactEntry._id),
+      entryType: 'inquiry',
+      customerName: contactEntry.customerName,
+      productTitle: contactEntry.productTitleSnapshot,
+      message: contactEntry.message.slice(0, 140),
+      createdAt: contactEntry.createdAt,
+    });
+
     return sendSuccess(res, contactEntry, 'Message sent successfully', 201);
   })
 );
@@ -318,7 +349,13 @@ router.get(
     }
 
     if (typeof req.query.status === 'string' && req.query.status.trim()) {
-      filter.status = req.query.status.trim();
+      const st = req.query.status.trim();
+      if (st === 'unseen') {
+        filter.status = 'new';
+        filter.seenByAdmin = { $ne: true };
+      } else {
+        filter.status = st;
+      }
     }
 
     if (typeof req.query.q === 'string' && req.query.q.trim()) {
@@ -372,6 +409,10 @@ router.get(
       if (item.entryType === 'report' || String(item.vendorId?._id || item.vendorId) !== req.auth!.vendorId) {
         throw new AppError(403, 'Forbidden', 'FORBIDDEN');
       }
+    } else if (!item.seenByAdmin) {
+      await InquiryModel.updateOne({ _id: item._id }, { $set: { seenByAdmin: true } });
+      item.seenByAdmin = true;
+      getIO()?.to('admin:support').emit('admin:counts_changed');
     }
 
     return sendSuccess(res, item, 'Inquiry/report retrieved');
@@ -400,12 +441,28 @@ router.patch(
     }
 
     inquiry.status = body.status;
-    if (body.vendorReply !== undefined) {
+    if (isAdminRole(req.auth!.role)) {
+      inquiry.seenByAdmin = true;
+    }
+    if (body.status === 'new') {
+      inquiry.repliedAt = undefined;
+      inquiry.repliedBy = undefined;
+      if (body.vendorReply !== undefined) {
+        inquiry.vendorReply = sanitizePlainText(body.vendorReply, 3000);
+      }
+    } else if (body.vendorReply !== undefined) {
       inquiry.vendorReply = sanitizePlainText(body.vendorReply, 3000);
+      inquiry.repliedAt = new Date();
+      inquiry.repliedBy = new Types.ObjectId(req.auth!.sub);
+    } else {
       inquiry.repliedAt = new Date();
       inquiry.repliedBy = new Types.ObjectId(req.auth!.sub);
     }
     await inquiry.save();
+
+    if (isAdminRole(req.auth!.role)) {
+      getIO()?.to('admin:support').emit('admin:counts_changed');
+    }
 
     return sendSuccess(res, inquiry, 'Inquiry updated');
   })

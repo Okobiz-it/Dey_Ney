@@ -28,25 +28,42 @@ export async function resolveAnonymousVisitor(
 ): Promise<void> {
   try {
     const rawCookie = req.cookies?.[VISITOR_COOKIE_NAME] as string | undefined;
-    const verifiedId = verifyVisitorCookie(rawCookie);
+    const rawHeader =
+      typeof req.headers['x-visitor-token'] === 'string'
+        ? req.headers['x-visitor-token'].trim()
+        : undefined;
+
+    // Prefer client-pinned server-signed X-Visitor-Token header (prevents parallel first-load cookie races),
+    // falling back to the first-party httpOnly bh_vid cookie. Both are HMAC-verified with VISITOR_COOKIE_SECRET.
+    const verifiedFromHeader = verifyVisitorCookie(rawHeader);
+    const verifiedFromCookie = verifyVisitorCookie(rawCookie);
+    const verifiedId = verifiedFromHeader || verifiedFromCookie;
 
     const ttlDate = new Date(Date.now() + env.VISITOR_COOKIE_TTL_DAYS * 24 * 60 * 60 * 1000);
 
     if (verifiedId) {
       const existing = await AnonymousVisitorModel.findOneAndUpdate(
         { visitorId: verifiedId },
-        { $set: { lastSeenAt: new Date(), expiresAt: ttlDate } },
-        { new: true }
+        {
+          $set: { lastSeenAt: new Date(), expiresAt: ttlDate },
+          $setOnInsert: { visitorId: verifiedId, trackingOptOut: false, firstSeenAt: new Date() },
+        },
+        { upsert: true, new: true }
       ).lean();
 
-      if (existing) {
-        req.visitor = {
-          visitorId: existing.visitorId,
-          trackingOptOut: Boolean(existing.trackingOptOut),
-          isNewVisitor: false,
-        };
-        return next();
+      const signedToken = signVisitorCookie(existing.visitorId);
+      // Keep the httpOnly bh_vid cookie in sync with the canonical visitor ID
+      if (verifiedFromCookie !== existing.visitorId) {
+        res.cookie(VISITOR_COOKIE_NAME, signedToken, getCookieOptions());
       }
+      res.setHeader('X-Visitor-Token', signedToken);
+
+      req.visitor = {
+        visitorId: existing.visitorId,
+        trackingOptOut: Boolean(existing.trackingOptOut),
+        isNewVisitor: false,
+      };
+      return next();
     }
 
     const newVisitorId = generateOpaqueToken(16);
@@ -58,7 +75,9 @@ export async function resolveAnonymousVisitor(
       expiresAt: ttlDate,
     });
 
-    res.cookie(VISITOR_COOKIE_NAME, signVisitorCookie(newVisitorId), getCookieOptions());
+    const signedToken = signVisitorCookie(newVisitorId);
+    res.cookie(VISITOR_COOKIE_NAME, signedToken, getCookieOptions());
+    res.setHeader('X-Visitor-Token', signedToken);
     req.visitor = {
       visitorId: newVisitorId,
       trackingOptOut: false,

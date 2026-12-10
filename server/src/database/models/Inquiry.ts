@@ -25,6 +25,7 @@ export interface IInquiry extends Document {
   customerEmail?: string;
   message: string;
   status: InquiryStatus;
+  seenByAdmin: boolean;
   vendorReply?: string;
   repliedAt?: Date;
   repliedBy?: Types.ObjectId;
@@ -59,6 +60,7 @@ const inquirySchema = new Schema<IInquiry>(
     customerEmail: { type: String, trim: true, lowercase: true, maxlength: 160 },
     message: { type: String, required: true, trim: true, maxlength: 3000 },
     status: { type: String, enum: ['new', 'replied', 'closed', 'spam'], default: 'new', index: true },
+    seenByAdmin: { type: Boolean, default: false, index: true },
     vendorReply: { type: String, trim: true, maxlength: 3000 },
     repliedAt: { type: Date },
     repliedBy: { type: Schema.Types.ObjectId, ref: 'User' },

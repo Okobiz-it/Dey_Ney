@@ -125,19 +125,50 @@ export interface ApiEnvelope<T> {
   };
 }
 
+const VISITOR_TOKEN_STORAGE_KEY = 'bh_vid_token';
+
+export function getStoredVisitorToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(VISITOR_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function storeVisitorToken(token: string | null | undefined, force = false): void {
+  if (typeof window === 'undefined' || !token) return;
+  try {
+    // Lock in the first server-signed visitor token during parallel first-load requests,
+    // while allowing recovery if a previously sent token was rotated/rejected by the server.
+    if (force || !window.localStorage.getItem(VISITOR_TOKEN_STORAGE_KEY)) {
+      window.localStorage.setItem(VISITOR_TOKEN_STORAGE_KEY, token);
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
 export async function apiFetch<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<ApiEnvelope<T>> {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+  const visitorToken = getStoredVisitorToken();
   const res = await fetch(url, {
     ...options,
     credentials: 'include',
     headers: {
       ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(visitorToken ? { 'X-Visitor-Token': visitorToken } : {}),
       ...(options.headers || {}),
     },
   });
+
+  const serverVisitorToken = res.headers.get('x-visitor-token');
+  if (serverVisitorToken) {
+    storeVisitorToken(serverVisitorToken, Boolean(visitorToken));
+  }
 
   const json = await res.json().catch(() => ({
     success: false,

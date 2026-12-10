@@ -14,7 +14,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { apiFetch, SOCKET_BASE_URL } from '@/lib/api';
+import { apiFetch, getStoredVisitorToken, SOCKET_BASE_URL } from '@/lib/api';
 import {
   getLocalConversations,
   getLocalMessages,
@@ -46,6 +46,27 @@ const CHAT_DOODLE_BG_STYLE: React.CSSProperties = {
   backgroundRepeat: 'repeat',
   backgroundSize: '140px 140px',
 };
+
+const startInFlight = new Map<
+  string,
+  Promise<{ data: { conversation: LocalChatConversation; vendorOnline: boolean } }>
+>();
+
+function startConversationDeduped(productId: string) {
+  const existing = startInFlight.get(productId);
+  if (existing) return existing;
+  const promise = apiFetch<{
+    conversation: LocalChatConversation;
+    vendorOnline: boolean;
+  }>('/conversations/start', {
+    method: 'POST',
+    body: JSON.stringify({ productId }),
+  }).finally(() => {
+    startInFlight.delete(productId);
+  });
+  startInFlight.set(productId, promise);
+  return promise;
+}
 
 export function LiveChatWidget() {
   const { isChatOpen, closeChat, activeChatProduct } = useMarketplaceUi();
@@ -127,13 +148,7 @@ export function LiveChatWidget() {
 
         let targetId: string | null = null;
         if (activeChatProduct) {
-          const started = await apiFetch<{
-            conversation: LocalChatConversation;
-            vendorOnline: boolean;
-          }>('/conversations/start', {
-            method: 'POST',
-            body: JSON.stringify({ productId: activeChatProduct._id }),
-          });
+          const started = await startConversationDeduped(activeChatProduct._id);
           if (cancelled) return;
           targetId = started.data.conversation._id;
           setSelectedConvId(targetId);
@@ -148,8 +163,10 @@ export function LiveChatWidget() {
         setConversations(list.data);
         await saveLocalConversations(list.data);
 
-        if (!targetId && list.data.length > 0) {
-          setSelectedConvId(list.data[0]._id);
+        if (list.data.length > 0) {
+          // Always anchor to the server's canonical conversation ID so reloads stay in one session
+          const canonicalId = targetId || list.data[0]._id;
+          setSelectedConvId(canonicalId);
         }
         setReadyForSocket(true);
       } catch (err) {
@@ -169,9 +186,13 @@ export function LiveChatWidget() {
   useEffect(() => {
     if (!isChatOpen || !readyForSocket) return;
 
+    const visitorToken = getStoredVisitorToken();
     const socket = io(SOCKET_BASE_URL, {
       withCredentials: true,
-      auth: { clientType: 'guest' },
+      auth: {
+        clientType: 'guest',
+        ...(visitorToken ? { visitorToken } : {}),
+      },
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 8,
     });
