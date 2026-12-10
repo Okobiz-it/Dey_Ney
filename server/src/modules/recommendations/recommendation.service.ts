@@ -397,6 +397,139 @@ function applyVendorDiversity<T extends { vendorId?: any }>(
   return selected;
 }
 
+function scoreCandidateProducts(
+  candidates: any[],
+  profile: any | null,
+  config: any,
+  hasEnoughSignals: boolean
+) {
+  if (!hasEnoughSignals || !profile) {
+    const scoredCold = candidates.map((p) => {
+      const ageDays = Math.max(0, (Date.now() - new Date(p.publishedAt || p.createdAt).getTime()) / 86400000);
+      const freshness = Math.exp(-ageDays / 30);
+      const popularity = Math.log1p(p.popularityScore || 0) / 5;
+      const featuredBoost = p.isFeatured ? 0.25 : 0;
+      const score = 0.45 * popularity + 0.35 * freshness + featuredBoost;
+      return {
+        ...p,
+        recommendationMeta: {
+          score: Number(score.toFixed(4)),
+          reasons: [p.isFeatured ? 'Featured on DeyNey' : 'Trending across marketplace'],
+        },
+      };
+    });
+    scoredCold.sort((a, b) => b.recommendationMeta.score - a.recommendationMeta.score);
+    return scoredCold;
+  }
+
+  const halfLife = config.decayHalfLifeDays;
+  const catAffinityMap = new Map<string, number>();
+  let maxCatScore = 0.001;
+  for (const c of profile.preferredCategories) {
+    const decayed = c.interestScore * decayFactor(c.lastInteractedAt, halfLife);
+    catAffinityMap.set(c.categoryId, decayed);
+    if (decayed > maxCatScore) maxCatScore = decayed;
+  }
+
+  const attrPrefs = profile.preferredAttributes || {};
+  const attrEntries = attrPrefs instanceof Map ? Array.from(attrPrefs.entries()) : Object.entries(attrPrefs);
+  const attrScoreMap = new Map<string, number>(attrEntries.map(([k, v]) => [k, Number(v)]));
+  const maxAttrScore = Math.max(1, ...Array.from(attrScoreMap.values()));
+
+  const searchTokens = new Set<string>();
+  for (const s of profile.recentSearches.slice(0, 6)) {
+    for (const tok of tokenize(s.normalizedQuery)) searchTokens.add(tok);
+  }
+
+  const recentViewedSet = new Set(profile.recentProductViews.slice(0, 10).map((v: any) => v.productId));
+  const avgViewedPrices = profile.recentProductViews
+    .map((v: any) => v.price)
+    .filter((pr: unknown): pr is number => typeof pr === 'number' && pr > 0);
+  const targetPrice =
+    avgViewedPrices.length > 0
+      ? avgViewedPrices.reduce((a: number, b: number) => a + b, 0) / avgViewedPrices.length
+      : null;
+
+  const maxPop = Math.max(1, ...candidates.map((c) => c.popularityScore || 0));
+  const rw = config.rankingWeights;
+
+  const scored = candidates.map((p) => {
+    const pid = String(p._id);
+    const catId = String((p.categoryId as any)?._id || p.categoryId);
+    const subId = p.subcategoryId ? String((p.subcategoryId as any)?._id || p.subcategoryId) : '';
+
+    const catRaw = Math.max(catAffinityMap.get(catId) ?? 0, catAffinityMap.get(subId) ?? 0);
+    const categoryAffinity = Math.min(1, catRaw / maxCatScore);
+
+    let attrMatches = 0;
+    const specsObj = p.specifications instanceof Map ? Object.fromEntries(p.specifications) : p.specifications || {};
+    for (const [k, val] of Object.entries(specsObj)) {
+      const key = `${String(k).toLowerCase()}:${String(val).toLowerCase()}`;
+      attrMatches += attrScoreMap.get(key) ?? 0;
+    }
+    for (const kw of p.searchKeywords || []) {
+      attrMatches += attrScoreMap.get(`kw:${String(kw).toLowerCase()}`) ?? 0;
+    }
+    let priceSim = 0.5;
+    if (targetPrice && p.price) {
+      const diffRatio = Math.abs(p.price - targetPrice) / Math.max(targetPrice, 1);
+      priceSim = Math.max(0, 1 - Math.min(1, diffRatio));
+    }
+    const productSimilarity = Math.min(1, 0.7 * Math.min(1, attrMatches / (maxAttrScore * 2)) + 0.3 * priceSim);
+
+    let searchRelevance = 0;
+    if (searchTokens.size > 0) {
+      const productTokens = tokenize(
+        `${p.title} ${p.shortDescription} ${(p.searchKeywords || []).join(' ')}`
+      );
+      let hits = 0;
+      for (const t of searchTokens) {
+        if (productTokens.has(t)) hits += 1;
+      }
+      searchRelevance = Math.min(1, hits / Math.min(3, searchTokens.size));
+    }
+
+    const popularity = Math.log1p(p.popularityScore || 0) / Math.log1p(maxPop);
+    const ageDays = Math.max(0, (Date.now() - new Date(p.publishedAt || p.createdAt).getTime()) / 86400000);
+    const freshness = Math.exp(-ageDays / 30);
+
+    const vendorData = p.vendorId as any;
+    const vendorQuality = vendorData
+      ? Math.min(1, ((vendorData.approvedProductCount || 0) * 0.08) + ((vendorData.inquiryCount || 0) * 0.04))
+      : 0.6;
+
+    const repetitionPenalty = recentViewedSet.has(pid) ? 0.25 : 0;
+    const outOfStockPenalty = p.availability === 'out_of_stock' ? 0.15 : 0;
+
+    const finalScore =
+      rw.categoryAffinity * categoryAffinity +
+      rw.productSimilarity * productSimilarity +
+      rw.searchRelevance * searchRelevance +
+      rw.popularity * popularity +
+      rw.freshness * freshness +
+      rw.vendorQuality * vendorQuality -
+      repetitionPenalty -
+      outOfStockPenalty;
+
+    const reasons: string[] = [];
+    if (categoryAffinity > 0.35) reasons.push('Matches categories you explored');
+    if (searchRelevance > 0.3) reasons.push('Related to your recent searches');
+    if (productSimilarity > 0.45) reasons.push('Similar to items you viewed');
+    if (reasons.length === 0) reasons.push('Popular on DeyNey');
+
+    return {
+      ...p,
+      recommendationMeta: {
+        score: Number(finalScore.toFixed(4)),
+        reasons,
+      },
+    };
+  });
+
+  scored.sort((a, b) => b.recommendationMeta.score - a.recommendationMeta.score);
+  return scored;
+}
+
 export async function getHomeRecommendations(
   visitorId: string,
   trackingOptOut: boolean,
@@ -427,147 +560,71 @@ export async function getHomeRecommendations(
     return { mode: 'cold_start' as const, products: [] };
   }
 
-  // Cold-start honest fallback
-  if (!hasEnoughSignals || !profile) {
-    const scoredCold = candidates.map((p) => {
-      const ageDays = Math.max(0, (Date.now() - new Date(p.publishedAt || p.createdAt).getTime()) / 86400000);
-      const freshness = Math.exp(-ageDays / 30);
-      const popularity = Math.log1p(p.popularityScore || 0) / 5;
-      const featuredBoost = p.isFeatured ? 0.25 : 0;
-      const score = 0.45 * popularity + 0.35 * freshness + featuredBoost;
-      return {
-        ...p,
-        recommendationMeta: {
-          score: Number(score.toFixed(4)),
-          reasons: [p.isFeatured ? 'Featured on BongoHaat' : 'Trending across marketplace'],
-        },
-      };
-    });
-    scoredCold.sort((a, b) => b.recommendationMeta.score - a.recommendationMeta.score);
-    return {
-      mode: 'cold_start' as const,
-      products: applyVendorDiversity(scoredCold, limit, config.maxPerVendorInTop10),
-    };
-  }
-
-  // Personalized hybrid scoring
-  const halfLife = config.decayHalfLifeDays;
-  const catAffinityMap = new Map<string, number>();
-  let maxCatScore = 0.001;
-  for (const c of profile.preferredCategories) {
-    const decayed = c.interestScore * decayFactor(c.lastInteractedAt, halfLife);
-    catAffinityMap.set(c.categoryId, decayed);
-    if (decayed > maxCatScore) maxCatScore = decayed;
-  }
-
-  const attrPrefs = profile.preferredAttributes || {};
-  const attrEntries = attrPrefs instanceof Map ? Array.from(attrPrefs.entries()) : Object.entries(attrPrefs);
-  const attrScoreMap = new Map<string, number>(attrEntries.map(([k, v]) => [k, Number(v)]));
-  const maxAttrScore = Math.max(1, ...Array.from(attrScoreMap.values()));
-
-  const searchTokens = new Set<string>();
-  for (const s of profile.recentSearches.slice(0, 6)) {
-    for (const tok of tokenize(s.normalizedQuery)) searchTokens.add(tok);
-  }
-
-  const recentViewedSet = new Set(profile.recentProductViews.slice(0, 10).map((v) => v.productId));
-  const avgViewedPrices = profile.recentProductViews
-    .map((v) => v.price)
-    .filter((pr): pr is number => typeof pr === 'number' && pr > 0);
-  const targetPrice =
-    avgViewedPrices.length > 0
-      ? avgViewedPrices.reduce((a, b) => a + b, 0) / avgViewedPrices.length
-      : null;
-
-  const maxPop = Math.max(1, ...candidates.map((c) => c.popularityScore || 0));
-  const rw = config.rankingWeights;
-
-  const scored = candidates.map((p) => {
-    const pid = String(p._id);
-    const catId = String((p.categoryId as any)?._id || p.categoryId);
-    const subId = p.subcategoryId ? String(p.subcategoryId) : '';
-
-    // 1. Category Affinity [0..1]
-    const catRaw = Math.max(catAffinityMap.get(catId) ?? 0, catAffinityMap.get(subId) ?? 0);
-    const categoryAffinity = Math.min(1, catRaw / maxCatScore);
-
-    // 2. Product Similarity (attributes + keywords + price proximity) [0..1]
-    let attrMatches = 0;
-    const specsObj = p.specifications instanceof Map ? Object.fromEntries(p.specifications) : p.specifications || {};
-    for (const [k, val] of Object.entries(specsObj)) {
-      const key = `${String(k).toLowerCase()}:${String(val).toLowerCase()}`;
-      attrMatches += attrScoreMap.get(key) ?? 0;
-    }
-    for (const kw of p.searchKeywords || []) {
-      attrMatches += attrScoreMap.get(`kw:${String(kw).toLowerCase()}`) ?? 0;
-    }
-    let priceSim = 0.5;
-    if (targetPrice && p.price) {
-      const diffRatio = Math.abs(p.price - targetPrice) / Math.max(targetPrice, 1);
-      priceSim = Math.max(0, 1 - Math.min(1, diffRatio));
-    }
-    const productSimilarity = Math.min(1, 0.7 * Math.min(1, attrMatches / (maxAttrScore * 2)) + 0.3 * priceSim);
-
-    // 3. Search Relevance [0..1]
-    let searchRelevance = 0;
-    if (searchTokens.size > 0) {
-      const productTokens = tokenize(
-        `${p.title} ${p.shortDescription} ${(p.searchKeywords || []).join(' ')}`
-      );
-      let hits = 0;
-      for (const t of searchTokens) {
-        if (productTokens.has(t)) hits += 1;
-      }
-      searchRelevance = Math.min(1, hits / Math.min(3, searchTokens.size));
-    }
-
-    // 4. Popularity [0..1]
-    const popularity = Math.log1p(p.popularityScore || 0) / Math.log1p(maxPop);
-
-    // 5. Freshness [0..1]
-    const ageDays = Math.max(0, (Date.now() - new Date(p.publishedAt || p.createdAt).getTime()) / 86400000);
-    const freshness = Math.exp(-ageDays / 30);
-
-    // 6. Vendor Quality (only real metrics, never fabricated) [0..1]
-    const vendorData = p.vendorId as any;
-    const vendorQuality = vendorData
-      ? Math.min(1, ((vendorData.approvedProductCount || 0) * 0.08) + ((vendorData.inquiryCount || 0) * 0.04))
-      : 0.6;
-
-    // Penalties: avoid showing already-viewed products at the very top of "Picked for you"
-    const repetitionPenalty = recentViewedSet.has(pid) ? 0.25 : 0;
-    const outOfStockPenalty = p.availability === 'out_of_stock' ? 0.15 : 0;
-
-    const finalScore =
-      rw.categoryAffinity * categoryAffinity +
-      rw.productSimilarity * productSimilarity +
-      rw.searchRelevance * searchRelevance +
-      rw.popularity * popularity +
-      rw.freshness * freshness +
-      rw.vendorQuality * vendorQuality -
-      repetitionPenalty -
-      outOfStockPenalty;
-
-    const reasons: string[] = [];
-    if (categoryAffinity > 0.35) reasons.push('Matches categories you explored');
-    if (searchRelevance > 0.3) reasons.push('Related to your recent searches');
-    if (productSimilarity > 0.45) reasons.push('Similar to items you viewed');
-    if (reasons.length === 0) reasons.push('Popular on BongoHaat');
-
-    return {
-      ...p,
-      recommendationMeta: {
-        score: Number(finalScore.toFixed(4)),
-        reasons,
-      },
-    };
-  });
-
-  scored.sort((a, b) => b.recommendationMeta.score - a.recommendationMeta.score);
-
+  const ranked = scoreCandidateProducts(candidates, profile, config, hasEnoughSignals);
   return {
-    mode: 'personalized' as const,
-    products: applyVendorDiversity(scored, limit, config.maxPerVendorInTop10),
+    mode: !hasEnoughSignals || !profile ? ('cold_start' as const) : ('personalized' as const),
+    products: applyVendorDiversity(ranked, limit, config.maxPerVendorInTop10),
+  };
+}
+
+/**
+ * Ranks filtered catalog products using the recommendation engine for the default
+ * "Most Popular" sort while preserving full pagination.
+ */
+export async function rankCatalogProductsWithRecommendations(params: {
+  filter: Record<string, unknown>;
+  visitorId?: string;
+  trackingOptOut?: boolean;
+  skip: number;
+  limit: number;
+}) {
+  const { filter, visitorId, trackingOptOut = false, skip, limit } = params;
+  const candidateCap = 400;
+
+  if (skip >= candidateCap) {
+    const [products, total] = await Promise.all([
+      ProductModel.find(filter)
+        .populate('categoryId', 'name nameBn slug')
+        .populate('subcategoryId', 'name nameBn slug')
+        .populate('vendorId', 'businessName slug district')
+        .sort({ popularityScore: -1, viewCount: -1, publishedAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      ProductModel.countDocuments(filter),
+    ]);
+    return { products, total };
+  }
+
+  const [config, profile, candidates, total] = await Promise.all([
+    getRecommendationConfig(),
+    visitorId && !trackingOptOut
+      ? VisitorPreferenceProfileModel.findOne({ visitorId }).lean()
+      : Promise.resolve(null),
+    ProductModel.find(filter)
+      .populate('categoryId', 'name nameBn slug')
+      .populate('subcategoryId', 'name nameBn slug')
+      .populate('vendorId', 'businessName slug district approvedProductCount inquiryCount')
+      .sort({ popularityScore: -1, viewCount: -1, publishedAt: -1 })
+      .limit(candidateCap)
+      .lean(),
+    ProductModel.countDocuments(filter),
+  ]);
+
+  if (candidates.length === 0) {
+    return { products: [], total };
+  }
+
+  const hasEnoughSignals =
+    Boolean(profile) &&
+    (profile!.totalSignalCount >= config.minSignalsForPersonalization ||
+      profile!.preferredCategories.length > 0 ||
+      profile!.recentSearches.length > 0);
+
+  const ranked = scoreCandidateProducts(candidates, profile, config, hasEnoughSignals);
+  return {
+    products: ranked.slice(skip, skip + limit),
+    total,
   };
 }
 

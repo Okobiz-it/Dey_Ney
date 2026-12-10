@@ -23,6 +23,7 @@ import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse'
 import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText, slugify } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 import { deleteProductImages, deleteStoredImage } from '../uploads/storageAdapter';
+import { rankCatalogProductsWithRecommendations } from '../recommendations/recommendation.service';
 import { BD_DIVISIONS, BD_DIVISION_NAMES, getDivisionForDistrict } from '../../utils/bdLocations';
 
 function activePublicFilter(): Record<string, unknown> {
@@ -313,7 +314,8 @@ router.get(
 
 router.get(
   '/public',
-  asyncHandler(async (req, res) => {
+  resolveAnonymousVisitor,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 20, 60);
     const filter: Record<string, unknown> = activePublicFilter();
 
@@ -335,7 +337,7 @@ router.get(
         ? req.query.sort.trim()
         : listingType === 'deal'
         ? 'discount'
-        : 'newest';
+        : 'popularity';
 
     if (categoryParam) {
       let cat = null;
@@ -467,11 +469,27 @@ router.get(
       filter.$and = [...((filter.$and as unknown[]) || []), ...regexConditions];
     }
 
+    if (sortParam === 'popularity') {
+      const { products, total } = await rankCatalogProductsWithRecommendations({
+        filter,
+        visitorId: req.visitor?.visitorId,
+        trackingOptOut: req.visitor?.trackingOptOut,
+        skip,
+        limit,
+      });
+
+      return sendSuccess(res, products, 'Products retrieved', 200, {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      });
+    }
+
     let sortSpec: Record<string, 1 | -1> = { publishedAt: -1, createdAt: -1 };
     if (sortParam === 'price_asc') sortSpec = { price: 1, publishedAt: -1 };
     else if (sortParam === 'price_desc') sortSpec = { price: -1, publishedAt: -1 };
     else if (sortParam === 'discount') sortSpec = { discountPercent: -1, discountValue: -1, publishedAt: -1 };
-    else if (sortParam === 'popularity') sortSpec = { popularityScore: -1, viewCount: -1 };
     else if (sortParam === 'relevance' && q) sortSpec = { isFeatured: -1, popularityScore: -1, publishedAt: -1 };
 
     const [products, total] = await Promise.all([

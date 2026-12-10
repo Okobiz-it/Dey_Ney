@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { cookies } from 'next/headers';
 import { API_BASE_URL, ApiEnvelope } from '@/lib/api';
 import { CategoryItem, ProductItem } from '@/types/marketplace';
 import { CatalogBrowser } from '@/components/CatalogBrowser';
@@ -28,7 +29,7 @@ async function fetchInitialCatalog(params: RawSearchParams): Promise<{
   const deliveryAvailable = readParam(params, 'deliveryAvailable');
   const minPrice = readParam(params, 'minPrice');
   const maxPrice = readParam(params, 'maxPrice');
-  const sort = readParam(params, 'sort') || 'newest';
+  const sort = readParam(params, 'sort') || 'popularity';
 
   const query = new URLSearchParams({
     ...(q ? { q } : {}),
@@ -49,9 +50,16 @@ async function fetchInitialCatalog(params: RawSearchParams): Promise<{
   });
 
   try {
+    const cookieStore = await cookies();
+    const vidCookie = cookieStore.get('bh_vid')?.value;
+    const forwardHeaders: HeadersInit = vidCookie ? { cookie: `bh_vid=${vidCookie}` } : {};
+
     const [catRes, prodRes] = await Promise.all([
       fetch(`${API_BASE_URL}/categories`, { cache: 'no-store' }),
-      fetch(`${API_BASE_URL}/products/public?${query.toString()}`, { cache: 'no-store' }),
+      fetch(`${API_BASE_URL}/products/public?${query.toString()}`, {
+        cache: 'no-store',
+        headers: forwardHeaders,
+      }),
     ]);
 
     const catJson = catRes.ok ? await catRes.json().catch(() => null) : null;

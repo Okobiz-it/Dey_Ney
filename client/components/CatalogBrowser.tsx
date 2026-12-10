@@ -82,7 +82,7 @@ export function CatalogBrowser({
   const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
   const [appliedMinPrice, setAppliedMinPrice] = useState(searchParams.get('minPrice') || '');
   const [appliedMaxPrice, setAppliedMaxPrice] = useState(searchParams.get('maxPrice') || '');
-  const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
+  const [sort, setSort] = useState(searchParams.get('sort') || 'popularity');
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
@@ -118,7 +118,7 @@ export function CatalogBrowser({
     setMaxPrice(nextMax);
     setAppliedMinPrice(nextMin);
     setAppliedMaxPrice(nextMax);
-    setSort(searchParams.get('sort') || 'newest');
+    setSort(searchParams.get('sort') || 'popularity');
   }, [searchParams, lockedCategory]);
 
   // Combined leading-edge throttle (450ms) + trailing-edge debounce (280ms) for live sidebar search
@@ -1138,9 +1138,9 @@ export function CatalogBrowser({
               className="w-48 sm:w-52"
               buttonClassName="min-h-[38px] bg-background text-xs font-semibold sm:text-sm"
               options={[
+                { value: 'popularity', label: t.catalog.sortPopular },
                 { value: 'newest', label: t.catalog.sortNewest },
                 { value: 'discount', label: t.catalog.sortDiscount },
-                { value: 'popularity', label: t.catalog.sortPopular },
                 { value: 'price_asc', label: t.catalog.sortPriceAsc },
                 { value: 'price_desc', label: t.catalog.sortPriceDesc },
                 ...(q ? [{ value: 'relevance', label: t.catalog.sortRelevance }] : []),
