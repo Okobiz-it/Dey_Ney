@@ -1,13 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight, MapPin, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { ADMIN_PORTAL_URL } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
-import { useMarketplaceUi } from './Providers';
 
 export function Footer() {
-  const { openPrivacy } = useMarketplaceUi();
   const { t } = useLanguage();
 
   return (
@@ -72,10 +70,6 @@ export function Footer() {
           <p className="max-w-xs text-xs leading-relaxed text-[#ADB5BD]">
             {t.footer.tagline}
           </p>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-[#DEE2E6] backdrop-blur-sm">
-            <MapPin className="h-3.5 w-3.5 text-[#ADB5BD]" aria-hidden="true" />
-            <span>{t.hero.trust1}</span>
-          </div>
         </div>
 
         {/* Marketplace Links */}
@@ -157,16 +151,6 @@ export function Footer() {
             {t.footer.privacy}
           </h2>
           <ul className="mt-3.5 space-y-2.5 text-xs text-[#CED4DA]">
-            <li>
-              <button
-                type="button"
-                onClick={openPrivacy}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#F8F9FA]"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 text-[#ADB5BD]" aria-hidden="true" />
-                {t.footer.personalization}
-              </button>
-            </li>
             <li>
               <Link
                 href="/privacy"
