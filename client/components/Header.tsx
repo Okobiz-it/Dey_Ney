@@ -20,7 +20,9 @@ function DesktopNavLinks({
 
   const isNavActive = (href: string) => {
     if (href === '/') return pathname === '/';
-    if (href === '/products') return pathname === '/products' && listingType !== 'deal';
+    if (href === '/products') {
+      return (pathname === '/products' && listingType !== 'deal') || pathname.startsWith('/products/');
+    }
     if (href.startsWith('/products?listingType=deal')) {
       return pathname === '/products' && listingType === 'deal';
     }
