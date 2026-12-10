@@ -212,7 +212,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     (listingType === 'donate' || priceOnRequest || (price !== '' && Number(price) >= 0));
   const isCreateReady = hasRequiredFields && images.length > 0;
   const canPrimarySave =
-    !saving && !uploading && (isCreateMode ? isCreateReady : isDirty && hasRequiredFields);
+    !saving && !uploading && (isCreateMode ? isCreateReady : isDirty);
   const canSaveDraft =
     !saving && !uploading && hasRequiredFields && (isCreateMode ? true : isDirty);
 

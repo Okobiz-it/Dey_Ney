@@ -39,7 +39,7 @@ const config: Config = {
         success: 'var(--success)',
       },
       fontFamily: {
-        sans: ['Hind Siliguri', 'Noto Sans Bengali', 'system-ui', 'sans-serif'],
+        sans: ['BnNumerals', 'Hind Siliguri', 'Noto Sans Bengali', 'system-ui', 'sans-serif'],
       },
     },
   },

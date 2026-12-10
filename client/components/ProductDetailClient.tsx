@@ -167,7 +167,7 @@ export function ProductDetailClient({
   const formattedPublishedDate = product.publishedAt
     ? new Date(product.publishedAt).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-BD', {
       day: 'numeric',
-      month: 'short',
+      month: 'long',
       year: 'numeric',
     })
     : null;
@@ -333,9 +333,6 @@ export function ProductDetailClient({
               <h1 className="mt-1.5 text-lg font-extrabold tracking-tight text-ink-primary sm:text-2xl">
                 {lang === 'bn' && product.titleBn ? product.titleBn : product.title}
               </h1>
-              {product.titleBn && lang !== 'bn' && (
-                <p className="mt-0.5 text-xs font-medium text-ink-secondary sm:text-sm">{product.titleBn}</p>
-              )}
 
               <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
                 {formattedPublishedDate && (

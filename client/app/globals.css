@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'BnNumerals';
+  src: url('/fonts/bn-numerals.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+09E6-09EF;
+}
+
 :root {
   --brand-primary: #212529;
   --brand-secondary: #343A40;
@@ -29,7 +38,7 @@ html {
 body {
   background-color: var(--background);
   color: var(--text-primary);
-  font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+  font-family: 'BnNumerals', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
