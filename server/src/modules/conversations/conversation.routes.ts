@@ -190,7 +190,11 @@ router.get(
       .lean();
 
     await ConversationModel.updateOne({ _id: conv._id }, { $set: { unreadByVisitor: 0 } });
-    return sendSuccess(res, { conversation: conv, messages }, 'Messages retrieved');
+    return sendSuccess(
+      res,
+      { conversation: conv, messages, vendorOnline: isAdminOnline() },
+      'Messages retrieved'
+    );
   })
 );
 

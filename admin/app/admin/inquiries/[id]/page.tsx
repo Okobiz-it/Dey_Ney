@@ -111,14 +111,11 @@ export default function AdminInquiryDetailPage() {
     district: product?.locationDistrict || item?.vendorId?.district,
   };
 
-  const customerInitials = String(item?.customerName || 'CU')
-    .trim()
-    .slice(0, 2)
-    .toUpperCase();
+  const customerName = String(item?.customerName || 'Customer').trim();
 
   return (
     <PortalShell portalKind="admin">
-      <div className="mx-auto max-w-6xl space-y-5">
+      <div className="space-y-5">
         {/* Top Navigation Row */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -364,11 +361,11 @@ export default function AdminInquiryDetailPage() {
 
                   <div className="space-y-3 p-5">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-primary text-xs font-bold text-white">
-                        {customerInitials}
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-emerald-200 bg-emerald-50 text-brand-primary">
+                        <User className="h-5 w-5" />
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-ink-primary">{item.customerName}</p>
+                        <p className="truncate text-sm font-bold text-ink-primary">{customerName}</p>
                         <p className="text-[11px] text-ink-secondary">
                           {isReport ? 'Marketplace Reporter' : 'Marketplace Customer'}
                         </p>

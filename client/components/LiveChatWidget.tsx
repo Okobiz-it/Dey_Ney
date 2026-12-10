@@ -255,8 +255,10 @@ export function LiveChatWidget() {
       }
     });
 
-    socket.on('vendor:presence', (data: { online: boolean }) => {
-      setVendorOnline(data.online);
+    socket.on('vendor:presence', (data: { vendorId?: string; online: boolean }) => {
+      if (!data.vendorId || data.vendorId === 'admin') {
+        setVendorOnline(Boolean(data.online));
+      }
     });
 
     return () => {
@@ -286,10 +288,14 @@ export function LiveChatWidget() {
         const res = await apiFetch<{
           conversation: LocalChatConversation;
           messages: LocalChatMessage[];
+          vendorOnline?: boolean;
         }>(`/conversations/guest/${selectedConvId}/messages`, {
           cache: 'no-store',
         });
         if (cancelled) return;
+        if (typeof res.data.vendorOnline === 'boolean') {
+          setVendorOnline(res.data.vendorOnline);
+        }
         const merged = mergeChatMessages(localMsgs, res.data.messages);
         setMessages(merged);
         await saveLocalMessages(selectedConvId, merged);
