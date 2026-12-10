@@ -124,8 +124,16 @@ export function PortalChatView({ heading }: { heading: string }) {
 
     socket.on('connect', () => {
       setConnected(true);
-      if (selectedIdRef.current) {
-        socket.emit('conversation:join', { conversationId: selectedIdRef.current });
+      const cid = selectedIdRef.current;
+      if (cid) {
+        socket.emit('conversation:join', { conversationId: cid });
+        portalFetch<{ messages: PortalMessage[] }>(`/conversations/portal/${cid}/messages`)
+          .then((res) => {
+            if (String(selectedIdRef.current) !== cid) return;
+            setMessages(res.data.messages.map((m) => ({ ...m, deliveryState: 'sent' })));
+            void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
+          })
+          .catch(() => undefined);
       }
     });
     socket.on('disconnect', () => {
@@ -153,12 +161,9 @@ export function PortalChatView({ heading }: { heading: string }) {
         });
         // Admin is actively viewing this thread: mark incoming visitor message as read immediately
         if (msg.senderType === 'visitor') {
-          void portalFetch(`/conversations/portal/${msg.conversationId}/messages`)
-            .then(() => {
-              void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
-              void convsQuery.refetch();
-            })
-            .catch(() => undefined);
+          socket.emit('conversation:mark_read', { conversationId: String(msg.conversationId) });
+          void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
+          void convsQuery.refetch();
           return;
         }
       }
@@ -271,7 +276,11 @@ export function PortalChatView({ heading }: { heading: string }) {
         setMessages((prev) =>
           prev.map((m) =>
             m.clientMessageId === clientMessageId
-              ? { ...(ack?.message || m), deliveryState: ack?.ok ? 'sent' : 'failed' }
+              ? {
+                  ...(ack?.message || m),
+                  readAt: ack?.message?.readAt || m.readAt,
+                  deliveryState: ack?.ok ? 'sent' : 'failed',
+                }
               : m
           )
         );

@@ -38,6 +38,7 @@ interface SocketIdentity {
 let ioInstance: Server | null = null;
 const onlineVendors = new Map<string, Set<string>>();
 const onlineAdmins = new Set<string>();
+let adminOfflineTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function getIO(): Server | null {
   return ioInstance;
@@ -165,8 +166,15 @@ export function attachChatSocket(server: http.Server): Server {
       io.emit('vendor:presence', { vendorId: identity.vendorId, online: true });
     } else if (identity.kind === 'portal' && identity.role && isAdminRole(identity.role)) {
       socket.join('admin:support');
+      if (adminOfflineTimer) {
+        clearTimeout(adminOfflineTimer);
+        adminOfflineTimer = null;
+      }
+      const wasOffline = onlineAdmins.size === 0;
       onlineAdmins.add(socket.id);
-      io.emit('vendor:presence', { vendorId: 'admin', online: true });
+      if (wasOffline) {
+        io.emit('vendor:presence', { vendorId: 'admin', online: true });
+      }
     }
 
     const recentMessageTimestamps: number[] = [];
@@ -204,6 +212,34 @@ export function attachChatSocket(server: http.Server): Server {
       return null;
     }
 
+    async function markConversationRead(convId: Types.ObjectId, readerIsVisitor: boolean) {
+      const nowReadAt = new Date();
+      const senderFilter = readerIsVisitor ? { $ne: 'visitor' } : 'visitor';
+      const readUpdate = await MessageModel.updateMany(
+        {
+          conversationId: convId,
+          senderType: senderFilter,
+          $or: [{ readAt: null }, { readAt: { $exists: false } }],
+        },
+        { $set: { readAt: nowReadAt } }
+      );
+
+      if (readerIsVisitor) {
+        await ConversationModel.updateOne({ _id: convId }, { $set: { unreadByVisitor: 0 } });
+      } else {
+        await ConversationModel.updateOne({ _id: convId }, { $set: { unreadByVendor: 0 } });
+        io.to('admin:support').emit('admin:counts_changed');
+      }
+
+      if (readUpdate.modifiedCount > 0) {
+        io.to(`conv:${convId}`).emit('messages:read', {
+          conversationId: String(convId),
+          readerType: readerIsVisitor ? 'visitor' : 'admin',
+          readAt: nowReadAt.toISOString(),
+        });
+      }
+    }
+
     socket.on('conversation:join', async (rawPayload: unknown, ack?: (res: any) => void) => {
       try {
         const parsed = joinPayloadSchema.safeParse(rawPayload);
@@ -217,6 +253,7 @@ export function attachChatSocket(server: http.Server): Server {
           return;
         }
         socket.join(`conv:${conv._id}`);
+        await markConversationRead(conv._id as Types.ObjectId, identity.kind === 'guest');
         ack?.({
           ok: true,
           vendorOnline: conv.vendorId ? isVendorOnline(String(conv.vendorId)) : isAdminOnline(),
@@ -387,33 +424,7 @@ export function attachChatSocket(server: http.Server): Server {
         if (!parsed.success) return;
         const conv = await authorizeConversation(parsed.data.conversationId, false);
         if (!conv) return;
-
-        const readerIsVisitor = identity.kind === 'guest';
-        const nowReadAt = new Date();
-        const senderFilter = readerIsVisitor ? { $ne: 'visitor' } : 'visitor';
-        const readUpdate = await MessageModel.updateMany(
-          {
-            conversationId: conv._id,
-            senderType: senderFilter,
-            $or: [{ readAt: null }, { readAt: { $exists: false } }],
-          },
-          { $set: { readAt: nowReadAt } }
-        );
-
-        if (readerIsVisitor) {
-          await ConversationModel.updateOne({ _id: conv._id }, { $set: { unreadByVisitor: 0 } });
-        } else {
-          await ConversationModel.updateOne({ _id: conv._id }, { $set: { unreadByVendor: 0 } });
-          io.to('admin:support').emit('admin:counts_changed');
-        }
-
-        if (readUpdate.modifiedCount > 0) {
-          io.to(`conv:${conv._id}`).emit('messages:read', {
-            conversationId: String(conv._id),
-            readerType: readerIsVisitor ? 'visitor' : 'admin',
-            readAt: nowReadAt.toISOString(),
-          });
-        }
+        await markConversationRead(conv._id as Types.ObjectId, identity.kind === 'guest');
       } catch {
         // Ignore transient mark_read errors
       }
@@ -431,8 +442,14 @@ export function attachChatSocket(server: http.Server): Server {
         }
       } else if (identity.kind === 'portal' && identity.role && isAdminRole(identity.role)) {
         onlineAdmins.delete(socket.id);
-        if (onlineAdmins.size === 0) {
-          io.emit('vendor:presence', { vendorId: 'admin', online: false });
+        if (onlineAdmins.size === 0 && !adminOfflineTimer) {
+          // Grace period prevents client UI flicker during full browser refreshes
+          adminOfflineTimer = setTimeout(() => {
+            adminOfflineTimer = null;
+            if (onlineAdmins.size === 0) {
+              io.emit('vendor:presence', { vendorId: 'admin', online: false });
+            }
+          }, 3000);
         }
       }
     });

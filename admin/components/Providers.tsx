@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { portalFetch } from '@/lib/api';
+import { AdminRealtimeNotifier } from './AdminRealtimeNotifier';
 
 export interface PortalUser {
   _id?: string;
@@ -81,9 +82,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const isAdminSession = Boolean(!loading && user && user.role !== 'vendor');
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={{ user, vendor, loading, refreshSession, logout }}>
+        {isAdminSession && <AdminRealtimeNotifier />}
         {children}
       </AuthContext.Provider>
     </QueryClientProvider>

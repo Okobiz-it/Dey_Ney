@@ -206,6 +206,22 @@ export function LiveChatWidget() {
         socket.emit('conversation:join', { conversationId: cid }, (ack: any) => {
           if (ack?.ok) setVendorOnline(Boolean(ack.vendorOnline));
         });
+        void apiFetch<{
+          conversation: LocalChatConversation;
+          messages: LocalChatMessage[];
+          vendorOnline?: boolean;
+        }>(`/conversations/guest/${cid}/messages`, { cache: 'no-store' })
+          .then(async (res) => {
+            if (String(selectedConvIdRef.current) !== cid) return;
+            if (typeof res.data.vendorOnline === 'boolean') {
+              setVendorOnline(res.data.vendorOnline);
+            }
+            const localMsgs = await getLocalMessages(cid);
+            const merged = mergeChatMessages(localMsgs, res.data.messages);
+            setMessages(merged);
+            await saveLocalMessages(cid, merged);
+          })
+          .catch(() => undefined);
       }
     });
 
@@ -341,7 +357,7 @@ export function LiveChatWidget() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, vendorTyping, vendorOnline, showCallbackForm]);
+  }, [messages.length, vendorTyping]);
 
   const sendMessage = async (textToSend?: string, retryId?: string) => {
     const body = (textToSend ?? draft).trim();
@@ -388,13 +404,18 @@ export function LiveChatWidget() {
           productTitle: activeChatProduct?.title,
         },
         async (ack: { ok: boolean; message?: LocalChatMessage }) => {
-          const updated: LocalChatMessage = ack?.message
-            ? { ...ack.message, deliveryState: ack.ok ? 'sent' : 'failed' }
-            : { ...optimistic, deliveryState: ack?.ok ? 'sent' : 'failed' };
-          await saveLocalMessages(selectedConvId, [updated]);
-          setMessages((prev) =>
-            prev.map((m) => (m.clientMessageId === clientMessageId ? updated : m))
-          );
+          setMessages((prev) => {
+            const next = prev.map((m) => {
+              if (m.clientMessageId !== clientMessageId) return m;
+              const merged = ack?.message
+                ? { ...ack.message, readAt: ack.message.readAt || m.readAt, deliveryState: ack.ok ? 'sent' : 'failed' }
+                : { ...optimistic, readAt: m.readAt, deliveryState: ack?.ok ? 'sent' : 'failed' };
+              return merged as LocalChatMessage;
+            });
+            const updatedMsg = next.find((m) => m.clientMessageId === clientMessageId);
+            if (updatedMsg) void saveLocalMessages(selectedConvId, [updatedMsg]);
+            return next;
+          });
         }
       );
     } else {

@@ -22,7 +22,6 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { formatCompactCount, portalFetch } from '@/lib/api';
 import { usePortalAuth } from './Providers';
-import { AdminRealtimeNotifier } from './AdminRealtimeNotifier';
 
 interface NavItem {
   href: string;
@@ -249,8 +248,6 @@ export function PortalShell({
             )}
           </div>
         </header>
-
-        {portalKind === 'admin' && <AdminRealtimeNotifier />}
 
         {portalKind === 'vendor' && vendor?.status === 'pending' && (
           <div className="border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-xs text-amber-900">
