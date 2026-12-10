@@ -115,21 +115,27 @@ router.post(
       slug = `${baseSlug}-${counter++}`;
     }
 
-    const vendorProfile = await VendorProfileModel.create({
-      userId: user._id,
-      businessName: sanitizePlainText(body.businessName, 150),
-      slug,
-      contactPerson: sanitizePlainText(body.contactPerson, 120),
-      email: normalizedEmail,
-      phone: normalizeBdPhone(body.phone),
-      district: sanitizePlainText(body.district, 80),
-      area: body.area ? sanitizePlainText(body.area, 120) : undefined,
-      address: body.address ? sanitizePlainText(body.address, 300) : undefined,
-      description: body.description ? sanitizePlainText(body.description, 2000) : undefined,
-      publicContactPhone: normalizeBdPhone(body.phone),
-      publicContactEmail: normalizedEmail,
-      status: autoApprove ? 'active' : 'pending',
-    });
+    let vendorProfile;
+    try {
+      vendorProfile = await VendorProfileModel.create({
+        userId: user._id,
+        businessName: sanitizePlainText(body.businessName, 150),
+        slug,
+        contactPerson: sanitizePlainText(body.contactPerson, 120),
+        email: normalizedEmail,
+        phone: normalizeBdPhone(body.phone),
+        district: sanitizePlainText(body.district, 80),
+        area: body.area ? sanitizePlainText(body.area, 120) : undefined,
+        address: body.address ? sanitizePlainText(body.address, 300) : undefined,
+        description: body.description ? sanitizePlainText(body.description, 2000) : undefined,
+        publicContactPhone: normalizeBdPhone(body.phone),
+        publicContactEmail: normalizedEmail,
+        status: autoApprove ? 'active' : 'pending',
+      });
+    } catch (err) {
+      await UserModel.deleteOne({ _id: user._id }).catch(() => undefined);
+      throw err;
+    }
 
     // Notify admins of new vendor registration
     const admins = await UserModel.find({ role: { $in: ['admin', 'super_admin'] }, status: 'active' })
@@ -252,6 +258,7 @@ async function performLogin(
     role: user.role,
     email: user.email,
     vendorId: vendorProfile ? String(vendorProfile._id) : undefined,
+    tokenVersion: user.tokenVersion,
   });
 
   const refreshToken = signRefreshToken({
@@ -317,6 +324,7 @@ router.post(
 
 router.post(
   '/refresh',
+  authRateLimiter,
   asyncHandler(async (req, res) => {
     const token = req.cookies?.bh_refresh_token as string | undefined;
     if (!token) {
@@ -352,6 +360,7 @@ router.post(
       role: user.role,
       email: user.email,
       vendorId,
+      tokenVersion: user.tokenVersion,
     });
 
     const newRefresh = signRefreshToken({

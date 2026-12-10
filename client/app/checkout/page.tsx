@@ -87,7 +87,15 @@ function CheckoutPageContent() {
         );
         if (!active) return;
         const p = res.data?.product;
-        if (!p || p.ownershipType !== 'admin') {
+        const isUnorderable =
+          !p ||
+          p.ownershipType !== 'admin' ||
+          p.priceType === 'on_request' ||
+          (p.listingType !== 'donate' && p.price == null) ||
+          p.availability === 'out_of_stock' ||
+          p.availability === 'discontinued' ||
+          p.deliveryAvailable === false;
+        if (isUnorderable) {
           setLoadError(true);
           setProduct(null);
         } else {
@@ -405,8 +413,11 @@ function CheckoutPageContent() {
                     onValueChange={(nextDiv) => {
                       setCustomerDivision(nextDiv);
                       const nextDistricts = BD_DIVISIONS[nextDiv] || [];
-                      setCustomerArea(nextDistricts[0] || '');
-                      setDeliveryZone(nextDiv === 'Dhaka' ? 'inside_dhaka' : 'outside_dhaka');
+                      const nextArea = nextDistricts[0] || '';
+                      setCustomerArea(nextArea);
+                      setDeliveryZone(
+                        nextDiv === 'Dhaka' && nextArea === 'Dhaka' ? 'inside_dhaka' : 'outside_dhaka'
+                      );
                     }}
                     options={divisionOptions}
                     buttonClassName="rounded-md bg-background py-2.5 px-3.5 text-sm"
@@ -423,7 +434,14 @@ function CheckoutPageContent() {
                   <ScrollableSelect
                     id="checkout-area"
                     value={customerArea}
-                    onValueChange={setCustomerArea}
+                    onValueChange={(nextArea) => {
+                      setCustomerArea(nextArea);
+                      setDeliveryZone(
+                        customerDivision === 'Dhaka' && nextArea === 'Dhaka'
+                          ? 'inside_dhaka'
+                          : 'outside_dhaka'
+                      );
+                    }}
                     options={districtOptions}
                     buttonClassName="rounded-md bg-background py-2.5 px-3.5 text-sm"
                   />
@@ -450,7 +468,7 @@ function CheckoutPageContent() {
                 />
               </div>
 
-              {/* Delivery Zone Selection */}
+              {/* Delivery Zone Selection (auto-matched to Division & District) */}
               <div className="pt-1">
                 <p className="mb-2 text-xs font-bold text-ink-primary">
                   {t.checkout.deliveryZoneTitle}
@@ -458,8 +476,9 @@ function CheckoutPageContent() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
+                    disabled={!(customerDivision === 'Dhaka' && customerArea === 'Dhaka')}
                     onClick={() => setDeliveryZone('inside_dhaka')}
-                    className={`flex items-center justify-between rounded-md border px-4 py-3 text-left transition-all ${
+                    className={`flex items-center justify-between rounded-md border px-4 py-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                       deliveryZone === 'inside_dhaka'
                         ? 'border-brand-primary bg-surface-warm ring-1 ring-brand-primary'
                         : 'border-border bg-background hover:border-[#ADB5BD]'
@@ -476,8 +495,9 @@ function CheckoutPageContent() {
 
                   <button
                     type="button"
+                    disabled={customerDivision === 'Dhaka' && customerArea === 'Dhaka'}
                     onClick={() => setDeliveryZone('outside_dhaka')}
-                    className={`flex items-center justify-between rounded-md border px-4 py-3 text-left transition-all ${
+                    className={`flex items-center justify-between rounded-md border px-4 py-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                       deliveryZone === 'outside_dhaka'
                         ? 'border-brand-primary bg-surface-warm ring-1 ring-brand-primary'
                         : 'border-border bg-background hover:border-[#ADB5BD]'

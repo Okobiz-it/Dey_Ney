@@ -50,7 +50,14 @@ export function createApp() {
     })
   );
   app.use(compression());
-  app.use(express.json({ limit: '1mb' }));
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser());
   app.use(noSqlSanitizeMiddleware);
@@ -68,7 +75,9 @@ export function createApp() {
     });
   });
 
-  app.use('/api/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+  if (env.NODE_ENV !== 'production') {
+    app.use('/api/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+  }
 
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/vendors', vendorRoutes);

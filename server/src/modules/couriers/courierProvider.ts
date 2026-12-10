@@ -309,6 +309,18 @@ export class PathaoCourierProvider implements CourierProvider {
 
     return { status: mapped, rawStatus: raw };
   }
+
+  verifyWebhookSignature(payloadRaw: string, signatureHeader: string | undefined): boolean {
+    const secret = env.COURIER_WEBHOOK_SECRET || '';
+    if (!secret || !signatureHeader) return false;
+    const expected = crypto
+      .createHmac('sha256', secret)
+      .update(payloadRaw)
+      .digest('hex');
+    const a = Buffer.from(signatureHeader);
+    const b = Buffer.from(expected);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
 }
 
 export function getCourierProvider(preferred?: 'auto' | 'steadfast' | 'pathao'): CourierProvider {

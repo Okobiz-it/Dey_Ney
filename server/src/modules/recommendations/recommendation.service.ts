@@ -51,6 +51,13 @@ function sanitizeMapKey(raw: string): string {
     .slice(0, 80);
 }
 
+function activePublicProductFilter(): Record<string, unknown> {
+  return {
+    status: 'approved',
+    $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }],
+  };
+}
+
 function tokenize(text: string): Set<string> {
   return new Set(
     text
@@ -464,11 +471,11 @@ function scoreCandidateProducts(
     let attrMatches = 0;
     const specsObj = p.specifications instanceof Map ? Object.fromEntries(p.specifications) : p.specifications || {};
     for (const [k, val] of Object.entries(specsObj)) {
-      const key = `${String(k).toLowerCase()}:${String(val).toLowerCase()}`;
+      const key = sanitizeMapKey(`${String(k)}:${String(val)}`);
       attrMatches += attrScoreMap.get(key) ?? 0;
     }
     for (const kw of p.searchKeywords || []) {
-      attrMatches += attrScoreMap.get(`kw:${String(kw).toLowerCase()}`) ?? 0;
+      attrMatches += attrScoreMap.get(sanitizeMapKey(`kw:${String(kw)}`)) ?? 0;
     }
     let priceSim = 0.5;
     if (targetPrice && p.price) {
@@ -547,7 +554,7 @@ export async function getHomeRecommendations(
       profile!.recentSearches.length > 0);
 
   const candidates = await ProductModel.find({
-    status: 'approved',
+    ...activePublicProductFilter(),
     availability: { $ne: 'discontinued' },
   })
     .populate('categoryId', 'name nameBn slug')
@@ -642,7 +649,7 @@ export async function getSimilarProducts(productId: string, limit = 6) {
 
   const candidates = await ProductModel.find({
     _id: { $ne: target._id },
-    status: 'approved',
+    ...activePublicProductFilter(),
     availability: { $ne: 'discontinued' },
   })
     .populate('categoryId', 'name nameBn slug')
@@ -690,7 +697,7 @@ export async function getSimilarProducts(productId: string, limit = 6) {
 
 export async function getTrendingProducts(limit = 10) {
   const products = await ProductModel.find({
-    status: 'approved',
+    ...activePublicProductFilter(),
     availability: { $ne: 'discontinued' },
   })
     .populate('categoryId', 'name nameBn slug')
@@ -711,7 +718,7 @@ export async function getRecentlyViewedProducts(visitorId: string, trackingOptOu
   const objectIds = orderedIds.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
   if (objectIds.length === 0) return [];
 
-  const products = await ProductModel.find({ _id: { $in: objectIds }, status: 'approved' })
+  const products = await ProductModel.find({ _id: { $in: objectIds }, ...activePublicProductFilter() })
     .populate('categoryId', 'name nameBn slug')
     .populate('vendorId', 'businessName slug district')
     .lean();
@@ -730,7 +737,10 @@ export async function getSearchBasedRecommendations(visitorId: string, query: st
   }
 
   const tokens = Array.from(tokenize(effectiveQuery));
-  const candidates = await ProductModel.find({ status: 'approved', availability: { $ne: 'discontinued' } })
+  const candidates = await ProductModel.find({
+    ...activePublicProductFilter(),
+    availability: { $ne: 'discontinued' },
+  })
     .populate('categoryId', 'name nameBn slug')
     .populate('vendorId', 'businessName slug district')
     .limit(100)

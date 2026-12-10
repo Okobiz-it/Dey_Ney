@@ -117,7 +117,8 @@ function CategoryGroupedBarChart({ data }: { data: CategoryPerf[] }) {
           const rH = ((c.recClicks || 0) / niceMax) * plotH;
           const iH = ((c.inquiries || 0) / niceMax) * plotH;
           const isHovered = hoveredIdx === idx;
-          const shortName = c.name.length > 14 ? `${c.name.slice(0, 13)}…` : c.name;
+          const safeName = c.name || 'Uncategorized';
+          const shortName = safeName.length > 14 ? `${safeName.slice(0, 13)}…` : safeName;
 
           return (
             <g
@@ -193,7 +194,7 @@ function CategoryGroupedBarChart({ data }: { data: CategoryPerf[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/80 px-4 py-2.5 text-xs">
         {hovered ? (
           <>
-            <span className="font-bold text-ink-primary">{hovered.name}</span>
+            <span className="font-bold text-ink-primary">{hovered.name || 'Uncategorized'}</span>
             <div className="flex flex-wrap items-center gap-4 tabular-nums">
               <span className="font-bold text-[#135D4F]">{hovered.views} Views</span>
               <span className="font-bold text-[#1D6AC9]">{hovered.recClicks} Rec Clicks</span>

@@ -13,6 +13,7 @@ import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse'
 import { isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { getCourierProvider } from '../couriers/courierProvider';
 import { recordAuditLog } from '../../services/auditService';
+import { activePublicFilter } from '../products/product.routes';
 
 const router = Router();
 
@@ -67,7 +68,7 @@ router.post(
       return sendSuccess(res, { received: true }, 'Order received', 202);
     }
 
-    const query: Record<string, unknown> = { status: 'approved', ownershipType: 'admin' };
+    const query: Record<string, unknown> = { ...activePublicFilter(), ownershipType: 'admin' };
     if (body.productId && Types.ObjectId.isValid(body.productId)) {
       query._id = body.productId;
     } else if (body.productSlug) {
@@ -81,6 +82,39 @@ router.post(
       throw new AppError(404, 'Official product not found or unavailable for direct checkout', 'PRODUCT_NOT_FOUND');
     }
 
+    if (product.priceType === 'on_request' || (product.listingType !== 'donate' && product.price == null)) {
+      throw new AppError(
+        400,
+        'Price on request items cannot be ordered via direct checkout. Please chat with DeyNey.',
+        'PRICE_ON_REQUEST_UNORDERABLE'
+      );
+    }
+
+    if (product.availability === 'out_of_stock' || product.availability === 'discontinued') {
+      throw new AppError(400, 'This product is currently out of stock or unavailable', 'PRODUCT_OUT_OF_STOCK');
+    }
+
+    if (product.deliveryAvailable === false) {
+      throw new AppError(400, 'Delivery is not enabled for this listing', 'DELIVERY_UNAVAILABLE');
+    }
+
+    // Atomically check and decrement tracked inventory before creating order
+    let decrementedStock = false;
+    if (typeof product.inventoryQuantity === 'number') {
+      const updatedProd = await ProductModel.findOneAndUpdate(
+        { _id: product._id, inventoryQuantity: { $gte: body.quantity } },
+        { $inc: { inventoryQuantity: -body.quantity } },
+        { new: true }
+      ).lean();
+      if (!updatedProd) {
+        throw new AppError(400, 'Requested quantity exceeds available stock', 'INSUFFICIENT_STOCK');
+      }
+      decrementedStock = true;
+      if (updatedProd.inventoryQuantity === 0 && updatedProd.availability === 'in_stock') {
+        await ProductModel.updateOne({ _id: product._id }, { $set: { availability: 'out_of_stock' } });
+      }
+    }
+
     const basePrice = product.listingType === 'donate' ? 0 : Math.max(0, Number(product.price ?? 0));
     let unitPrice = basePrice;
     if (basePrice > 0) {
@@ -91,33 +125,51 @@ router.post(
       }
     }
 
-    const deliveryRate = body.deliveryZone === 'inside_dhaka' ? 60 : 120;
+    // Derive delivery zone server-side from division & district so buyers cannot spoof inside-Dhaka rates
+    const isDhakaCity =
+      body.customerDivision.trim().toLowerCase() === 'dhaka' &&
+      body.customerArea.trim().toLowerCase() === 'dhaka';
+    const effectiveDeliveryZone: 'inside_dhaka' | 'outside_dhaka' = isDhakaCity
+      ? 'inside_dhaka'
+      : 'outside_dhaka';
+    const deliveryRate = effectiveDeliveryZone === 'inside_dhaka' ? 60 : 120;
     const deliveryFee = deliveryRate * body.quantity;
     const totalAmount = Math.max(0, unitPrice * body.quantity + deliveryFee);
     const orderNumber = `DN-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
 
-    const order = await OrderModel.create({
-      orderNumber,
-      productId: product._id,
-      productTitle: product.title,
-      quantity: body.quantity,
-      unitPrice,
-      totalAmount,
-      customerName: sanitizePlainText(body.customerName, 120),
-      customerPhone: normalizeBdPhone(body.customerPhone),
-      customerEmail: body.customerEmail?.trim() || undefined,
-      customerDivision: sanitizePlainText(body.customerDivision, 60),
-      customerArea: sanitizePlainText(body.customerArea, 120),
-      customerDistrict: sanitizePlainText(body.customerArea, 80),
-      customerAddress: sanitizePlainText(body.customerAddress, 400),
-      deliveryZone: body.deliveryZone,
-      deliveryFee,
-      paymentMethod: 'cod',
-      codAmount: totalAmount,
-      weightKg: 0.5,
-      notes: body.notes ? sanitizePlainText(body.notes, 500) : undefined,
-      createdBy: null,
-    });
+    let order;
+    try {
+      order = await OrderModel.create({
+        orderNumber,
+        productId: product._id,
+        productTitle: product.title,
+        quantity: body.quantity,
+        unitPrice,
+        totalAmount,
+        customerName: sanitizePlainText(body.customerName, 120),
+        customerPhone: normalizeBdPhone(body.customerPhone),
+        customerEmail: body.customerEmail?.trim() || undefined,
+        customerDivision: sanitizePlainText(body.customerDivision, 60),
+        customerArea: sanitizePlainText(body.customerArea, 120),
+        customerDistrict: sanitizePlainText(body.customerArea, 80),
+        customerAddress: sanitizePlainText(body.customerAddress, 400),
+        deliveryZone: effectiveDeliveryZone,
+        deliveryFee,
+        paymentMethod: 'cod',
+        codAmount: totalAmount,
+        weightKg: 0.5,
+        notes: body.notes ? sanitizePlainText(body.notes, 500) : undefined,
+        createdBy: null,
+      });
+    } catch (err) {
+      if (decrementedStock) {
+        await ProductModel.updateOne(
+          { _id: product._id },
+          { $inc: { inventoryQuantity: body.quantity }, $set: { availability: product.availability } }
+        ).catch(() => undefined);
+      }
+      throw err;
+    }
 
     const admins = await UserModel.find({ role: { $in: ['admin', 'super_admin'] }, status: 'active' })
       .select('_id role')
@@ -179,7 +231,7 @@ router.get(
     const [orders, filteredTotal, total, pending, dispatched, delivered] = await Promise.all([
       OrderModel.find(filter)
         .populate('productId', 'title slug images')
-        .populate('courierShipmentId', 'trackingCode courierStatus provider')
+        .populate('courierShipmentId', 'trackingCode status provider')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -268,6 +320,14 @@ router.patch(
     const order = await OrderModel.findById(req.params.id);
     if (!order) throw new AppError(404, 'Order not found', 'NOT_FOUND');
 
+    if (order.courierShipmentId || ['dispatched', 'delivered', 'cancelled'].includes(order.status)) {
+      throw new AppError(
+        409,
+        `Order ${order.orderNumber} is already ${order.status} or linked to a courier shipment`,
+        'ALREADY_DISPATCHED'
+      );
+    }
+
     if (body.status) order.status = body.status;
     if (body.notes !== undefined) order.notes = sanitizePlainText(body.notes, 500);
     await order.save();
@@ -285,6 +345,14 @@ router.post(
     const body = req.body as z.infer<typeof dispatchSchema>;
     const order = await OrderModel.findById(req.params.id);
     if (!order) throw new AppError(404, 'Order not found', 'NOT_FOUND');
+
+    if (order.courierShipmentId || ['dispatched', 'delivered', 'cancelled'].includes(order.status)) {
+      throw new AppError(
+        409,
+        `Order ${order.orderNumber} is already ${order.status} or linked to a courier shipment`,
+        'ALREADY_DISPATCHED'
+      );
+    }
 
     const provider = getCourierProvider(body.provider);
     if (!provider.isConfigured()) {

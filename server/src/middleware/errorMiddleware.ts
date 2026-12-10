@@ -58,6 +58,31 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     });
   }
 
+  // Handle Mongoose invalid ObjectId / CastError cleanly
+  if (typeof err === 'object' && err !== null && 'name' in err && (err as { name: string }).name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid identifier format',
+      code: 'INVALID_ID',
+      ...(requestId ? { requestId } : {}),
+    });
+  }
+
+  // Handle Mongoose schema ValidationError cleanly
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'name' in err &&
+    (err as { name: string }).name === 'ValidationError'
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'Validation failed',
+      code: 'VALIDATION_ERROR',
+      ...(requestId ? { requestId } : {}),
+    });
+  }
+
   // Handle Multer errors
   if (typeof err === 'object' && err !== null && 'name' in err && (err as { name: string }).name === 'MulterError') {
     const multerErr = err as { message?: string; code?: string };

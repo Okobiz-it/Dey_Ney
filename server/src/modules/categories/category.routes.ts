@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { Types } from 'mongoose';
 import { CategoryModel } from '../../database/models/Category';
 import { ProductModel } from '../../database/models/Product';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { AppError, sendSuccess } from '../../utils/apiResponse';
-import { sanitizePlainText, slugify } from '../../utils/sanitize';
+import { isSafeUrl, sanitizePlainText, slugify } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 import { deleteStoredImage } from '../uploads/storageAdapter';
 
@@ -17,7 +18,12 @@ const categoryBodySchema = z.object({
   slug: z.string().max(120).optional(),
   parentId: z.string().nullable().optional(),
   description: z.string().max(600).optional(),
-  imageUrl: z.string().max(500).nullable().optional(),
+  imageUrl: z
+    .string()
+    .max(500)
+    .refine((v) => !v || isSafeUrl(v), 'Invalid category image URL')
+    .nullable()
+    .optional(),
   displayOrder: z.number().int().min(0).max(9999).default(0),
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
@@ -141,8 +147,29 @@ router.patch(
     if (body.name !== undefined) category.name = sanitizePlainText(body.name, 100);
     if (body.nameBn !== undefined) category.nameBn = sanitizePlainText(body.nameBn, 120);
     if (body.parentId !== undefined) {
-      if (body.parentId === String(category._id)) {
-        throw new AppError(400, 'Category cannot be its own parent', 'INVALID_PARENT');
+      if (body.parentId) {
+        if (!Types.ObjectId.isValid(body.parentId)) {
+          throw new AppError(400, 'Invalid parent category ID', 'INVALID_PARENT');
+        }
+        if (body.parentId === String(category._id)) {
+          throw new AppError(400, 'Category cannot be its own parent', 'INVALID_PARENT');
+        }
+        // Verify target parent exists and does not create a cycle in the category hierarchy
+        let cursorId: string | null = body.parentId;
+        const visited = new Set<string>([String(category._id)]);
+        for (let depth = 0; depth < 12 && cursorId; depth += 1) {
+          if (visited.has(cursorId)) {
+            throw new AppError(400, 'Circular category hierarchy is not allowed', 'CATEGORY_CYCLE');
+          }
+          visited.add(cursorId);
+          const ancestor: { parentId?: Types.ObjectId | null } | null = await CategoryModel.findById(cursorId)
+            .select('parentId')
+            .lean();
+          if (depth === 0 && !ancestor) {
+            throw new AppError(400, 'Parent category does not exist', 'INVALID_PARENT');
+          }
+          cursorId = ancestor?.parentId ? String(ancestor.parentId) : null;
+        }
       }
       category.parentId = (body.parentId || null) as typeof category.parentId;
     }

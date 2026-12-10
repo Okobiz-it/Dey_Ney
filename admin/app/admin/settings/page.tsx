@@ -10,15 +10,26 @@ export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<any>(null);
   const [initialSnapshot, setInitialSnapshot] = useState<string>('');
   const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [loadingSettings, setLoadingSettings] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  const loadSettings = () => {
+    setLoadingSettings(true);
+    setErr(null);
     portalFetch('/analytics/settings')
       .then((r) => {
         setSettings(r.data);
         setInitialSnapshot(JSON.stringify(r.data));
       })
-      .catch(() => undefined);
+      .catch((error) => {
+        setErr((error as Error).message || 'Failed to load marketplace settings.');
+      })
+      .finally(() => setLoadingSettings(false));
+  };
+
+  useEffect(() => {
+    loadSettings();
   }, []);
 
   const hasChanges = Boolean(settings) && JSON.stringify(settings) !== initialSnapshot;
@@ -27,6 +38,7 @@ export default function AdminSettingsPage() {
     e.preventDefault();
     if (!hasChanges || saving) return;
     setMsg(null);
+    setErr(null);
     setSaving(true);
     try {
       await portalFetch('/analytics/settings', {
@@ -47,6 +59,8 @@ export default function AdminSettingsPage() {
       });
       setInitialSnapshot(JSON.stringify(settings));
       setMsg('Marketplace settings and default admin location updated.');
+    } catch (error) {
+      setErr((error as Error).message || 'Failed to save settings.');
     } finally {
       setSaving(false);
     }
@@ -71,9 +85,24 @@ export default function AdminSettingsPage() {
           </div>
         )}
 
-        {!settings ? (
+        {err && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800 shadow-sm">
+            <span>{err}</span>
+            {!settings && (
+              <button
+                type="button"
+                onClick={loadSettings}
+                className="rounded border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-900 hover:bg-rose-100"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
+
+        {loadingSettings || !settings ? (
           <div className="rounded-xl border border-border bg-surface p-8 text-sm text-ink-secondary shadow-sm">
-            Loading settings...
+            {loadingSettings ? 'Loading settings...' : 'Unable to load settings.'}
           </div>
         ) : (
           <form onSubmit={save} className="grid gap-6 xl:grid-cols-12">

@@ -559,6 +559,11 @@ export default function AdminOrdersPage() {
                             {o.courierProvider || 'courier'}
                           </span>
                           <p className="font-mono text-[11px] text-ink-primary">{o.trackingCode}</p>
+                          {(o.courierStatus || o.courierShipmentId?.status) && (
+                            <p className="text-[10px] font-semibold capitalize text-ink-secondary">
+                              {String(o.courierStatus || o.courierShipmentId?.status).replace(/_/g, ' ')}
+                            </p>
+                          )}
                         </div>
                       ) : (
                         <span className="text-ink-secondary">Not dispatched</span>

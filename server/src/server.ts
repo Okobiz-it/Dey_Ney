@@ -5,9 +5,27 @@ import { createApp } from './app';
 import { attachChatSocket } from './sockets/chatSocket';
 import { logger } from './utils/logger';
 import { cleanupExpiredProducts } from './modules/products/product.routes';
+import { ProductModel } from './database/models/Product';
+
+async function migrateLegacyProductExpiryTtlIndex() {
+  try {
+    const indexes = await ProductModel.collection.indexes();
+    const legacyTtl = indexes.find(
+      (idx) => idx.name === 'expiresAt_1' && typeof idx.expireAfterSeconds === 'number'
+    );
+    if (legacyTtl) {
+      await ProductModel.collection.dropIndex('expiresAt_1');
+      await ProductModel.collection.createIndex({ expiresAt: 1 });
+      logger.info('Replaced legacy TTL expiresAt_1 index with standard index to prevent orphaned images');
+    }
+  } catch (err) {
+    logger.warn({ err }, 'Skipped legacy expiresAt TTL index migration');
+  }
+}
 
 async function bootstrap() {
   await connectDatabase(env.MONGODB_URI);
+  await migrateLegacyProductExpiryTtlIndex();
 
   const app = createApp();
   const server = http.createServer(app);
@@ -28,7 +46,7 @@ async function bootstrap() {
   };
 
   const initialCleanupTimer = setTimeout(runExpiryCleanup, 10_000);
-  const cleanupInterval = setInterval(runExpiryCleanup, 6 * 60 * 60 * 1000);
+  const cleanupInterval = setInterval(runExpiryCleanup, 15 * 60 * 1000);
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Shutting down server gracefully');

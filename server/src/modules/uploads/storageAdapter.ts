@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { v2 as cloudinary } from 'cloudinary';
 import { env } from '../../config/env';
+import { ProductModel } from '../../database/models/Product';
 
 export interface StoredFileResult {
   key: string;
@@ -135,18 +136,38 @@ export function createStorageAdapter(): StorageAdapter {
 
 const sharedStorageAdapter = createStorageAdapter();
 
-function resolveStorageKey(keyOrUrl: string): string | null {
-  if (!keyOrUrl) return null;
+export function resolveStorageKey(keyOrUrl: string): string | null {
+  if (!keyOrUrl || typeof keyOrUrl !== 'string') return null;
+  const trimmed = keyOrUrl.trim();
+  if (!trimmed) return null;
   // Local disk URL format: /uploads/admin/123-main.webp
-  if (keyOrUrl.startsWith('/uploads/')) {
-    return keyOrUrl.replace(/^\/uploads\//, '');
+  if (trimmed.startsWith('/uploads/')) {
+    return trimmed.replace(/^\/uploads\//, '');
   }
   // Cloudinary URL format: https://res.cloudinary.com/<cloud>/image/upload/v1234/bongohaat/admin/123-main.webp
-  if (/^https?:\/\//i.test(keyOrUrl) && keyOrUrl.includes('cloudinary.com')) {
-    const match = keyOrUrl.match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.[^.?]+)?(?:\?.*)?$/i);
+  if (/^https?:\/\//i.test(trimmed) && trimmed.includes('cloudinary.com')) {
+    const match = trimmed.match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.[^.?]+)?(?:\?.*)?$/i);
     if (match?.[1]) return match[1];
   }
-  return keyOrUrl;
+  return trimmed;
+}
+
+/**
+ * Verifies that a storage key or URL belongs to one of the allowed folder prefixes
+ * (supports both local `<folder>/...` and Cloudinary `bongohaat/<folder>/...` keys)
+ * and blocks path traversal sequences (`..`, backslashes).
+ */
+export function isOwnedStorageKey(keyOrUrl: string | undefined | null, allowedFolders: string[]): boolean {
+  if (!keyOrUrl || typeof keyOrUrl !== 'string') return false;
+  const resolved = resolveStorageKey(keyOrUrl);
+  if (!resolved) return false;
+  if (resolved.includes('..') || resolved.includes('\\') || resolved.startsWith('/')) {
+    return false;
+  }
+  return allowedFolders.some((folder) => {
+    const clean = folder.replace(/^\/+|\/+$/g, '');
+    return resolved.startsWith(`${clean}/`) || resolved.startsWith(`bongohaat/${clean}/`);
+  });
 }
 
 /**
@@ -179,15 +200,35 @@ export interface StoredImageRef {
  * Deletes an array of stored product images along with all medium/thumb variants
  * from Cloudinary or local storage, deduplicating keys across URLs and variants.
  */
-export async function deleteProductImages(images?: StoredImageRef[] | null): Promise<void> {
+export async function deleteProductImages(
+  images?: StoredImageRef[] | null,
+  excludeProductId?: string | null
+): Promise<void> {
   if (!Array.isArray(images) || images.length === 0) return;
   const targets = new Set<string>();
   for (const img of images) {
     if (!img) continue;
-    if (img.key) targets.add(img.key);
-    if (img.url) targets.add(img.url);
-    if (img.variants?.medium) targets.add(img.variants.medium);
-    if (img.variants?.thumb) targets.add(img.variants.thumb);
+    const refs = [img.key, img.url, img.variants?.medium, img.variants?.thumb].filter(
+      (v): v is string => typeof v === 'string' && v.trim().length > 0
+    );
+    if (refs.length === 0) continue;
+
+    // Guard against deleting an image still referenced by another active/existing product
+    const refFilter: Record<string, unknown> = {
+      $or: [
+        ...(img.key ? [{ 'images.key': img.key }, { 'pendingRevision.images.key': img.key }] : []),
+        ...(img.url ? [{ 'images.url': img.url }, { 'pendingRevision.images.url': img.url }] : []),
+      ],
+    };
+    if (excludeProductId) {
+      refFilter._id = { $ne: excludeProductId };
+    }
+    if ((refFilter.$or as unknown[]).length > 0) {
+      const stillReferenced = await ProductModel.exists(refFilter);
+      if (stillReferenced) continue;
+    }
+
+    for (const r of refs) targets.add(r);
   }
   await Promise.all(Array.from(targets).map((t) => deleteStoredImage(t)));
 }

@@ -10,9 +10,9 @@ import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
 import { sanitizePlainText } from '../../utils/sanitize';
 import { generateOpaqueToken } from '../../utils/crypto';
-import { getIO, isAdminOnline, isVendorOnline } from '../../sockets/chatSocket';
+import { getIO, isAdminOnline } from '../../sockets/chatSocket';
 import { ingestBehaviorEvents } from '../recommendations/recommendation.service';
-import { recordAuditLog } from '../../services/auditService';
+import { activePublicFilter } from '../products/product.routes';
 
 const router = Router();
 
@@ -66,7 +66,7 @@ router.post(
       throw new AppError(400, 'Invalid product ID', 'INVALID_PRODUCT');
     }
 
-    const product = await ProductModel.findOne({ _id: body.productId, status: 'approved' }).lean();
+    const product = await ProductModel.findOne({ _id: body.productId, ...activePublicFilter() }).lean();
     if (!product) throw new AppError(404, 'Product not found', 'PRODUCT_NOT_FOUND');
 
     const visitorId = req.visitor!.visitorId;
@@ -188,10 +188,19 @@ router.post(
   resolveAnonymousVisitor,
   validateBody(sendMessageSchema),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const { clientMessageId, body, productId, productTitle } = req.body as z.infer<typeof sendMessageSchema>;
-    const conv = await ConversationModel.findById(req.params.id);
-    if (!conv || conv.visitorId !== req.visitor!.visitorId) {
-      throw new AppError(403, 'Unauthorized to message in this conversation', 'FORBIDDEN');
+    const { clientMessageId, body, productId } = req.body as z.infer<typeof sendMessageSchema>;
+    const convId = String(req.params.id);
+    if (!Types.ObjectId.isValid(convId)) {
+      throw new AppError(400, 'Invalid conversation ID', 'INVALID_ID');
+    }
+    const conv = await ConversationModel.findOne({
+      _id: convId,
+      visitorId: req.visitor!.visitorId,
+      status: 'open',
+      ...notExpiredConvFilter(),
+    });
+    if (!conv) {
+      throw new AppError(403, 'Unauthorized or expired conversation', 'FORBIDDEN');
     }
 
     const cleanBody = sanitizePlainText(body, 2500);
@@ -203,9 +212,17 @@ router.post(
     }
 
     const expiresAt = next24hExpiry();
-    const validProductId =
-      productId && Types.ObjectId.isValid(productId) ? new Types.ObjectId(productId) : null;
-    const cleanProductTitle = productTitle ? sanitizePlainText(productTitle, 200) : undefined;
+    let validProductId: Types.ObjectId | null = null;
+    let cleanProductTitle: string | undefined;
+    if (productId && Types.ObjectId.isValid(productId)) {
+      const prod = await ProductModel.findOne({ _id: productId, ...activePublicFilter() })
+        .select('_id title')
+        .lean();
+      if (prod) {
+        validProductId = prod._id as Types.ObjectId;
+        cleanProductTitle = prod.title;
+      }
+    }
 
     const msg = await MessageModel.create({
       conversationId: conv._id,

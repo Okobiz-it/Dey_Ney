@@ -4,15 +4,17 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Mail, MapPin, MessageCircle, Package, Phone, Search, Users } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
-import { portalFetch } from '@/lib/api';
+import { PaginationBar } from '@/components/PaginationBar';
+import { formatWaMeNumber, portalFetch } from '@/lib/api';
 
 export default function AdminSellersPage() {
   const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
 
   const sellersQuery = useQuery({
-    queryKey: ['admin-sellers', q],
+    queryKey: ['admin-sellers', q, page],
     queryFn: () => {
-      const sp = new URLSearchParams();
+      const sp = new URLSearchParams({ page: String(page), limit: '20' });
       if (q.trim()) sp.set('q', q.trim());
       return portalFetch<{
         summary: {
@@ -21,12 +23,13 @@ export default function AdminSellersPage() {
           approvedListingsTotal: number;
         };
         sellers: any[];
-      }>(`/analytics/sellers?${sp.toString()}`).then((r) => r.data);
+      }>(`/analytics/sellers?${sp.toString()}`);
     },
   });
 
-  const summary = sellersQuery.data?.summary;
-  const sellers = sellersQuery.data?.sellers || [];
+  const summary = sellersQuery.data?.data?.summary;
+  const sellers = sellersQuery.data?.data?.sellers || [];
+  const meta = sellersQuery.data?.meta;
 
   return (
     <PortalShell portalKind="admin">
@@ -75,7 +78,10 @@ export default function AdminSellersPage() {
               type="search"
               placeholder="Search seller by name, mobile, email, or district..."
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
               className="min-h-[38px] w-full rounded border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
             />
           </div>
@@ -125,7 +131,7 @@ export default function AdminSellersPage() {
                         </a>
                         {s.whatsapp && (
                           <a
-                            href={`https://wa.me/${String(s.whatsapp).replace(/[^0-9]/g, '')}`}
+                            href={`https://wa.me/${formatWaMeNumber(s.whatsapp)}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800"
@@ -172,6 +178,14 @@ export default function AdminSellersPage() {
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          page={meta?.page || page}
+          totalPages={meta?.totalPages || 1}
+          total={meta?.total || sellers.length}
+          limit={meta?.limit || 20}
+          onPageChange={(next) => setPage(next)}
+        />
       </div>
     </PortalShell>
   );

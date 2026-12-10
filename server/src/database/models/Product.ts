@@ -48,6 +48,17 @@ export interface ProductRevisionSnapshot {
   subcategoryId?: Types.ObjectId | null;
   priceType: PriceType;
   price?: number | null;
+  listingType?: ListingType;
+  condition?: ProductCondition;
+  discountType?: 'percent' | 'fixed';
+  discountValue?: number | null;
+  discountPercent?: number | null;
+  deliveryAvailable?: boolean;
+  hasWarranty?: boolean;
+  warrantyDays?: number | null;
+  locationDivision?: string;
+  locationDistrict?: string;
+  streetAddress?: string;
   specifications: Record<string, string>;
   images: ProductImage[];
   searchKeywords: string[];
@@ -212,10 +223,9 @@ const productSchema = new Schema<IProduct>(
   { timestamps: true, collection: 'products' }
 );
 
-productSchema.index(
-  { expiresAt: 1 },
-  { expireAfterSeconds: 0, partialFilterExpression: { expiresAt: { $type: 'date' } } }
-);
+// Standard non-TTL index so our scheduled cleanup job archives expired listings
+// and deletes their Cloudinary/disk images cleanly without MongoDB silently orphaning assets.
+productSchema.index({ expiresAt: 1 });
 
 productSchema.index({ status: 1, categoryId: 1, publishedAt: -1 });
 productSchema.index({ status: 1, vendorId: 1, updatedAt: -1 });

@@ -86,6 +86,22 @@ export function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Validates that a user-supplied URL uses a safe relative path (`/uploads/...`, `/products/...`)
+ * or `http://` / `https://` protocol, blocking `javascript:`, `data:`, `vbscript:`, etc.
+ */
+export function isSafeUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export const BD_DISTRICTS = [
   'Dhaka', 'Chattogram', 'Gazipur', 'Narayanganj', 'Sylhet', 'Rajshahi',
   'Khulna', 'Barishal', 'Rangpur', 'Mymensingh', 'Cumilla', 'Bogura',

@@ -10,7 +10,7 @@ import { portalFetch } from '@/lib/api';
 
 export default function AdminEditProductPage() {
   const params = useParams<{ id: string }>();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['admin-product-detail', params.id],
     queryFn: () => portalFetch<any>(`/products/${params.id}`).then((r) => r.data),
   });
@@ -60,6 +60,19 @@ export default function AdminEditProductPage() {
         {isLoading ? (
           <div className="rounded-xl border border-border bg-surface p-8 text-sm text-ink-secondary shadow-sm">
             Loading product details...
+          </div>
+        ) : isError || !data ? (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800 shadow-sm">
+            <p className="font-semibold">
+              {(error as Error)?.message || 'Unable to load this product for editing.'}
+            </p>
+            <Link
+              href="/admin/products"
+              className="mt-3 inline-flex items-center gap-1.5 rounded border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-900 hover:bg-rose-100"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Return to All Products
+            </Link>
           </div>
         ) : (
           <ProductForm mode="admin_edit" initialProduct={data} />

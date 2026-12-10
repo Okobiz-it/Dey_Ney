@@ -10,6 +10,7 @@ export interface AccessTokenPayload {
   role: UserRole;
   email: string;
   vendorId?: string;
+  tokenVersion?: number;
   type: 'access';
 }
 

@@ -18,7 +18,7 @@ import {
   User,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
-import { formatBdt, portalFetch, resolveAssetUrl } from '@/lib/api';
+import { formatBdt, formatWaMeNumber, portalFetch, resolveAssetUrl } from '@/lib/api';
 
 const INQ_BADGE: Record<string, string> = {
   new: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -32,7 +32,7 @@ export default function AdminInquiryDetailPage() {
   const qc = useQueryClient();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const detailQuery = useQuery({
     queryKey: ['admin-inquiry-detail', params.id],
@@ -52,9 +52,11 @@ export default function AdminInquiryDetailPage() {
           ...(note.trim() ? { vendorReply: note.trim() } : {}),
         }),
       });
-      setFeedback(`Marked as ${status}.`);
+      setFeedback({ kind: 'ok', text: `Marked as ${status}.` });
       void qc.invalidateQueries({ queryKey: ['admin-inquiry-detail', params.id] });
       void qc.invalidateQueries({ queryKey: ['admin-inquiries'] });
+    } catch (err) {
+      setFeedback({ kind: 'err', text: (err as Error).message || 'Failed to update status.' });
     } finally {
       setBusy(false);
     }
@@ -257,7 +259,7 @@ export default function AdminInquiryDetailPage() {
                 )}
                 {sellerProfile.whatsapp && (
                   <a
-                    href={`https://wa.me/${String(sellerProfile.whatsapp).replace(/[^0-9]/g, '')}`}
+                    href={`https://wa.me/${formatWaMeNumber(sellerProfile.whatsapp)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
@@ -277,8 +279,14 @@ export default function AdminInquiryDetailPage() {
                   Admin Resolution
                 </h2>
                 {feedback && (
-                  <p className="rounded border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
-                    {feedback}
+                  <p
+                    className={`rounded border p-2.5 text-xs font-semibold ${
+                      feedback.kind === 'err'
+                        ? 'border-rose-200 bg-rose-50 text-rose-800'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    }`}
+                  >
+                    {feedback.text}
                   </p>
                 )}
                 <textarea

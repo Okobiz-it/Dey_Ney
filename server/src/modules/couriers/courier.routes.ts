@@ -1,6 +1,7 @@
-import { Router } from 'express';
+import { Request, Router } from 'express';
 import { z } from 'zod';
 import { CourierShipmentModel } from '../../database/models/CourierShipment';
+import { OrderModel } from '../../database/models/Order';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
@@ -193,6 +194,25 @@ router.post(
       await shipment.save();
     }
 
+    // Keep linked Order status and courierStatus synchronized
+    const mappedOrderStatus =
+      statusRes.status === 'delivered'
+        ? 'delivered'
+        : statusRes.status === 'cancelled'
+        ? 'cancelled'
+        : statusRes.status === 'in_transit'
+        ? 'dispatched'
+        : undefined;
+    await OrderModel.updateOne(
+      { courierShipmentId: shipment._id },
+      {
+        $set: {
+          courierStatus: statusRes.status,
+          ...(mappedOrderStatus ? { status: mappedOrderStatus } : {}),
+        },
+      }
+    );
+
     return sendSuccess(res, shipment, 'Shipment status synced');
   })
 );
@@ -201,17 +221,19 @@ router.post(
   '/webhooks/:provider',
   asyncHandler(async (req, res) => {
     const reqProv = String(req.params.provider || '').toLowerCase();
-    const preferred =
-      reqProv === 'pathao' ? 'pathao' : reqProv === 'steadfast' ? 'steadfast' : 'auto';
-    const provider = getCourierProvider(preferred);
-    const sigHeader = req.headers['x-courier-signature'] as string | undefined;
-    if (provider.verifyWebhookSignature) {
-      const valid = provider.verifyWebhookSignature(JSON.stringify(req.body), sigHeader);
-      if (!valid) {
-        throw new AppError(401, 'Invalid webhook signature', 'INVALID_SIGNATURE');
-      }
-    } else if (!env.COURIER_WEBHOOK_SECRET) {
+    if (!['steadfast', 'pathao'].includes(reqProv)) {
+      throw new AppError(400, 'Unsupported courier webhook provider', 'INVALID_PROVIDER');
+    }
+    if (!env.COURIER_WEBHOOK_SECRET) {
       throw new AppError(503, 'Webhook secret not configured', 'WEBHOOK_NOT_CONFIGURED');
+    }
+    const provider = getCourierProvider(reqProv as 'steadfast' | 'pathao');
+    const sigHeader =
+      (req.headers['x-courier-signature'] as string | undefined) ||
+      (req.headers['x-pathao-signature'] as string | undefined);
+    const rawBody = (req as Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body);
+    if (!provider.verifyWebhookSignature || !provider.verifyWebhookSignature(rawBody, sigHeader)) {
+      throw new AppError(401, 'Invalid webhook signature', 'INVALID_SIGNATURE');
     }
 
     const trackingCode = typeof req.body?.tracking_code === 'string' ? req.body.tracking_code : '';
@@ -220,7 +242,10 @@ router.post(
       throw new AppError(400, 'Invalid webhook payload', 'INVALID_PAYLOAD');
     }
 
-    const shipment = await CourierShipmentModel.findOne({ trackingCode });
+    const shipment = await CourierShipmentModel.findOne({
+      trackingCode,
+      provider: provider.providerName,
+    });
     if (shipment) {
       const mapped =
         newStatus.toLowerCase().includes('deliver')
@@ -238,6 +263,16 @@ router.post(
         });
         await shipment.save();
       }
+
+      await OrderModel.updateOne(
+        { courierShipmentId: shipment._id },
+        {
+          $set: {
+            courierStatus: mapped,
+            status: mapped === 'delivered' ? 'delivered' : mapped === 'cancelled' ? 'cancelled' : 'dispatched',
+          },
+        }
+      );
     }
 
     return sendSuccess(res, { acknowledged: true }, 'Webhook processed');

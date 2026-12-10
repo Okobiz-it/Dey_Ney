@@ -121,6 +121,10 @@ export default function AdminProductsPage() {
             buttonClassName="min-h-[38px] bg-background text-xs font-medium"
             options={[
               { value: 'approved', label: 'Approved' },
+              { value: '', label: 'All Statuses' },
+              { value: 'draft', label: 'Draft' },
+              { value: 'pending_review', label: 'Pending Review' },
+              { value: 'rejected', label: 'Rejected' },
               { value: 'suspended', label: 'Unlisted' },
               { value: 'archived', label: 'Archived' },
             ]}

@@ -7,8 +7,9 @@ import { NotificationModel } from '../../database/models/Notification';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
-import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
+import { escapeRegex, isSafeUrl, isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
+import { activePublicFilter } from '../products/product.routes';
 
 const router = Router();
 
@@ -20,7 +21,11 @@ const updateVendorProfileSchema = z.object({
   area: z.string().max(120).optional(),
   address: z.string().max(300).optional(),
   description: z.string().max(2000).optional(),
-  logoUrl: z.string().max(500).optional(),
+  logoUrl: z
+    .string()
+    .max(500)
+    .refine((v) => !v || isSafeUrl(v), 'Invalid logo URL')
+    .optional(),
   publicContactPhone: z.string().refine((v) => !v || isValidBdPhone(v), 'Invalid public phone').optional(),
   publicContactEmail: z.string().email().max(160).optional().or(z.literal('')),
   whatsapp: z.string().max(30).optional(),
@@ -96,7 +101,7 @@ router.get(
 
     const products = await ProductModel.find({
       vendorId: vendor._id,
-      status: 'approved',
+      ...activePublicFilter(),
     })
       .populate('categoryId', 'name nameBn slug')
       .sort({ publishedAt: -1 })
@@ -217,12 +222,17 @@ router.patch(
     }
     await UserModel.updateOne({ _id: vendor.userId }, userUpdate);
 
-    // If suspended, suspend active listings from public visibility
+    // If suspended, suspend active listings from public visibility and reset approved counter
     if (body.status === 'suspended') {
       await ProductModel.updateMany(
         { vendorId: vendor._id, status: 'approved' },
         { $set: { status: 'suspended', rejectionReason: 'Vendor account suspended by administrator' } }
       );
+      await VendorProfileModel.updateOne(
+        { _id: vendor._id },
+        { $set: { approvedProductCount: 0 } }
+      );
+      vendor.approvedProductCount = 0;
     }
 
     await NotificationModel.create({

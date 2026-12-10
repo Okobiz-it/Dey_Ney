@@ -49,11 +49,18 @@ export async function requireAuth(
     }
 
     const user = await UserModel.findById(payload.sub)
-      .select('role status email emailVerified')
+      .select('role status email emailVerified tokenVersion')
       .lean();
 
     if (!user) {
       return next(new AppError(401, 'Account no longer exists', 'UNAUTHORIZED'));
+    }
+
+    if (
+      typeof payload.tokenVersion === 'number' &&
+      user.tokenVersion !== payload.tokenVersion
+    ) {
+      return next(new AppError(401, 'Session has been revoked', 'SESSION_REVOKED'));
     }
 
     if (user.status === 'suspended' || user.status === 'rejected') {

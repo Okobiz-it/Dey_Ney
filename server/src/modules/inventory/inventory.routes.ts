@@ -104,6 +104,10 @@ router.patch(
     const product = await ProductModel.findById(req.params.productId);
     if (!product) throw new AppError(404, 'Product not found', 'NOT_FOUND');
 
+    if (req.auth!.role === 'support_staff') {
+      throw new AppError(403, 'Support staff cannot modify inventory records', 'FORBIDDEN');
+    }
+
     if (!isAdminRole(req.auth!.role)) {
       if (req.auth!.vendorStatus !== 'active') {
         throw new AppError(403, 'Active vendor required', 'VENDOR_PENDING_APPROVAL');

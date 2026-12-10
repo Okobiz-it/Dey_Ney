@@ -95,14 +95,6 @@ function PublicSellContent() {
 
   const selectedCat = topCats.find((c) => c._id === categoryId);
 
-  useEffect(() => {
-    if (!categoryId) return;
-    const cat = allCats.find((c) => c._id === categoryId);
-    if (cat?.attributeSchema?.length && specs.length === 1 && !specs[0].key) {
-      setSpecs(cat.attributeSchema.map((k) => ({ key: k, value: '' })));
-    }
-  }, [categoryId, allCats, specs]);
-
   const handleImageUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setErrorMsg(null);
@@ -249,7 +241,13 @@ function PublicSellContent() {
               setTitleBn('');
               setShortDescription('');
               setDescription('');
-              setPrice('');
+              setListingType(defaultType);
+              setPrice(defaultType === 'donate' ? '0' : '');
+              setPriceOnRequest(false);
+              setDiscountType('percent');
+              setDiscountValue('');
+              setHasWarranty(false);
+              setWarrantyDays('');
               setSpecs([{ key: '', value: '' }]);
               setImages([]);
             }}
@@ -472,6 +470,12 @@ function PublicSellContent() {
                     setCategoryId(val);
                     setSubcategoryId('');
                     setChildCategoryId('');
+                    if (val) {
+                      const cat = allCats.find((c) => c._id === val);
+                      if (cat?.attributeSchema?.length && specs.every((s) => !s.key.trim() && !s.value.trim())) {
+                        setSpecs(cat.attributeSchema.map((k) => ({ key: k, value: '' })));
+                      }
+                    }
                   }}
                   className="mt-1"
                   buttonClassName="min-h-[40px] bg-background text-sm"
@@ -824,7 +828,25 @@ function PublicSellContent() {
                     />
                     <button
                       type="button"
-                      onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
+                      onClick={() => {
+                        const removed = images[i];
+                        setImages((prev) => {
+                          const next = prev.filter((_, idx) => idx !== i);
+                          if (next.length > 0 && !next.some((item) => item.isMain)) {
+                            next[0] = { ...next[0], isMain: true };
+                          }
+                          return next;
+                        });
+                        const deleteKey = removed?.key || removed?.url;
+                        if (deleteKey) {
+                          void fetch(`${API_BASE_URL}/uploads/public-images`, {
+                            method: 'DELETE',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ key: deleteKey }),
+                          }).catch(() => undefined);
+                        }
+                      }}
                       aria-label="Remove image"
                       className="absolute right-1 top-1 rounded bg-black/70 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
                     >
@@ -869,7 +891,11 @@ function PublicSellContent() {
                   accept="image/jpeg,image/png,image/webp"
                   multiple
                   disabled={uploading || images.length >= 3}
-                  onChange={(e) => void handleImageUpload(e.target.files)}
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    void handleImageUpload(files);
+                    e.target.value = '';
+                  }}
                   className="hidden"
                 />
               </label>

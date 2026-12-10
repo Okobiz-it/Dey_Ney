@@ -81,7 +81,7 @@ export default function AdminDashboardPage() {
   const s = data?.stats;
   const trend = data?.dailyTrend || [];
   const orders = s?.orders || { total: 0, pending: 0, dispatched: 0, delivered: 0, revenue: 0 };
-  const sellersCount = s?.uniqueSellersCount || s?.anonymousVisitorsCount || 0;
+  const sellersCount = s?.uniqueSellersCount ?? 0;
   const officialCount = s?.officialProductsCount ?? 0;
   const communityCount = s?.communityProductsCount ?? 0;
   const totalOwned = Math.max(1, officialCount + communityCount);

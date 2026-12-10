@@ -55,6 +55,13 @@ export function formatBdt(price?: number | null, priceType = 'fixed'): string {
   return priceType === 'starting' ? `From ৳${num}` : `৳${num}`;
 }
 
+export function formatWaMeNumber(raw?: string | null): string {
+  const digits = String(raw || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `88${digits}`;
+  return digits;
+}
+
 export interface ApiEnvelope<T> {
   success: boolean;
   message: string;
@@ -81,7 +88,12 @@ export async function portalFetch<T>(
     },
   });
 
-  if (res.status === 401 && !endpoint.includes('/auth/')) {
+  const isAuthEndpointSkipped =
+    endpoint.includes('/auth/refresh') ||
+    endpoint.includes('/auth/logout') ||
+    endpoint.includes('/login');
+
+  if (res.status === 401 && !isAuthEndpointSkipped) {
     const refresh = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',

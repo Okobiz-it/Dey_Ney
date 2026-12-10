@@ -10,8 +10,10 @@ import {
   Lock,
   Mail,
   ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n';
+import { useMarketplaceUi } from '@/components/Providers';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
 
 const POLICY_SECTIONS = {
@@ -133,6 +135,7 @@ const POLICY_SECTIONS = {
 
 export default function PrivacyPage() {
   const { lang } = useLanguage();
+  const { openPrivacy } = useMarketplaceUi();
   const copy = POLICY_SECTIONS[lang];
 
   return (
@@ -182,8 +185,16 @@ export default function PrivacyPage() {
         })}
       </div>
 
-      {/* Contact Action */}
-      <div className="flex flex-wrap items-center justify-end gap-3 rounded-lg border border-border bg-surface p-5 shadow-sm">
+      {/* Personalization Controls & Contact Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-5 shadow-sm">
+        <button
+          type="button"
+          onClick={openPrivacy}
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-brand-primary px-4 text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary"
+        >
+          <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+          {copy.controlsBtn}
+        </button>
         <Link
           href="/contact"
           className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-border bg-surface-warm px-4 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary"

@@ -66,3 +66,27 @@ export const apiRateLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
 });
+
+export const publicUploadRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: isTest ? 1000 : 25,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many image uploads. Please wait a few minutes before uploading again.',
+    code: 'RATE_LIMITED',
+  },
+});
+
+export const publicSubmitRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: isTest ? 1000 : 12,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many product submissions. Please try again later.',
+    code: 'RATE_LIMITED',
+  },
+});

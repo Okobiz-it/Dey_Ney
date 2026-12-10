@@ -11,6 +11,7 @@ import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
 import { escapeRegex, sanitizePlainText } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
+import { deleteProductImages } from '../uploads/storageAdapter';
 
 const router = Router();
 
@@ -130,9 +131,12 @@ router.post(
       | 'revision_rejected'
       | 'suspended' = 'approved';
 
-    if (approveRevision && product.hasPendingRevision && product.pendingRevision) {
+    let replacedImages: typeof product.images = [];
+
+    if (approveRevision && product.hasPendingRevision && product.pendingRevision && decision !== 'suspend') {
       if (decision === 'approve') {
         const rev = product.pendingRevision;
+        const prevImages = Array.isArray(product.images) ? [...product.images] : [];
         product.title = rev.title;
         product.titleBn = rev.titleBn;
         product.shortDescription = rev.shortDescription;
@@ -141,6 +145,17 @@ router.post(
         product.subcategoryId = rev.subcategoryId ?? null;
         product.priceType = rev.priceType;
         product.price = rev.price ?? null;
+        if (rev.listingType) product.listingType = rev.listingType;
+        if (rev.condition) product.condition = rev.condition;
+        if (rev.discountType) product.discountType = rev.discountType;
+        if (rev.discountValue !== undefined) product.discountValue = rev.discountValue;
+        if (rev.discountPercent !== undefined) product.discountPercent = rev.discountPercent;
+        if (rev.deliveryAvailable !== undefined) product.deliveryAvailable = rev.deliveryAvailable;
+        if (rev.hasWarranty !== undefined) product.hasWarranty = rev.hasWarranty;
+        if (rev.warrantyDays !== undefined) product.warrantyDays = rev.warrantyDays;
+        if (rev.locationDivision !== undefined) product.locationDivision = rev.locationDivision;
+        if (rev.locationDistrict !== undefined) product.locationDistrict = rev.locationDistrict;
+        if (rev.streetAddress !== undefined) product.streetAddress = rev.streetAddress;
         product.specifications = new Map(Object.entries(rev.specifications || {}));
         product.images = rev.images;
         product.searchKeywords = rev.searchKeywords;
@@ -151,7 +166,13 @@ router.post(
         product.approvedBy = new Types.ObjectId(req.auth!.sub);
         product.approvedAt = new Date();
         logAction = 'revision_approved';
+
+        const nextKeys = new Set((rev.images || []).map((img) => img.key || img.url));
+        replacedImages = prevImages.filter((img) => !nextKeys.has(img.key || img.url));
       } else if (decision === 'reject') {
+        const revImages = Array.isArray(product.pendingRevision.images) ? product.pendingRevision.images : [];
+        const liveKeys = new Set((product.images || []).map((img) => img.key || img.url));
+        replacedImages = revImages.filter((img) => !liveKeys.has(img.key || img.url));
         product.pendingRevision = null;
         product.hasPendingRevision = false;
         product.rejectionReason = sanitizePlainText(reason || '', 1000);
@@ -173,7 +194,7 @@ router.post(
         // Public seller listings automatically expire 2 months after approval
         if (product.ownershipType === 'vendor') {
           product.expiresAt = addTwoMonths(new Date());
-          if (product.sellerInfo?.mobile) {
+          if (prevStatus !== 'approved' && product.sellerInfo?.mobile) {
             await SellerContactModel.updateOne(
               { mobile: product.sellerInfo.mobile },
               { $inc: { approvedListings: 1 } }
@@ -187,12 +208,17 @@ router.post(
         logAction = 'rejected';
       } else if (decision === 'suspend') {
         product.status = 'suspended';
+        product.pendingRevision = null;
+        product.hasPendingRevision = false;
         product.rejectionReason = sanitizePlainText(reason || '', 1000);
         logAction = 'suspended';
       }
     }
 
     await product.save();
+    if (replacedImages.length > 0) {
+      await deleteProductImages(replacedImages, String(product._id));
+    }
 
     // Update vendor approved product count
     if (product.vendorId) {

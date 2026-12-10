@@ -52,6 +52,24 @@ const envSchema = z.object({
 
   BEHAVIOR_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
   RECOMMENDATION_HALF_LIFE_DAYS: z.coerce.number().positive().default(7),
+}).superRefine((data, ctx) => {
+  if (data.NODE_ENV === 'production') {
+    const devDefaults: Array<keyof typeof data> = [
+      'JWT_ACCESS_SECRET',
+      'JWT_REFRESH_SECRET',
+      'VISITOR_COOKIE_SECRET',
+    ];
+    for (const key of devDefaults) {
+      const value = String(data[key] || '');
+      if (!value || value.startsWith('dev-') || value.length < 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `${key} must be explicitly configured with at least 32 non-default characters in production`,
+        });
+      }
+    }
+  }
 });
 
 const parsed = envSchema.safeParse(process.env);

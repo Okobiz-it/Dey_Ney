@@ -186,13 +186,18 @@ export function PortalChatView({ heading }: { heading: string }) {
 
   useEffect(() => {
     if (!selectedId) return;
+    let cancelled = false;
     portalFetch<{ messages: PortalMessage[] }>(`/conversations/portal/${selectedId}/messages`)
       .then((res) => {
+        if (cancelled) return;
         setMessages(res.data.messages.map((m) => ({ ...m, deliveryState: 'sent' })));
         socketRef.current?.emit('conversation:join', { conversationId: selectedId });
         void convsQuery.refetch();
       })
       .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId]);
 
   useEffect(() => {

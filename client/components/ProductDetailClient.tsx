@@ -575,15 +575,19 @@ export function ProductDetailClient({
                 </a>
               )}
 
-              {isOfficialProduct && product.priceType !== 'on_request' && (
-                <Link
-                  href={`/checkout?product=${encodeURIComponent(product.slug)}`}
-                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary"
-                >
-                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                  {t.detail.orderNow}
-                </Link>
-              )}
+              {isOfficialProduct &&
+                product.priceType !== 'on_request' &&
+                product.availability !== 'out_of_stock' &&
+                product.availability !== 'discontinued' &&
+                product.deliveryAvailable !== false && (
+                  <Link
+                    href={`/checkout?product=${encodeURIComponent(product.slug)}`}
+                    className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary"
+                  >
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                    {t.detail.orderNow}
+                  </Link>
+                )}
             </div>
           </div>
 

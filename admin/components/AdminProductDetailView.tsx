@@ -20,7 +20,8 @@ import {
   X,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
-import { formatBdt, portalFetch, resolveAssetUrl } from '@/lib/api';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { formatBdt, formatWaMeNumber, portalFetch, resolveAssetUrl } from '@/lib/api';
 
 const STATUS_BADGE: Record<string, string> = {
   approved: 'border-emerald-200 bg-emerald-50 text-emerald-800',
@@ -131,6 +132,7 @@ export function AdminProductDetailView({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const detailQuery = useQuery({
     queryKey: ['admin-moderation-detail', productId],
@@ -138,6 +140,10 @@ export function AdminProductDetailView({
     queryFn: () =>
       portalFetch<{ product: any; logs: any[] }>(`/moderation/${productId}`).then((r) => r.data),
   });
+
+  const product = detailQuery.data?.product;
+  const isPendingRevision = Boolean(product?.status === 'approved' && product?.hasPendingRevision && product?.pendingRevision);
+  const needsApprovalDecision = Boolean(product?.status === 'pending_review' || isPendingRevision);
 
   const decide = async (decision: 'approve' | 'reject' | 'suspend') => {
     if (!productId) return;
@@ -149,6 +155,7 @@ export function AdminProductDetailView({
         body: JSON.stringify({
           decision,
           reason: reason || undefined,
+          ...(isPendingRevision ? { approveRevision: true } : {}),
         }),
       });
       void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
@@ -193,13 +200,11 @@ export function AdminProductDetailView({
     }
   };
 
-  const product = detailQuery.data?.product;
-
   useEffect(() => {
-    if (mode === 'approval' && product && product.status !== 'pending_review') {
+    if (mode === 'approval' && product && !needsApprovalDecision) {
       router.replace(`/admin/products/${product._id}`);
     }
-  }, [mode, product, router]);
+  }, [mode, product, needsApprovalDecision, router]);
 
   const images = product?.images || [];
   const activeImg = images[selectedIdx] || images[0];
@@ -408,7 +413,7 @@ export function AdminProductDetailView({
                       )}
                       {product.sellerInfo.whatsapp && (
                         <a
-                          href={`https://wa.me/${String(product.sellerInfo.whatsapp).replace(/[^0-9]/g, '')}`}
+                          href={`https://wa.me/${formatWaMeNumber(product.sellerInfo.whatsapp)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 font-semibold text-emerald-800 hover:bg-emerald-100"
@@ -476,11 +481,29 @@ export function AdminProductDetailView({
 
                   <SellerExpiryTimer product={product} />
 
+                  {isPendingRevision && product.pendingRevision && (
+                    <div className="space-y-1.5 rounded border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950">
+                      <p className="font-bold">Pending Revision Submitted</p>
+                      <p>
+                        <span className="font-semibold">Proposed Title:</span> {product.pendingRevision.title}
+                      </p>
+                      <p>
+                        <span className="font-semibold">Proposed Price:</span>{' '}
+                        {formatBdt(product.pendingRevision.price, product.pendingRevision.priceType)}
+                      </p>
+                      {product.pendingRevision.shortDescription && (
+                        <p className="line-clamp-3 text-[11px] text-amber-900">
+                          {product.pendingRevision.shortDescription}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {feedback && (
                     <div className="rounded bg-rose-50 p-2.5 text-xs text-rose-800">{feedback}</div>
                   )}
 
-                  {product.status === 'pending_review' ? (
+                  {needsApprovalDecision ? (
                     <>
                       <textarea
                         rows={3}
@@ -497,7 +520,7 @@ export function AdminProductDetailView({
                           className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded bg-success px-3 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
                         >
                           <Check className="h-4 w-4" />
-                          Approve
+                          {isPendingRevision ? 'Approve Revision' : 'Approve'}
                         </button>
                         <button
                           type="button"
@@ -506,7 +529,7 @@ export function AdminProductDetailView({
                           className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded bg-danger px-3 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
                         >
                           <X className="h-4 w-4" />
-                          Reject
+                          {isPendingRevision ? 'Reject Revision' : 'Reject'}
                         </button>
                       </div>
                     </>
@@ -535,7 +558,7 @@ export function AdminProductDetailView({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => void deleteProduct()}
+                        onClick={() => setConfirmDeleteOpen(true)}
                         className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded border border-rose-200 bg-rose-50 text-xs font-bold text-danger hover:bg-rose-600 hover:text-white"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -549,6 +572,19 @@ export function AdminProductDetailView({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="Permanently delete this product?"
+        description="This permanently removes the listing, its moderation history, and all uploaded images from storage. This action cannot be undone."
+        confirmLabel="Delete Permanently"
+        tone="danger"
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          void deleteProduct();
+        }}
+      />
     </PortalShell>
   );
 }

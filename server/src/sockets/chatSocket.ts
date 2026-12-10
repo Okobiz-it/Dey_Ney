@@ -1,15 +1,30 @@
 import http from 'http';
 import { Server, Socket } from 'socket.io';
 import { Types } from 'mongoose';
+import { z } from 'zod';
 import { env } from '../config/env';
 import { verifyAccessToken, verifyVisitorCookie, UserRole } from '../utils/crypto';
 import { UserModel } from '../database/models/User';
 import { VendorProfileModel } from '../database/models/VendorProfile';
+import { ProductModel } from '../database/models/Product';
 import { ConversationModel, CHAT_TTL_MS } from '../database/models/Conversation';
 import { MessageModel } from '../database/models/Message';
 import { sanitizePlainText } from '../utils/sanitize';
 import { isAdminRole } from '../middleware/authMiddleware';
+import { activePublicFilter } from '../modules/products/product.routes';
 import { logger } from '../utils/logger';
+
+const joinPayloadSchema = z.object({
+  conversationId: z.string().min(1).max(64),
+});
+
+const sendMessagePayloadSchema = z.object({
+  conversationId: z.string().min(1).max(64),
+  clientMessageId: z.string().min(4).max(100),
+  body: z.string().min(1).max(2500),
+  productId: z.string().max(64).optional(),
+  productTitle: z.string().max(200).optional(),
+});
 
 interface SocketIdentity {
   kind: 'guest' | 'portal';
@@ -43,8 +58,12 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
     const idx = part.indexOf('=');
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
-    const val = decodeURIComponent(part.slice(idx + 1).trim());
-    result[key] = val;
+    const rawVal = part.slice(idx + 1).trim();
+    try {
+      result[key] = decodeURIComponent(rawVal);
+    } catch {
+      result[key] = rawVal;
+    }
   }
   return result;
 }
@@ -85,9 +104,14 @@ export function attachChatSocket(server: http.Server): Server {
 
       if (portalToken) {
         const decoded = verifyAccessToken(portalToken);
-        const user = await UserModel.findById(decoded.sub).select('role status').lean();
-        if (!user || user.status === 'suspended' || user.status === 'rejected') {
-          return next(new Error('Account suspended or invalid'));
+        const user = await UserModel.findById(decoded.sub).select('role status tokenVersion').lean();
+        if (
+          !user ||
+          user.status === 'suspended' ||
+          user.status === 'rejected' ||
+          (typeof decoded.tokenVersion === 'number' && user.tokenVersion !== decoded.tokenVersion)
+        ) {
+          return next(new Error('Account suspended or session revoked'));
         }
         let vendorId = decoded.vendorId;
         if (user.role === 'vendor') {
@@ -138,13 +162,34 @@ export function attachChatSocket(server: http.Server): Server {
       io.emit('vendor:presence', { vendorId: 'admin', online: true });
     }
 
-    async function authorizeConversation(conversationId: string) {
-      if (!Types.ObjectId.isValid(conversationId)) return null;
+    const recentMessageTimestamps: number[] = [];
+
+    function checkMessageRateLimit(): boolean {
+      const now = Date.now();
+      while (recentMessageTimestamps.length > 0 && now - recentMessageTimestamps[0] > 10_000) {
+        recentMessageTimestamps.shift();
+      }
+      if (recentMessageTimestamps.length >= 20) {
+        return false;
+      }
+      recentMessageTimestamps.push(now);
+      return true;
+    }
+
+    async function authorizeConversation(conversationId: string, requireOpenForGuest = false) {
+      if (typeof conversationId !== 'string' || !Types.ObjectId.isValid(conversationId)) return null;
       const conv = await ConversationModel.findById(conversationId);
       if (!conv) return null;
 
       if (identity.kind === 'guest') {
-        return conv.visitorId === identity.visitorId ? conv : null;
+        if (conv.visitorId !== identity.visitorId) return null;
+        if (requireOpenForGuest) {
+          const isExpired = conv.expiresAt
+            ? conv.expiresAt.getTime() <= Date.now()
+            : conv.lastMessageAt.getTime() <= Date.now() - CHAT_TTL_MS;
+          if (conv.status !== 'open' || isExpired) return null;
+        }
+        return conv;
       }
       if (identity.role && isAdminRole(identity.role)) {
         return conv;
@@ -152,9 +197,14 @@ export function attachChatSocket(server: http.Server): Server {
       return null;
     }
 
-    socket.on('conversation:join', async (payload: { conversationId: string }, ack?: (res: any) => void) => {
+    socket.on('conversation:join', async (rawPayload: unknown, ack?: (res: any) => void) => {
       try {
-        const conv = await authorizeConversation(payload?.conversationId);
+        const parsed = joinPayloadSchema.safeParse(rawPayload);
+        if (!parsed.success) {
+          ack?.({ ok: false, error: 'Invalid join payload' });
+          return;
+        }
+        const conv = await authorizeConversation(parsed.data.conversationId, true);
         if (!conv) {
           ack?.({ ok: false, error: 'Unauthorized or conversation not found' });
           return;
@@ -169,125 +219,142 @@ export function attachChatSocket(server: http.Server): Server {
       }
     });
 
-    socket.on(
-      'message:send',
-      async (
-        payload: {
-          conversationId: string;
-          clientMessageId: string;
-          body: string;
-          productId?: string;
-          productTitle?: string;
-        },
-        ack?: (res: any) => void
-      ) => {
-        try {
-          const conv = await authorizeConversation(payload?.conversationId);
-          if (!conv) {
-            ack?.({ ok: false, error: 'Unauthorized conversation' });
-            return;
-          }
-
-          const cleanBody = sanitizePlainText(String(payload?.body || ''), 2500);
-          if (!cleanBody || !payload?.clientMessageId) {
-            ack?.({ ok: false, error: 'Invalid message payload' });
-            return;
-          }
-
-          // Deduplicate retries
-          const existing = await MessageModel.findOne({
-            conversationId: conv._id,
-            clientMessageId: payload.clientMessageId,
-          }).lean();
-          if (existing) {
-            ack?.({ ok: true, message: existing });
-            return;
-          }
-
-          const senderType =
-            identity.kind === 'guest'
-              ? 'visitor'
-              : identity.role && isAdminRole(identity.role)
-              ? 'admin'
-              : 'vendor';
-
-          const cleanProductTitle = payload.productTitle
-            ? sanitizePlainText(String(payload.productTitle), 200)
-            : undefined;
-          const validProductId =
-            payload.productId && Types.ObjectId.isValid(payload.productId)
-              ? new Types.ObjectId(payload.productId)
-              : null;
-
-          const expiresAt = new Date(Date.now() + CHAT_TTL_MS);
-
-          const msg = await MessageModel.create({
-            conversationId: conv._id,
-            clientMessageId: payload.clientMessageId,
-            senderType,
-            senderId: identity.visitorId || identity.userId || 'unknown',
-            body: cleanBody,
-            productId: validProductId,
-            productTitle: cleanProductTitle,
-            expiresAt,
-          });
-
-          conv.lastMessageAt = new Date();
-          conv.lastMessagePreview = cleanBody.slice(0, 120);
-          conv.expiresAt = expiresAt;
-          if (validProductId && cleanProductTitle) {
-            conv.productId = validProductId;
-            conv.productTitleSnapshot = cleanProductTitle;
-          }
-          if (senderType === 'visitor') {
-            conv.unreadByVendor += 1;
-          } else {
-            conv.unreadByVisitor += 1;
-            conv.unreadByVendor = 0;
-          }
-          await conv.save();
-
-          io.to(`conv:${conv._id}`).emit('message:new', msg);
-          if (senderType === 'visitor') {
-            if (conv.vendorId) {
-              io.to(`vendor:${conv.vendorId}`).emit('conversation:updated', {
-                conversationId: String(conv._id),
-                lastMessagePreview: conv.lastMessagePreview,
-                unreadByVendor: conv.unreadByVendor,
-              });
-            } else {
-              io.to('admin:support').emit('conversation:updated', {
-                conversationId: String(conv._id),
-                lastMessagePreview: conv.lastMessagePreview,
-                unreadByVendor: conv.unreadByVendor,
-              });
-            }
-          }
-
-          ack?.({ ok: true, message: msg });
-        } catch (err) {
-          logger.error({ err }, 'Socket message:send error');
-          ack?.({ ok: false, error: 'Message delivery failed' });
+    socket.on('message:send', async (rawPayload: unknown, ack?: (res: any) => void) => {
+      try {
+        if (!checkMessageRateLimit()) {
+          ack?.({ ok: false, error: 'Too many messages. Please slow down.' });
+          return;
         }
-      }
-    );
+        const parsed = sendMessagePayloadSchema.safeParse(rawPayload);
+        if (!parsed.success) {
+          ack?.({ ok: false, error: 'Invalid message payload' });
+          return;
+        }
+        const payload = parsed.data;
 
-    socket.on('typing:start', async (payload: { conversationId: string }) => {
-      const conv = await authorizeConversation(payload?.conversationId);
+        const conv = await authorizeConversation(payload.conversationId, true);
+        if (!conv) {
+          ack?.({ ok: false, error: 'Unauthorized or closed conversation' });
+          return;
+        }
+
+        const cleanBody = sanitizePlainText(payload.body, 2500);
+        if (!cleanBody) {
+          ack?.({ ok: false, error: 'Invalid message payload' });
+          return;
+        }
+
+        // Deduplicate retries
+        const existing = await MessageModel.findOne({
+          conversationId: conv._id,
+          clientMessageId: payload.clientMessageId,
+        }).lean();
+        if (existing) {
+          ack?.({ ok: true, message: existing });
+          return;
+        }
+
+        const senderType =
+          identity.kind === 'guest'
+            ? 'visitor'
+            : identity.role && isAdminRole(identity.role)
+            ? 'admin'
+            : 'vendor';
+
+        let validProductId: Types.ObjectId | null = null;
+        let cleanProductTitle: string | undefined;
+        if (payload.productId && Types.ObjectId.isValid(payload.productId)) {
+          const prod = await ProductModel.findOne({
+            _id: payload.productId,
+            ...activePublicFilter(),
+          })
+            .select('_id title')
+            .lean();
+          if (prod) {
+            validProductId = prod._id as Types.ObjectId;
+            cleanProductTitle = prod.title;
+          }
+        }
+
+        const expiresAt = new Date(Date.now() + CHAT_TTL_MS);
+
+        const msg = await MessageModel.create({
+          conversationId: conv._id,
+          clientMessageId: payload.clientMessageId,
+          senderType,
+          senderId: identity.visitorId || identity.userId || 'unknown',
+          body: cleanBody,
+          productId: validProductId,
+          productTitle: cleanProductTitle,
+          expiresAt,
+        });
+
+        conv.lastMessageAt = new Date();
+        conv.lastMessagePreview = cleanBody.slice(0, 120);
+        conv.expiresAt = expiresAt;
+        if (validProductId && cleanProductTitle) {
+          conv.productId = validProductId;
+          conv.productTitleSnapshot = cleanProductTitle;
+        }
+        if (senderType === 'visitor') {
+          conv.unreadByVendor += 1;
+        } else {
+          conv.unreadByVisitor += 1;
+          conv.unreadByVendor = 0;
+        }
+        await conv.save();
+
+        io.to(`conv:${conv._id}`).emit('message:new', msg);
+        if (senderType === 'visitor') {
+          if (conv.vendorId) {
+            io.to(`vendor:${conv.vendorId}`).emit('conversation:updated', {
+              conversationId: String(conv._id),
+              lastMessagePreview: conv.lastMessagePreview,
+              unreadByVendor: conv.unreadByVendor,
+            });
+          } else {
+            io.to('admin:support').emit('conversation:updated', {
+              conversationId: String(conv._id),
+              lastMessagePreview: conv.lastMessagePreview,
+              unreadByVendor: conv.unreadByVendor,
+            });
+          }
+        }
+
+        ack?.({ ok: true, message: msg });
+      } catch (err) {
+        logger.error({ err }, 'Socket message:send error');
+        ack?.({ ok: false, error: 'Message delivery failed' });
+      }
+    });
+
+    const typingSenderType =
+      identity.kind === 'guest'
+        ? 'visitor'
+        : identity.role && isAdminRole(identity.role)
+        ? 'admin'
+        : 'vendor';
+
+    socket.on('typing:start', async (rawPayload: unknown) => {
+      const parsed = joinPayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) return;
+      const conv = await authorizeConversation(parsed.data.conversationId, true);
       if (!conv) return;
       socket.to(`conv:${conv._id}`).emit('typing:update', {
         conversationId: String(conv._id),
-        senderType: identity.kind === 'guest' ? 'visitor' : 'vendor',
+        senderType: typingSenderType,
         isTyping: true,
       });
     });
 
-    socket.on('typing:stop', async (payload: { conversationId: string }) => {
-      const conv = await authorizeConversation(payload?.conversationId);
+    socket.on('typing:stop', async (rawPayload: unknown) => {
+      const parsed = joinPayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) return;
+      const conv = await authorizeConversation(parsed.data.conversationId, true);
       if (!conv) return;
       socket.to(`conv:${conv._id}`).emit('typing:update', {
         conversationId: String(conv._id),
-        senderType: identity.kind === 'guest' ? 'visitor' : 'vendor',
+        senderType: typingSenderType,
         isTyping: false,
       });
     });

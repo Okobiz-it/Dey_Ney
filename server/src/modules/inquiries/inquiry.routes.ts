@@ -14,6 +14,7 @@ import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse'
 import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { ingestBehaviorEvents } from '../recommendations/recommendation.service';
 import { generateOpaqueToken } from '../../utils/crypto';
+import { activePublicFilter } from '../products/product.routes';
 
 const router = Router();
 
@@ -84,7 +85,7 @@ router.post(
       throw new AppError(400, 'Invalid product reference', 'INVALID_PRODUCT');
     }
 
-    const product = await ProductModel.findOne({ _id: body.productId, status: 'approved' }).lean();
+    const product = await ProductModel.findOne({ _id: body.productId, ...activePublicFilter() }).lean();
     if (!product) {
       throw new AppError(404, 'Product not found or unavailable', 'PRODUCT_NOT_FOUND');
     }
@@ -179,7 +180,7 @@ router.post(
       throw new AppError(400, 'Invalid product reference', 'INVALID_PRODUCT');
     }
 
-    const product = await ProductModel.findOne({ _id: body.productId, status: 'approved' })
+    const product = await ProductModel.findOne({ _id: body.productId, ...activePublicFilter() })
       .populate('vendorId', 'businessName publicContactPhone publicContactEmail whatsapp district')
       .lean();
     if (!product) {
@@ -305,16 +306,19 @@ router.get(
 
     if (!isAdminRole(req.auth!.role)) {
       filter.vendorId = new Types.ObjectId(req.auth!.vendorId!);
-    } else if (typeof req.query.vendorId === 'string' && Types.ObjectId.isValid(req.query.vendorId)) {
-      filter.vendorId = new Types.ObjectId(req.query.vendorId);
+      // Confidential seller abuse reports are strictly admin-only
+      filter.entryType = 'inquiry';
+    } else {
+      if (typeof req.query.vendorId === 'string' && Types.ObjectId.isValid(req.query.vendorId)) {
+        filter.vendorId = new Types.ObjectId(req.query.vendorId);
+      }
+      if (typeof req.query.entryType === 'string' && ['inquiry', 'report'].includes(req.query.entryType.trim())) {
+        filter.entryType = req.query.entryType.trim();
+      }
     }
 
     if (typeof req.query.status === 'string' && req.query.status.trim()) {
       filter.status = req.query.status.trim();
-    }
-
-    if (typeof req.query.entryType === 'string' && ['inquiry', 'report'].includes(req.query.entryType.trim())) {
-      filter.entryType = req.query.entryType.trim();
     }
 
     if (typeof req.query.q === 'string' && req.query.q.trim()) {
@@ -364,8 +368,10 @@ router.get(
       .lean();
     if (!item) throw new AppError(404, 'Record not found', 'NOT_FOUND');
 
-    if (!isAdminRole(req.auth!.role) && String(item.vendorId?._id || item.vendorId) !== req.auth!.vendorId) {
-      throw new AppError(403, 'Forbidden', 'FORBIDDEN');
+    if (!isAdminRole(req.auth!.role)) {
+      if (item.entryType === 'report' || String(item.vendorId?._id || item.vendorId) !== req.auth!.vendorId) {
+        throw new AppError(403, 'Forbidden', 'FORBIDDEN');
+      }
     }
 
     return sendSuccess(res, item, 'Inquiry/report retrieved');
@@ -384,6 +390,9 @@ router.patch(
     if (!isAdminRole(req.auth!.role)) {
       if (req.auth!.vendorStatus !== 'active') {
         throw new AppError(403, 'Active vendor account required', 'VENDOR_PENDING_APPROVAL');
+      }
+      if (inquiry.entryType === 'report') {
+        throw new AppError(403, 'Seller reports can only be managed by administrators', 'FORBIDDEN');
       }
       if (String(inquiry.vendorId) !== req.auth!.vendorId) {
         throw new AppError(403, 'Cannot manage inquiries belonging to another vendor', 'FORBIDDEN');

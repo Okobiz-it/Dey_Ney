@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronDown,
@@ -46,6 +46,7 @@ export default function AdminCategoriesPage() {
   const [displayOrder, setDisplayOrder] = useState('0');
   const [imageUrl, setImageUrl] = useState('');
   const [uploadingImg, setUploadingImg] = useState(false);
+  const unsavedCatImagesRef = useRef<Set<string>>(new Set());
   const [submittingCat, setSubmittingCat] = useState(false);
   const [initialCatSnapshot, setInitialCatSnapshot] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -221,6 +222,7 @@ export default function AdminCategoriesPage() {
         });
         setMsg(`${selectedLevelLabel.split('·')[1]?.trim() || 'Category'} created successfully.`);
       }
+      unsavedCatImagesRef.current.clear();
       resetForm();
       setModalOpen(false);
       void qc.invalidateQueries({ queryKey: ['admin-categories'] });
@@ -624,7 +626,10 @@ export default function AdminCategoriesPage() {
                           onClick={() => {
                             const removed = imageUrl;
                             setImageUrl('');
-                            if (removed) {
+                            // Only delete freshly uploaded unsaved images immediately; persisted images
+                            // are deleted by the server PATCH handler after save succeeds.
+                            if (removed && unsavedCatImagesRef.current.has(removed)) {
+                              unsavedCatImagesRef.current.delete(removed);
                               void portalFetch('/uploads/images', {
                                 method: 'DELETE',
                                 body: JSON.stringify({ key: removed }),
@@ -659,8 +664,15 @@ export default function AdminCategoriesPage() {
                               body: fd,
                             });
                             if (res.data?.[0]?.url) {
-                              setImageUrl(res.data[0].url);
-                              if (prevUrl && prevUrl !== res.data[0].url) {
+                              const nextUrl = res.data[0].url;
+                              unsavedCatImagesRef.current.add(nextUrl);
+                              setImageUrl(nextUrl);
+                              if (
+                                prevUrl &&
+                                prevUrl !== nextUrl &&
+                                unsavedCatImagesRef.current.has(prevUrl)
+                              ) {
+                                unsavedCatImagesRef.current.delete(prevUrl);
                                 void portalFetch('/uploads/images', {
                                   method: 'DELETE',
                                   body: JSON.stringify({ key: prevUrl }),

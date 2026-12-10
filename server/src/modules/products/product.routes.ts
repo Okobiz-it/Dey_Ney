@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Types } from 'mongoose';
-import { ProductModel } from '../../database/models/Product';
+import { addTwoMonths, ListingType, PriceType, ProductImage, ProductModel } from '../../database/models/Product';
 import { CategoryModel } from '../../database/models/Category';
 import { VendorProfileModel } from '../../database/models/VendorProfile';
 import { ProductModerationLogModel } from '../../database/models/ModerationLog';
@@ -19,31 +19,151 @@ import {
   requireRole,
 } from '../../middleware/authMiddleware';
 import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
+import { publicSubmitRateLimiter } from '../../middleware/securityMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
-import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText, slugify } from '../../utils/sanitize';
+import {
+  escapeRegex,
+  isSafeUrl,
+  isValidBdPhone,
+  normalizeBdPhone,
+  sanitizePlainText,
+  slugify,
+} from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
-import { deleteProductImages, deleteStoredImage } from '../uploads/storageAdapter';
+import { deleteProductImages, isOwnedStorageKey } from '../uploads/storageAdapter';
 import { rankCatalogProductsWithRecommendations } from '../recommendations/recommendation.service';
 import { BD_DIVISIONS, BD_DIVISION_NAMES, getDivisionForDistrict } from '../../utils/bdLocations';
 
-function activePublicFilter(): Record<string, unknown> {
+export function activePublicFilter(): Record<string, unknown> {
   return {
     status: 'approved',
     $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }],
   };
 }
 
+function normalizePricingAndDiscount(input: {
+  listingType?: ListingType;
+  priceType?: PriceType;
+  price?: number | null;
+  discountType?: 'percent' | 'fixed';
+  discountValue?: number | null;
+  discountPercent?: number | null;
+}): {
+  listingType: ListingType;
+  priceType: PriceType;
+  price: number | null;
+  discountType: 'percent' | 'fixed';
+  discountValue: number;
+  discountPercent: number;
+} {
+  let listingType: ListingType = input.listingType || 'sell';
+  let priceType: PriceType = input.priceType || 'fixed';
+  let price: number | null =
+    priceType === 'on_request'
+      ? null
+      : input.price === undefined || input.price === null
+      ? null
+      : Math.max(0, Number(input.price));
+
+  // Treat price === 0 (when not on_request) as Give for Free (donate)
+  if (listingType !== 'donate' && priceType !== 'on_request' && price === 0) {
+    listingType = 'donate';
+  }
+
+  if (listingType === 'donate') {
+    return {
+      listingType: 'donate',
+      priceType: 'fixed',
+      price: 0,
+      discountType: 'percent',
+      discountValue: 0,
+      discountPercent: 0,
+    };
+  }
+
+  if (priceType === 'on_request' || price === null) {
+    return {
+      listingType,
+      priceType: 'on_request',
+      price: null,
+      discountType: 'percent',
+      discountValue: 0,
+      discountPercent: 0,
+    };
+  }
+
+  const discountType: 'percent' | 'fixed' = input.discountType === 'fixed' ? 'fixed' : 'percent';
+  const rawDiscount = Math.max(0, Number(input.discountValue ?? input.discountPercent ?? 0));
+
+  if (discountType === 'fixed') {
+    const maxAllowedFixed = price > 1 ? Math.floor(price - 1) : 0;
+    const clampedFixed = Math.min(rawDiscount, maxAllowedFixed);
+    const pct = price > 0 ? Math.min(99, Math.round((clampedFixed / price) * 100)) : 0;
+    return {
+      listingType,
+      priceType,
+      price,
+      discountType: 'fixed',
+      discountValue: clampedFixed,
+      discountPercent: pct,
+    };
+  }
+
+  const clampedPct = Math.min(99, Math.round(rawDiscount));
+  return {
+    listingType,
+    priceType,
+    price,
+    discountType: 'percent',
+    discountValue: clampedPct,
+    discountPercent: clampedPct,
+  };
+}
+
+function assertOwnedProductImages(
+  images: ProductImage[] | undefined,
+  allowedFolders: string[],
+  existingImages: ProductImage[] = []
+): void {
+  if (!Array.isArray(images) || images.length === 0) return;
+  const existingRefs = new Set<string>();
+  for (const img of existingImages) {
+    if (img.key) existingRefs.add(img.key);
+    if (img.url) existingRefs.add(img.url);
+    if (img.variants?.medium) existingRefs.add(img.variants.medium);
+    if (img.variants?.thumb) existingRefs.add(img.variants.thumb);
+  }
+
+  for (const img of images) {
+    const refs = [img.key, img.url, img.variants?.medium, img.variants?.thumb].filter(
+      (v): v is string => typeof v === 'string' && v.trim().length > 0
+    );
+    for (const ref of refs) {
+      if (existingRefs.has(ref)) continue;
+      if (!isOwnedStorageKey(ref, allowedFolders)) {
+        throw new AppError(
+          403,
+          'One or more product images do not belong to your upload session',
+          'INVALID_IMAGE_OWNERSHIP'
+        );
+      }
+    }
+  }
+}
+
 const router = Router();
 
+const safeUrlSchema = z.string().min(1).max(500).refine(isSafeUrl, 'Invalid image URL');
+
 const productImageSchema = z.object({
-  url: z.string().min(1).max(500),
+  url: safeUrlSchema,
   key: z.string().max(300).optional(),
   alt: z.string().max(200).optional(),
   isMain: z.boolean().default(false),
   variants: z
     .object({
-      thumb: z.string().optional(),
-      medium: z.string().optional(),
+      thumb: safeUrlSchema.optional(),
+      medium: safeUrlSchema.optional(),
     })
     .optional(),
 });
@@ -112,6 +232,7 @@ const publicSubmitSchema = z.object({
   locationDivision: z.string().min(2).max(80).optional(),
   locationDistrict: z.string().min(2).max(80).default('Dhaka'),
   streetAddress: z.string().max(300).optional(),
+  website: z.string().max(100).optional(),
 });
 
 async function generateUniqueProductSlug(title: string, excludeId?: string): Promise<string> {
@@ -204,7 +325,10 @@ router.get(
         .lean(),
       PromotionModel.find({
         isActive: true,
-        $or: [{ startsAt: null }, { startsAt: { $lte: now } }],
+        $and: [
+          { $or: [{ startsAt: null }, { startsAt: { $exists: false } }, { startsAt: { $lte: now } }] },
+          { $or: [{ endsAt: null }, { endsAt: { $exists: false } }, { endsAt: { $gte: now } }] },
+        ],
       })
         .sort({ displayOrder: 1 })
         .limit(6)
@@ -379,6 +503,8 @@ router.get(
       }
       if (vendorDoc) {
         filter.vendorId = vendorDoc._id;
+      } else {
+        return sendSuccess(res, [], 'Products retrieved', 200, { page, limit, total: 0, totalPages: 1 });
       }
     }
 
@@ -565,10 +691,15 @@ router.get(
 
 router.post(
   '/public-submit',
+  publicSubmitRateLimiter,
   resolveAnonymousVisitor,
   validateBody(publicSubmitSchema),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const body = req.body as z.infer<typeof publicSubmitSchema>;
+    if (body.website && body.website.trim().length > 0) {
+      return sendSuccess(res, { received: true }, 'Your product listing was submitted.', 202);
+    }
+
     if (!Types.ObjectId.isValid(body.categoryId)) {
       throw new AppError(400, 'Please select a valid category', 'INVALID_CATEGORY');
     }
@@ -576,6 +707,9 @@ router.post(
     if (!catExists) {
       throw new AppError(400, 'Selected category not found or inactive', 'INVALID_CATEGORY');
     }
+
+    const visitorSlug = req.visitor?.visitorId?.slice(0, 12) || 'guest';
+    assertOwnedProductImages(body.images, [`public-${visitorSlug}`]);
 
     if (
       body.listingType !== 'donate' &&
@@ -585,13 +719,24 @@ router.post(
       throw new AppError(400, 'Price is required unless listing as Give for Free or Price on Request', 'PRICE_REQUIRED');
     }
 
+    const pricing = normalizePricingAndDiscount({
+      listingType: body.listingType,
+      priceType: body.priceType,
+      price: body.price,
+      discountType: body.discountType,
+      discountValue: body.discountValue,
+      discountPercent: body.discountPercent,
+    });
+
     const cleanDesc = sanitizePlainText(body.description, 10000);
     const shortDesc = body.shortDescription?.trim()
       ? sanitizePlainText(body.shortDescription, 400)
       : cleanDesc.slice(0, 220);
 
     const slug = await generateUniqueProductSlug(body.title);
-    const finalPrice = body.listingType === 'donate' ? 0 : body.priceType === 'on_request' ? null : body.price ?? 0;
+    const normalizedWhatsapp = isValidBdPhone(body.sellerWhatsapp)
+      ? normalizeBdPhone(body.sellerWhatsapp)
+      : sanitizePlainText(body.sellerWhatsapp, 40);
 
     const product = await ProductModel.create({
       title: sanitizePlainText(body.title, 200),
@@ -604,22 +749,12 @@ router.post(
       vendorId: null,
       ownershipType: 'vendor',
       condition: body.condition,
-      listingType: body.listingType,
-      discountType: body.listingType === 'donate' ? 'percent' : body.discountType || 'percent',
-      discountValue:
-        body.listingType === 'donate'
-          ? 0
-          : Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0)),
-      discountPercent:
-        body.listingType === 'donate'
-          ? 0
-          : (body.discountType || 'percent') === 'fixed'
-          ? finalPrice && finalPrice > 0
-            ? Math.min(99, Math.round((Math.max(0, Number(body.discountValue || 0)) / finalPrice) * 100))
-            : 0
-          : Math.min(99, Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0))),
-      priceType: body.listingType === 'donate' ? 'fixed' : body.priceType,
-      price: finalPrice,
+      listingType: pricing.listingType,
+      discountType: pricing.discountType,
+      discountValue: pricing.discountValue,
+      discountPercent: pricing.discountPercent,
+      priceType: pricing.priceType,
+      price: pricing.price,
       currency: 'BDT',
       specifications: sanitizeSpecs(body.specifications),
       searchKeywords: Array.isArray(body.searchKeywords)
@@ -641,7 +776,7 @@ router.post(
         name: sanitizePlainText(body.sellerName, 120),
         mobile: normalizeBdPhone(body.sellerMobile),
         email: body.sellerEmail ? sanitizePlainText(body.sellerEmail, 140) : undefined,
-        whatsapp: sanitizePlainText(body.sellerWhatsapp, 40),
+        whatsapp: normalizedWhatsapp,
         messenger: body.sellerMessenger ? sanitizePlainText(body.sellerMessenger, 200) : undefined,
       },
       submittedByVisitorId: req.visitor?.visitorId || null,
@@ -654,7 +789,7 @@ router.post(
       {
         $set: {
           name: sanitizePlainText(body.sellerName, 120),
-          whatsapp: sanitizePlainText(body.sellerWhatsapp, 40),
+          whatsapp: normalizedWhatsapp,
           ...(body.sellerEmail ? { email: sanitizePlainText(body.sellerEmail, 140) } : {}),
           ...(body.sellerMessenger ? { messenger: sanitizePlainText(body.sellerMessenger, 200) } : {}),
           district: sanitizePlainText(body.locationDistrict, 80),
@@ -772,16 +907,31 @@ router.post(
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const body = req.body as z.infer<typeof productBaseSchema>;
 
-    if (body.priceType !== 'on_request' && (body.price === undefined || body.price === null)) {
-      throw new AppError(400, 'Price is required unless price type is Price on Request', 'PRICE_REQUIRED');
+    if (
+      body.listingType !== 'donate' &&
+      body.priceType !== 'on_request' &&
+      (body.price === undefined || body.price === null)
+    ) {
+      throw new AppError(400, 'Price is required unless listing as Give for Free or Price on Request', 'PRICE_REQUIRED');
     }
 
     const catExists = await CategoryModel.exists({ _id: body.categoryId, isActive: true });
     if (!catExists) throw new AppError(400, 'Selected category is invalid or inactive', 'INVALID_CATEGORY');
 
+    assertOwnedProductImages(body.images, [`vendor-${req.auth!.vendorId || req.auth!.sub}`]);
+
     const vendor = await VendorProfileModel.findById(req.auth!.vendorId).select('district').lean();
     const slug = await generateUniqueProductSlug(body.title);
     const initialStatus = body.submitForReview ? 'pending_review' : 'draft';
+    const pricing = normalizePricingAndDiscount({
+      listingType: body.listingType,
+      priceType: body.priceType,
+      price: body.price,
+      discountType: body.discountType,
+      discountValue: body.discountValue,
+      discountPercent: body.discountPercent,
+    });
+    const resolvedDistrict = sanitizePlainText(body.locationDistrict || vendor?.district || 'Dhaka', 80);
 
     const product = await ProductModel.create({
       title: sanitizePlainText(body.title, 200),
@@ -790,11 +940,16 @@ router.post(
       shortDescription: sanitizePlainText(body.shortDescription, 400),
       description: sanitizePlainText(body.description, 10000),
       categoryId: body.categoryId,
-      subcategoryId: body.subcategoryId || null,
+      subcategoryId: body.subcategoryId && Types.ObjectId.isValid(body.subcategoryId) ? body.subcategoryId : null,
       vendorId: req.auth!.vendorId,
       ownershipType: 'vendor',
-      priceType: body.priceType,
-      price: body.priceType === 'on_request' ? null : body.price,
+      priceType: pricing.priceType,
+      price: pricing.price,
+      listingType: pricing.listingType,
+      condition: body.condition,
+      discountType: pricing.discountType,
+      discountValue: pricing.discountValue,
+      discountPercent: pricing.discountPercent,
       specifications: sanitizeSpecs(body.specifications),
       images: body.images,
       availability: body.availability,
@@ -806,7 +961,12 @@ router.post(
       deliveryAvailable: body.deliveryAvailable,
       hasWarranty: Boolean(body.hasWarranty),
       warrantyDays: body.hasWarranty ? body.warrantyDays ?? null : null,
-      locationDistrict: body.locationDistrict || vendor?.district || 'Dhaka',
+      locationDivision: sanitizePlainText(
+        body.locationDivision || getDivisionForDistrict(resolvedDistrict),
+        80
+      ),
+      locationDistrict: resolvedDistrict,
+      streetAddress: body.streetAddress ? sanitizePlainText(body.streetAddress, 300) : undefined,
       status: initialStatus,
     });
 
@@ -855,8 +1015,16 @@ router.patch(
     if (product.ownershipType !== 'vendor' || String(product.vendorId) !== req.auth!.vendorId) {
       throw new AppError(403, 'You can only edit your own products', 'FORBIDDEN');
     }
-    if (product.status === 'suspended') {
-      throw new AppError(403, 'Suspended products cannot be edited by vendor', 'PRODUCT_SUSPENDED');
+    if (product.status === 'suspended' || product.status === 'archived') {
+      throw new AppError(403, 'Suspended or archived products cannot be edited by vendor', 'PRODUCT_LOCKED');
+    }
+
+    if (body.images) {
+      assertOwnedProductImages(
+        body.images,
+        [`vendor-${req.auth!.vendorId || req.auth!.sub}`],
+        [...(product.images || []), ...(product.pendingRevision?.images || [])]
+      );
     }
 
     // Critical Business Rule:
@@ -864,6 +1032,22 @@ router.patch(
     // Instead, save the edits in `pendingRevision` so the previously approved listing stays live
     // until an admin approves the revision.
     if (product.status === 'approved') {
+      const revPricing = normalizePricingAndDiscount({
+        listingType: body.listingType ?? product.listingType,
+        priceType: body.priceType ?? product.priceType,
+        price: body.price !== undefined ? body.price : product.price,
+        discountType: body.discountType ?? product.discountType,
+        discountValue:
+          body.discountValue !== undefined
+            ? body.discountValue
+            : body.discountPercent !== undefined
+            ? body.discountPercent
+            : product.discountValue,
+        discountPercent: body.discountPercent ?? product.discountPercent,
+      });
+      const revHasWarranty =
+        body.hasWarranty !== undefined ? Boolean(body.hasWarranty) : Boolean(product.hasWarranty);
+
       const revision = {
         title: body.title ? sanitizePlainText(body.title, 200) : product.title,
         titleBn: body.titleBn !== undefined ? sanitizePlainText(body.titleBn, 220) : product.titleBn,
@@ -878,8 +1062,33 @@ router.patch(
               ? new Types.ObjectId(body.subcategoryId)
               : null
             : product.subcategoryId,
-        priceType: body.priceType ?? product.priceType,
-        price: body.price !== undefined ? body.price : product.price,
+        priceType: revPricing.priceType,
+        price: revPricing.price,
+        listingType: revPricing.listingType,
+        condition: body.condition ?? product.condition,
+        discountType: revPricing.discountType,
+        discountValue: revPricing.discountValue,
+        discountPercent: revPricing.discountPercent,
+        deliveryAvailable:
+          body.deliveryAvailable !== undefined ? body.deliveryAvailable : product.deliveryAvailable,
+        hasWarranty: revHasWarranty,
+        warrantyDays: revHasWarranty
+          ? body.warrantyDays !== undefined
+            ? body.warrantyDays
+            : product.warrantyDays ?? null
+          : null,
+        locationDivision:
+          body.locationDivision !== undefined
+            ? sanitizePlainText(body.locationDivision, 80)
+            : product.locationDivision,
+        locationDistrict:
+          body.locationDistrict !== undefined
+            ? sanitizePlainText(body.locationDistrict, 80)
+            : product.locationDistrict,
+        streetAddress:
+          body.streetAddress !== undefined
+            ? sanitizePlainText(body.streetAddress, 300)
+            : product.streetAddress,
         specifications: body.specifications
           ? sanitizeSpecs(body.specifications)
           : Object.fromEntries(product.specifications || []),
@@ -927,8 +1136,6 @@ router.patch(
     if (body.subcategoryId !== undefined) {
       product.subcategoryId = body.subcategoryId ? new Types.ObjectId(body.subcategoryId) : null;
     }
-    if (body.priceType) product.priceType = body.priceType;
-    if (body.price !== undefined) product.price = body.priceType === 'on_request' ? null : body.price;
     if (body.specifications) product.specifications = new Map(Object.entries(sanitizeSpecs(body.specifications)));
     const prevImages = Array.isArray(product.images) ? [...product.images] : [];
     if (body.images) product.images = body.images;
@@ -952,25 +1159,33 @@ router.patch(
     if (body.locationDistrict !== undefined) product.locationDistrict = sanitizePlainText(body.locationDistrict, 80);
     if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
     if (body.condition !== undefined) product.condition = body.condition;
-    if (body.listingType !== undefined) product.listingType = body.listingType;
-    if (body.discountType !== undefined) product.discountType = body.discountType;
-    if (body.discountValue !== undefined || body.discountPercent !== undefined) {
-      const activeType = body.listingType || product.listingType;
-      const discType = body.discountType || product.discountType || 'percent';
-      const rawVal = Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0));
-      const basePrice = body.price !== undefined ? body.price : product.price;
-      if (activeType === 'donate') {
-        product.discountValue = 0;
-        product.discountPercent = 0;
-      } else {
-        product.discountValue = rawVal;
-        product.discountPercent =
-          discType === 'fixed'
-            ? basePrice && basePrice > 0
-              ? Math.min(99, Math.round((rawVal / basePrice) * 100))
-              : 0
-            : Math.min(99, rawVal);
-      }
+    if (
+      body.listingType !== undefined ||
+      body.priceType !== undefined ||
+      body.price !== undefined ||
+      body.discountType !== undefined ||
+      body.discountValue !== undefined ||
+      body.discountPercent !== undefined
+    ) {
+      const normalized = normalizePricingAndDiscount({
+        listingType: body.listingType ?? product.listingType,
+        priceType: body.priceType ?? product.priceType,
+        price: body.price !== undefined ? body.price : product.price,
+        discountType: body.discountType ?? product.discountType,
+        discountValue:
+          body.discountValue !== undefined
+            ? body.discountValue
+            : body.discountPercent !== undefined
+            ? body.discountPercent
+            : product.discountValue,
+        discountPercent: body.discountPercent ?? product.discountPercent,
+      });
+      product.listingType = normalized.listingType;
+      product.priceType = normalized.priceType;
+      product.price = normalized.price;
+      product.discountType = normalized.discountType;
+      product.discountValue = normalized.discountValue;
+      product.discountPercent = normalized.discountPercent;
     }
 
     if (body.submitForReview) {
@@ -984,7 +1199,7 @@ router.patch(
       const nextKeys = new Set(body.images.map((img) => img.key || img.url));
       const removed = prevImages.filter((img) => !nextKeys.has(img.key || img.url));
       if (removed.length > 0) {
-        await deleteProductImages(removed);
+        await deleteProductImages(removed, String(product._id));
       }
     }
 
@@ -1054,7 +1269,7 @@ router.delete(
     await product.save();
 
     if (imagesToDelete.length > 0) {
-      await deleteProductImages(imagesToDelete);
+      await deleteProductImages(imagesToDelete, String(product._id));
     }
 
     if (wasApproved && product.vendorId) {
@@ -1143,14 +1358,26 @@ router.post(
   validateBody(productBaseSchema),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const body = req.body as z.infer<typeof productBaseSchema>;
-    if (body.priceType !== 'on_request' && (body.price === undefined || body.price === null)) {
-      throw new AppError(400, 'Price is required unless price type is Price on Request', 'PRICE_REQUIRED');
+    if (
+      body.listingType !== 'donate' &&
+      body.priceType !== 'on_request' &&
+      (body.price === undefined || body.price === null)
+    ) {
+      throw new AppError(400, 'Price is required unless listing as Give for Free or Price on Request', 'PRICE_REQUIRED');
     }
     const catExists = await CategoryModel.exists({ _id: body.categoryId });
     if (!catExists) throw new AppError(400, 'Invalid category', 'INVALID_CATEGORY');
 
     const slug = await generateUniqueProductSlug(body.title);
     const shouldPublish = body.publishNow !== false;
+    const pricing = normalizePricingAndDiscount({
+      listingType: body.listingType,
+      priceType: body.priceType,
+      price: body.price,
+      discountType: body.discountType,
+      discountValue: body.discountValue,
+      discountPercent: body.discountPercent,
+    });
 
     const product = await ProductModel.create({
       title: sanitizePlainText(body.title, 200),
@@ -1159,11 +1386,11 @@ router.post(
       shortDescription: sanitizePlainText(body.shortDescription, 400),
       description: sanitizePlainText(body.description, 10000),
       categoryId: body.categoryId,
-      subcategoryId: body.subcategoryId || null,
+      subcategoryId: body.subcategoryId && Types.ObjectId.isValid(body.subcategoryId) ? body.subcategoryId : null,
       vendorId: null,
       ownershipType: 'admin',
-      priceType: body.priceType,
-      price: body.priceType === 'on_request' ? null : body.price,
+      priceType: pricing.priceType,
+      price: pricing.price,
       specifications: sanitizeSpecs(body.specifications),
       images: body.images,
       availability: body.availability,
@@ -1182,20 +1409,10 @@ router.post(
       locationDistrict: body.locationDistrict || 'Dhaka',
       streetAddress: body.streetAddress ? sanitizePlainText(body.streetAddress, 300) : undefined,
       condition: body.condition,
-      listingType: body.listingType,
-      discountType: body.listingType === 'donate' ? 'percent' : body.discountType || 'percent',
-      discountValue:
-        body.listingType === 'donate'
-          ? 0
-          : Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0)),
-      discountPercent:
-        body.listingType === 'donate'
-          ? 0
-          : (body.discountType || 'percent') === 'fixed'
-          ? body.price && body.price > 0
-            ? Math.min(99, Math.round((Math.max(0, Number(body.discountValue || 0)) / body.price) * 100))
-            : 0
-          : Math.min(99, Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0))),
+      listingType: pricing.listingType,
+      discountType: pricing.discountType,
+      discountValue: pricing.discountValue,
+      discountPercent: pricing.discountPercent,
       isFeatured: body.isFeatured ?? false,
       isPromoted: body.isPromoted ?? false,
       status: shouldPublish ? 'approved' : 'draft',
@@ -1253,14 +1470,17 @@ router.patch(
     if (body.subcategoryId !== undefined) {
       product.subcategoryId = body.subcategoryId ? new Types.ObjectId(body.subcategoryId) : null;
     }
-    if (body.priceType) product.priceType = body.priceType;
-    if (body.price !== undefined) product.price = body.priceType === 'on_request' ? null : body.price;
     if (body.specifications) product.specifications = new Map(Object.entries(sanitizeSpecs(body.specifications)));
     const prevImages = Array.isArray(product.images) ? [...product.images] : [];
     if (body.images) product.images = body.images;
     if (body.availability) product.availability = body.availability;
     if (body.inventoryQuantity !== undefined) product.inventoryQuantity = body.inventoryQuantity;
     if (body.lowStockThreshold !== undefined) product.lowStockThreshold = body.lowStockThreshold;
+    if (body.searchKeywords !== undefined) {
+      product.searchKeywords = body.searchKeywords.map((k) => sanitizePlainText(k, 60)).filter(Boolean);
+    }
+    if (body.seoTitle !== undefined) product.seoTitle = sanitizePlainText(body.seoTitle, 160);
+    if (body.seoDescription !== undefined) product.seoDescription = sanitizePlainText(body.seoDescription, 320);
     if (body.isFeatured !== undefined) product.isFeatured = body.isFeatured;
     if (body.isPromoted !== undefined) product.isPromoted = body.isPromoted;
     if (body.deliveryAvailable !== undefined) product.deliveryAvailable = body.deliveryAvailable;
@@ -1275,32 +1495,51 @@ router.patch(
     if (body.locationDistrict !== undefined) product.locationDistrict = sanitizePlainText(body.locationDistrict, 80);
     if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
     if (body.condition !== undefined) product.condition = body.condition;
-    if (body.listingType !== undefined) product.listingType = body.listingType;
-    if (body.discountType !== undefined) product.discountType = body.discountType;
-    if (body.discountValue !== undefined || body.discountPercent !== undefined) {
-      const activeType = body.listingType || product.listingType;
-      const discType = body.discountType || product.discountType || 'percent';
-      const rawVal = Math.max(0, Number(body.discountValue ?? body.discountPercent ?? 0));
-      const basePrice = body.price !== undefined ? body.price : product.price;
-      if (activeType === 'donate') {
-        product.discountValue = 0;
-        product.discountPercent = 0;
-      } else {
-        product.discountValue = rawVal;
-        product.discountPercent =
-          discType === 'fixed'
-            ? basePrice && basePrice > 0
-              ? Math.min(99, Math.round((rawVal / basePrice) * 100))
-              : 0
-            : Math.min(99, rawVal);
-      }
+    if (
+      body.listingType !== undefined ||
+      body.priceType !== undefined ||
+      body.price !== undefined ||
+      body.discountType !== undefined ||
+      body.discountValue !== undefined ||
+      body.discountPercent !== undefined
+    ) {
+      const normalized = normalizePricingAndDiscount({
+        listingType: body.listingType ?? product.listingType,
+        priceType: body.priceType ?? product.priceType,
+        price: body.price !== undefined ? body.price : product.price,
+        discountType: body.discountType ?? product.discountType,
+        discountValue:
+          body.discountValue !== undefined
+            ? body.discountValue
+            : body.discountPercent !== undefined
+            ? body.discountPercent
+            : product.discountValue,
+        discountPercent: body.discountPercent ?? product.discountPercent,
+      });
+      product.listingType = normalized.listingType;
+      product.priceType = normalized.priceType;
+      product.price = normalized.price;
+      product.discountType = normalized.discountType;
+      product.discountValue = normalized.discountValue;
+      product.discountPercent = normalized.discountPercent;
     }
     if (body.status) {
       product.status = body.status as typeof product.status;
-      if (body.status === 'approved' && !product.publishedAt) {
-        product.publishedAt = new Date();
-        product.approvedAt = new Date();
-        product.approvedBy = new Types.ObjectId(req.auth!.sub);
+      if (body.status === 'approved') {
+        if (!product.publishedAt) product.publishedAt = new Date();
+        if (prevStatus !== 'approved') {
+          product.approvedAt = new Date();
+          product.approvedBy = new Types.ObjectId(req.auth!.sub);
+          if (product.ownershipType === 'vendor') {
+            if (!product.expiresAt) product.expiresAt = addTwoMonths(new Date());
+            if (product.sellerInfo?.mobile) {
+              await SellerContactModel.updateOne(
+                { mobile: product.sellerInfo.mobile },
+                { $inc: { approvedListings: 1 } }
+              );
+            }
+          }
+        }
       }
     }
 
@@ -1310,7 +1549,7 @@ router.patch(
       const nextKeys = new Set(body.images.map((img) => img.key || img.url));
       const removed = prevImages.filter((img) => !nextKeys.has(img.key || img.url));
       if (removed.length > 0) {
-        await deleteProductImages(removed);
+        await deleteProductImages(removed, String(product._id));
       }
     }
 
@@ -1361,8 +1600,13 @@ router.delete(
     await Promise.all([
       ProductModerationLogModel.deleteMany({ productId: prodId }),
       InventoryLogModel.deleteMany({ productId: prodId }),
-      deleteProductImages(product.images),
+      deleteProductImages(product.images, prodId),
     ]);
+
+    if (product.vendorId) {
+      const count = await ProductModel.countDocuments({ vendorId: product.vendorId, status: 'approved' });
+      await VendorProfileModel.updateOne({ _id: product.vendorId }, { $set: { approvedProductCount: count } });
+    }
 
     await recordAuditLog({
       actorId: req.auth!.sub,
@@ -1422,7 +1666,7 @@ export async function cleanupExpiredProducts(): Promise<number> {
     const imagesToDelete = [...(product.images || [])];
 
     if (imagesToDelete.length > 0) {
-      await deleteProductImages(imagesToDelete);
+      await deleteProductImages(imagesToDelete, String(product._id));
     }
 
     product.status = 'archived';

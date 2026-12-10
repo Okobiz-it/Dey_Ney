@@ -5,9 +5,10 @@ import { env } from '../../config/env';
 import { asyncHandler } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, isAdminRole, requireAuth } from '../../middleware/authMiddleware';
 import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
+import { publicUploadRateLimiter } from '../../middleware/securityMiddleware';
 import { AppError, sendSuccess } from '../../utils/apiResponse';
 import { generateOpaqueToken } from '../../utils/crypto';
-import { createStorageAdapter, deleteStoredImage } from './storageAdapter';
+import { createStorageAdapter, deleteStoredImage, isOwnedStorageKey } from './storageAdapter';
 
 const router = Router();
 const storageAdapter = createStorageAdapter();
@@ -100,6 +101,7 @@ async function processAndStoreImage(buffer: Buffer, folder: string) {
 
 router.post(
   '/public-images',
+  publicUploadRateLimiter,
   resolveAnonymousVisitor,
   upload.array('images', 3),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
@@ -112,6 +114,24 @@ router.post(
       files.map((f) => processAndStoreImage(f.buffer, `public-${visitorSlug}`))
     );
     return sendSuccess(res, uploaded, 'Images uploaded and optimized', 201);
+  })
+);
+
+router.delete(
+  '/public-images',
+  publicUploadRateLimiter,
+  resolveAnonymousVisitor,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const key = typeof req.body?.key === 'string' ? req.body.key.trim() : '';
+    if (!key) {
+      throw new AppError(400, 'Image key is required', 'MISSING_KEY');
+    }
+    const visitorSlug = req.visitor?.visitorId?.slice(0, 12);
+    if (!visitorSlug || !isOwnedStorageKey(key, [`public-${visitorSlug}`])) {
+      throw new AppError(403, 'Cannot delete this uploaded image', 'FORBIDDEN');
+    }
+    await deleteStoredImage(key);
+    return sendSuccess(res, { deleted: true }, 'Image deleted');
   })
 );
 
@@ -141,13 +161,19 @@ router.delete(
   '/images',
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const key = typeof req.body?.key === 'string' ? req.body.key : '';
+    const key = typeof req.body?.key === 'string' ? req.body.key.trim() : '';
     if (!key) {
       throw new AppError(400, 'Image key is required', 'MISSING_KEY');
     }
+    if (req.auth!.role === 'support_staff') {
+      throw new AppError(403, 'Insufficient permissions to delete images', 'FORBIDDEN');
+    }
     if (!isAdminRole(req.auth!.role)) {
-      const expectedPrefix = `vendor-${req.auth!.vendorId || req.auth!.sub}/`;
-      if (!key.startsWith(expectedPrefix)) {
+      if (req.auth!.role === 'vendor' && req.auth!.vendorStatus !== 'active') {
+        throw new AppError(403, 'Active vendor account required to delete images', 'VENDOR_PENDING_APPROVAL');
+      }
+      const expectedFolder = `vendor-${req.auth!.vendorId || req.auth!.sub}`;
+      if (!isOwnedStorageKey(key, [expectedFolder])) {
         throw new AppError(403, 'Cannot delete another vendor’s uploaded image', 'FORBIDDEN');
       }
     }

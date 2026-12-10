@@ -76,7 +76,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
   const handleNext = () => {
     if (!showControls) return;
     setAnimateTransition(true);
-    setOffset((prev) => prev + 1);
+    setOffset((prev) => (prev >= categories.length ? categories.length : prev + 1));
   };
 
   return (
@@ -127,7 +127,9 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
             }`}
             style={{
               transform: showControls
-                ? `translateX(calc(-${offset} * (${100 / visibleCount}% + ${visibleCount === 2 ? '5px' : '4px'})))`
+                ? `translateX(calc(-${offset} * (${100 / visibleCount}% + ${
+                    visibleCount === 2 ? '5px' : visibleCount === 3 ? '4px' : '2.4px'
+                  })))`
                 : 'none',
             }}
           >

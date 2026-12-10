@@ -262,6 +262,7 @@ export function CatalogBrowser({
 
   const clearAllFilters = () => {
     setQ('');
+    setSearchInput('');
     if (!lockedCategory) setCategory('');
     setDivision('');
     setDistrict('');
@@ -275,7 +276,7 @@ export function CatalogBrowser({
     setMaxPrice('');
     setAppliedMinPrice('');
     setAppliedMaxPrice('');
-    setSort('newest');
+    setSort('popularity');
     router.push(basePath);
   };
 
@@ -289,7 +290,11 @@ export function CatalogBrowser({
   if (q) {
     activeChips.push({
       label: lang === 'bn' ? `খোঁজ: "${q}"` : `Search: "${q}"`,
-      clear: () => applyFiltersToUrl({ q: '' }),
+      clear: () => {
+        setSearchInput('');
+        setQ('');
+        applyFiltersToUrl({ q: '' });
+      },
     });
   }
   if (!lockedCategory && category) {
@@ -610,7 +615,7 @@ export function CatalogBrowser({
                               setMobileFiltersOpen(false);
                               trackEvent({
                                 eventType: 'filter_applied',
-                                categoryId: c.slug,
+                                categoryId: c._id,
                                 sourceSection,
                               });
                               applyFiltersToUrl({ category: c.slug });
@@ -659,7 +664,7 @@ export function CatalogBrowser({
                                         setMobileFiltersOpen(false);
                                         trackEvent({
                                           eventType: 'filter_applied',
-                                          categoryId: sub.slug,
+                                          categoryId: sub._id,
                                           sourceSection,
                                         });
                                         applyFiltersToUrl({ category: sub.slug });
@@ -703,7 +708,7 @@ export function CatalogBrowser({
                                               setMobileFiltersOpen(false);
                                               trackEvent({
                                                 eventType: 'filter_applied',
-                                                categoryId: gc.slug,
+                                                categoryId: gc._id,
                                                 sourceSection,
                                               });
                                               applyFiltersToUrl({ category: gc.slug });

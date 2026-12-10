@@ -134,6 +134,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const [restorableDraft, setRestorableDraft] = useState<{ savedAt: number; data: any } | null>(null);
   const [showExitPopup, setShowExitPopup] = useState(false);
   const [pendingNavTarget, setPendingNavTarget] = useState<string | null>(null);
+  const unsavedImageKeysRef = useRef<Set<string>>(new Set());
 
   const currentDraftData = useMemo(
     () => ({
@@ -148,6 +149,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       priceOnRequest,
       discountType,
       discountValue,
+      availability,
+      inventoryQuantity,
       locationDivision,
       locationDistrict,
       streetAddress,
@@ -175,6 +178,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       priceOnRequest,
       discountType,
       discountValue,
+      availability,
+      inventoryQuantity,
       locationDivision,
       locationDistrict,
       streetAddress,
@@ -201,15 +206,15 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const isCreateMode = mode === 'admin_create' || mode === 'vendor_create';
   const hasRequiredFields =
     title.trim().length >= 3 &&
-    shortDescription.trim().length >= 5 &&
-    description.trim().length >= 10 &&
+    shortDescription.trim().length >= 10 &&
+    description.trim().length >= 20 &&
     Boolean(categoryId) &&
     (listingType === 'donate' || priceOnRequest || (price !== '' && Number(price) >= 0));
   const isCreateReady = hasRequiredFields && images.length > 0;
   const canPrimarySave =
     !saving && !uploading && (isCreateMode ? isCreateReady : isDirty && hasRequiredFields);
   const canSaveDraft =
-    !saving && !uploading && (isCreateMode ? title.trim().length >= 2 : isDirty);
+    !saving && !uploading && hasRequiredFields && (isCreateMode ? true : isDirty);
 
   useEffect(() => {
     if (!userTouchedRef.current) {
@@ -295,6 +300,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     if (typeof d.priceOnRequest === 'boolean') setPriceOnRequest(d.priceOnRequest);
     if (d.discountType === 'fixed' || d.discountType === 'percent') setDiscountType(d.discountType);
     if (typeof d.discountValue === 'string') setDiscountValue(d.discountValue);
+    if (typeof d.availability === 'string') setAvailability(d.availability);
+    if (typeof d.inventoryQuantity === 'string') setInventoryQuantity(d.inventoryQuantity);
     if (typeof d.locationDivision === 'string') setLocationDivision(d.locationDivision);
     if (typeof d.locationDistrict === 'string') setLocationDistrict(d.locationDistrict);
     if (typeof d.streetAddress === 'string') setStreetAddress(d.streetAddress);
@@ -332,10 +339,12 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   // Auto-load saved Admin Default Location when creating a new official product
   useEffect(() => {
     if (mode !== 'admin_create') return;
+    let cancelled = false;
     portalFetch<{ defaultDivision?: string; defaultDistrict?: string; defaultStreetAddress?: string }>(
       '/analytics/settings'
     )
       .then((res) => {
+        if (cancelled || userTouchedRef.current) return;
         const s = res.data;
         if (!s) return;
         if (s.defaultDivision) setLocationDivision(s.defaultDivision);
@@ -343,14 +352,10 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
         if (s.defaultStreetAddress) setStreetAddress(s.defaultStreetAddress);
       })
       .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [mode]);
-  useEffect(() => {
-    if (initialProduct || !categoryId) return;
-    const cat = allCats.find((c) => c._id === categoryId);
-    if (cat?.attributeSchema?.length && specs.length === 1 && !specs[0].key) {
-      setSpecs(cat.attributeSchema.map((k) => ({ key: k, value: '' })));
-    }
-  }, [categoryId, allCats, initialProduct, specs]);
 
   const uploadImageFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -369,13 +374,17 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       );
       setImages((prev) => {
         const hasMain = prev.some((i) => i.isMain);
-        const added = res.data.map((u, idx) => ({
-          url: u.url,
-          key: u.key,
-          alt: title || 'Product image',
-          isMain: !hasMain && idx === 0,
-          variants: u.variants,
-        }));
+        const added = res.data.map((u, idx) => {
+          const trackKey = u.key || u.url;
+          if (trackKey) unsavedImageKeysRef.current.add(trackKey);
+          return {
+            url: u.url,
+            key: u.key,
+            alt: title || 'Product image',
+            isMain: !hasMain && idx === 0,
+            variants: u.variants,
+          };
+        });
         return [...prev, ...added].slice(0, 3);
       });
     } catch (err) {
@@ -463,6 +472,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     try {
       if (mode === 'vendor_create') {
         await portalFetch('/products/vendor', { method: 'POST', body: JSON.stringify(payload) });
+        unsavedImageKeysRef.current.clear();
         clearLocalDraft();
         userTouchedRef.current = false;
         baselineJsonRef.current = currentDraftJson;
@@ -472,6 +482,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
+        unsavedImageKeysRef.current.clear();
         clearLocalDraft();
         userTouchedRef.current = false;
         baselineJsonRef.current = currentDraftJson;
@@ -480,6 +491,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
         else setSuccessMsg(res.message);
       } else if (mode === 'admin_create') {
         await portalFetch('/products/admin', { method: 'POST', body: JSON.stringify(payload) });
+        unsavedImageKeysRef.current.clear();
         clearLocalDraft();
         userTouchedRef.current = false;
         baselineJsonRef.current = currentDraftJson;
@@ -489,6 +501,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
+        unsavedImageKeysRef.current.clear();
         clearLocalDraft();
         userTouchedRef.current = false;
         baselineJsonRef.current = currentDraftJson;
@@ -594,12 +607,30 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
               </button>
               <button
                 type="button"
-                disabled={!canSaveDraft}
-                onClick={() => void submitForm('draft', pendingNavTarget)}
+                disabled={saving || uploading}
+                onClick={() => {
+                  // Persist unsaved changes safely as a local draft without mutating live products
+                  // or triggering validation errors on partially filled forms.
+                  try {
+                    window.localStorage.setItem(
+                      draftStorageKey,
+                      JSON.stringify({ savedAt: Date.now(), data: currentDraftData })
+                    );
+                  } catch {
+                    // Ignore storage quota errors
+                  }
+                  userTouchedRef.current = false;
+                  baselineJsonRef.current = currentDraftJson;
+                  setShowExitPopup(false);
+                  const target = pendingNavTarget;
+                  setPendingNavTarget(null);
+                  if (target === '__back__') router.back();
+                  else if (target) router.push(target);
+                }}
                 className="inline-flex min-h-[38px] items-center gap-1.5 rounded bg-brand-primary px-4 text-xs font-semibold text-white hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                {saving ? 'Saving...' : 'Save Draft & Exit'}
+                Save Draft &amp; Exit
               </button>
             </div>
           </div>
@@ -754,6 +785,12 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                     setCategoryId(val);
                     setSubcategoryId('');
                     setChildCategoryId('');
+                    if (!initialProduct && val) {
+                      const cat = allCats.find((c) => c._id === val);
+                      if (cat?.attributeSchema?.length && specs.every((s) => !s.key.trim() && !s.value.trim())) {
+                        setSpecs(cat.attributeSchema.map((k) => ({ key: k, value: '' })));
+                      }
+                    }
                   }}
                   placeholder="Select category"
                   options={[
@@ -1163,9 +1200,19 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                         aria-label="Remove image"
                         onClick={() => {
                           const target = images[idx];
-                          setImages((prev) => prev.filter((_, i) => i !== idx));
+                          setImages((prev) => {
+                            const next = prev.filter((_, i) => i !== idx);
+                            if (next.length > 0 && !next.some((item) => item.isMain)) {
+                              next[0] = { ...next[0], isMain: true };
+                            }
+                            return next;
+                          });
+                          // Only immediately delete newly uploaded unsaved images; persisted images
+                          // are removed by the server PATCH handler after save succeeds so canceling
+                          // or discarding never destroys live storefront photos.
                           const deleteKey = target?.key || target?.url;
-                          if (deleteKey) {
+                          if (deleteKey && unsavedImageKeysRef.current.has(deleteKey)) {
+                            unsavedImageKeysRef.current.delete(deleteKey);
                             void portalFetch('/uploads/images', {
                               method: 'DELETE',
                               body: JSON.stringify({ key: deleteKey }),

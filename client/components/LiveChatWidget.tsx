@@ -109,16 +109,19 @@ export function LiveChatWidget() {
     setOfflineSent(false);
     setShowCallbackForm(false);
 
+    let cancelled = false;
+
     const bootstrapChat = async () => {
       setLoading(true);
       try {
         const cachedConvs = await getLocalConversations();
+        if (cancelled) return;
         if (cachedConvs.length > 0) {
           setConversations(cachedConvs);
           if (!activeChatProduct && !selectedConvIdRef.current) {
             setSelectedConvId(cachedConvs[0]._id);
             const cachedMsgs = await getLocalMessages(cachedConvs[0]._id);
-            setMessages(cachedMsgs);
+            if (!cancelled) setMessages(cachedMsgs);
           }
         }
 
@@ -131,6 +134,7 @@ export function LiveChatWidget() {
             method: 'POST',
             body: JSON.stringify({ productId: activeChatProduct._id }),
           });
+          if (cancelled) return;
           targetId = started.data.conversation._id;
           setSelectedConvId(targetId);
           setVendorOnline(started.data.vendorOnline);
@@ -140,6 +144,7 @@ export function LiveChatWidget() {
         const list = await apiFetch<LocalChatConversation[]>('/conversations/guest', {
           cache: 'no-store',
         });
+        if (cancelled) return;
         setConversations(list.data);
         await saveLocalConversations(list.data);
 
@@ -148,13 +153,16 @@ export function LiveChatWidget() {
         }
         setReadyForSocket(true);
       } catch (err) {
-        setErrorMsg((err as Error).message);
+        if (!cancelled) setErrorMsg((err as Error).message);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     void bootstrapChat();
+    return () => {
+      cancelled = true;
+    };
   }, [isChatOpen, activeChatProduct]);
 
   // 2. Connect Socket.IO once bh_vid cookie is ready

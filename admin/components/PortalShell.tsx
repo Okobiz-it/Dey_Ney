@@ -35,7 +35,6 @@ const VENDOR_NAV: NavItem[] = [
   { href: '/vendor/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/vendor/products', label: 'My Products', icon: Package },
   { href: '/vendor/inquiries', label: 'Inquiries', icon: MessageSquare },
-  { href: '/vendor/chats', label: 'Live Chats', icon: MessagesSquare },
   { href: '/vendor/profile', label: 'Store Profile', icon: Store },
   { href: '/vendor/settings', label: 'Account Settings', icon: Settings },
 ];
@@ -108,7 +107,7 @@ export function PortalShell({
           <div className="leading-tight">
             <span className="block text-sm font-extrabold tracking-tight text-white">DeyNey</span>
             <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-300">
-              Admin Control
+              {portalKind === 'admin' ? 'Admin Control' : 'Vendor Portal'}
             </span>
           </div>
         </Link>

@@ -16,7 +16,7 @@ import { OrderModel } from '../../database/models/Order';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { parsePagination, sendSuccess } from '../../utils/apiResponse';
-import { normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
+import { isSafeUrl, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 
 const router = Router();
@@ -261,11 +261,20 @@ router.get(
   })
 );
 
+let lastSellerContactSyncAt = 0;
+const SELLER_SYNC_TTL_MS = 5 * 60 * 1000;
+
 /**
  * Backfills SellerContactModel from existing vendor profiles and community/vendor
  * product listings so /admin/sellers always reflects onboarded sellers & listings.
+ * Throttled so frequent searches/pagination do not rescan all collections.
  */
-async function syncMissingSellerContacts(): Promise<void> {
+async function syncMissingSellerContacts(force = false): Promise<void> {
+  const now = Date.now();
+  if (!force && now - lastSellerContactSyncAt < SELLER_SYNC_TTL_MS) {
+    return;
+  }
+  lastSellerContactSyncAt = now;
   const [vendorProducts, vendors] = await Promise.all([
     ProductModel.find({ ownershipType: 'vendor' })
       .populate('vendorId', 'businessName publicContactPhone publicContactEmail whatsapp district createdAt')
@@ -394,6 +403,7 @@ router.get(
         .lean(),
       SellerContactModel.countDocuments(filter),
       SellerContactModel.aggregate([
+        ...(Object.keys(filter).length > 0 ? [{ $match: filter }] : []),
         {
           $group: {
             _id: null,
@@ -515,8 +525,12 @@ const promotionSchema = z.object({
   title: z.string().min(2).max(160),
   subtitle: z.string().max(300).optional(),
   badgeText: z.string().max(50).optional(),
-  imageUrl: z.string().max(500).optional(),
-  targetUrl: z.string().min(1).max(300),
+  imageUrl: z
+    .string()
+    .max(500)
+    .refine((v) => !v || isSafeUrl(v), 'Invalid image URL')
+    .optional(),
+  targetUrl: z.string().min(1).max(300).refine(isSafeUrl, 'Invalid target URL'),
   placement: z.enum(['hero', 'mid_banner', 'sidebar']).default('hero'),
   displayOrder: z.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
@@ -525,7 +539,16 @@ const promotionSchema = z.object({
 router.get(
   '/promotions',
   asyncHandler(async (_req, res) => {
-    const promos = await PromotionModel.find({ isActive: true }).sort({ displayOrder: 1 }).lean();
+    const now = new Date();
+    const promos = await PromotionModel.find({
+      isActive: true,
+      $and: [
+        { $or: [{ startsAt: null }, { startsAt: { $exists: false } }, { startsAt: { $lte: now } }] },
+        { $or: [{ endsAt: null }, { endsAt: { $exists: false } }, { endsAt: { $gte: now } }] },
+      ],
+    })
+      .sort({ displayOrder: 1 })
+      .lean();
     return sendSuccess(res, promos, 'Promotions retrieved');
   })
 );
@@ -559,7 +582,7 @@ router.post(
 const settingsSchema = z.object({
   siteName: z.string().min(2).max(100).optional(),
   siteTagline: z.string().max(200).optional(),
-  supportEmail: z.string().email().optional(),
+  supportEmail: z.string().email().optional().or(z.literal('')),
   supportPhone: z.string().max(30).optional(),
   requireVendorEmailVerification: z.boolean().optional(),
   autoApproveVendors: z.boolean().optional(),
