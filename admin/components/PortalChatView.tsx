@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Check,
   CheckCheck,
   Clock,
   MessageSquare,
@@ -34,6 +35,7 @@ interface PortalMessage {
   body: string;
   productTitle?: string;
   createdAt: string;
+  readAt?: string | null;
   deliveryState?: 'sending' | 'sent' | 'failed';
 }
 
@@ -168,6 +170,22 @@ export function PortalChatView({ heading }: { heading: string }) {
       void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
       void convsQuery.refetch();
     });
+
+    socket.on(
+      'messages:read',
+      (data: { conversationId: string; readerType: 'visitor' | 'admin'; readAt: string }) => {
+        if (
+          data.readerType === 'visitor' &&
+          String(data.conversationId) === String(selectedIdRef.current)
+        ) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.senderType !== 'visitor' && !m.readAt ? { ...m, readAt: data.readAt } : m
+            )
+          );
+        }
+      }
+    );
 
     socket.on('typing:update', (data: { conversationId: string; senderType: string; isTyping: boolean }) => {
       if (String(data.conversationId) === String(selectedIdRef.current) && data.senderType === 'visitor') {
@@ -467,7 +485,17 @@ export function PortalChatView({ heading }: { heading: string }) {
                         {isStaff &&
                           m.deliveryState !== 'sending' &&
                           m.deliveryState !== 'failed' && (
-                            <CheckCheck className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+                            m.readAt ? (
+                              <CheckCheck
+                                className="h-3.5 w-3.5 text-brand-primary"
+                                aria-label="Seen"
+                              />
+                            ) : (
+                              <Check
+                                className="h-3.5 w-3.5 text-ink-secondary"
+                                aria-label="Sent"
+                              />
+                            )
                           )}
                         {isStaff && m.deliveryState === 'failed' && (
                           <button

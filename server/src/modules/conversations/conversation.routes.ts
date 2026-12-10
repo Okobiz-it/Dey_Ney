@@ -182,6 +182,16 @@ router.get(
       throw new AppError(403, 'Unauthorized to access this conversation', 'FORBIDDEN');
     }
 
+    const nowReadAt = new Date();
+    const readUpdate = await MessageModel.updateMany(
+      {
+        conversationId: conv._id,
+        senderType: { $ne: 'visitor' },
+        $or: [{ readAt: null }, { readAt: { $exists: false } }],
+      },
+      { $set: { readAt: nowReadAt } }
+    );
+
     const messages = await MessageModel.find({
       conversationId: conv._id,
       ...notExpiredMsgFilter(),
@@ -191,6 +201,13 @@ router.get(
       .lean();
 
     await ConversationModel.updateOne({ _id: conv._id }, { $set: { unreadByVisitor: 0 } });
+    if (readUpdate.modifiedCount > 0) {
+      getIO()?.to(`conv:${conv._id}`).emit('messages:read', {
+        conversationId: String(conv._id),
+        readerType: 'visitor',
+        readAt: nowReadAt.toISOString(),
+      });
+    }
     return sendSuccess(
       res,
       { conversation: conv, messages, vendorOnline: isAdminOnline() },
@@ -348,6 +365,16 @@ router.get(
       throw new AppError(403, 'Live chat is managed exclusively by administrators', 'FORBIDDEN');
     }
 
+    const nowReadAt = new Date();
+    const readUpdate = await MessageModel.updateMany(
+      {
+        conversationId: conv._id,
+        senderType: 'visitor',
+        $or: [{ readAt: null }, { readAt: { $exists: false } }],
+      },
+      { $set: { readAt: nowReadAt } }
+    );
+
     const messages = await MessageModel.find({
       conversationId: conv._id,
       ...notExpiredMsgFilter(),
@@ -357,7 +384,15 @@ router.get(
       .lean();
 
     await ConversationModel.updateOne({ _id: conv._id }, { $set: { unreadByVendor: 0 } });
-    getIO()?.to('admin:support').emit('admin:counts_changed');
+    const io = getIO();
+    if (readUpdate.modifiedCount > 0) {
+      io?.to(`conv:${conv._id}`).emit('messages:read', {
+        conversationId: String(conv._id),
+        readerType: 'admin',
+        readAt: nowReadAt.toISOString(),
+      });
+    }
+    io?.to('admin:support').emit('admin:counts_changed');
     return sendSuccess(res, { conversation: conv, messages }, 'Messages retrieved');
   })
 );

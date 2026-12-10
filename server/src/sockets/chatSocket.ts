@@ -381,6 +381,44 @@ export function attachChatSocket(server: http.Server): Server {
       });
     });
 
+    socket.on('conversation:mark_read', async (rawPayload: unknown) => {
+      try {
+        const parsed = joinPayloadSchema.safeParse(rawPayload);
+        if (!parsed.success) return;
+        const conv = await authorizeConversation(parsed.data.conversationId, false);
+        if (!conv) return;
+
+        const readerIsVisitor = identity.kind === 'guest';
+        const nowReadAt = new Date();
+        const senderFilter = readerIsVisitor ? { $ne: 'visitor' } : 'visitor';
+        const readUpdate = await MessageModel.updateMany(
+          {
+            conversationId: conv._id,
+            senderType: senderFilter,
+            $or: [{ readAt: null }, { readAt: { $exists: false } }],
+          },
+          { $set: { readAt: nowReadAt } }
+        );
+
+        if (readerIsVisitor) {
+          await ConversationModel.updateOne({ _id: conv._id }, { $set: { unreadByVisitor: 0 } });
+        } else {
+          await ConversationModel.updateOne({ _id: conv._id }, { $set: { unreadByVendor: 0 } });
+          io.to('admin:support').emit('admin:counts_changed');
+        }
+
+        if (readUpdate.modifiedCount > 0) {
+          io.to(`conv:${conv._id}`).emit('messages:read', {
+            conversationId: String(conv._id),
+            readerType: readerIsVisitor ? 'visitor' : 'admin',
+            readAt: nowReadAt.toISOString(),
+          });
+        }
+      } catch {
+        // Ignore transient mark_read errors
+      }
+    });
+
     socket.on('disconnect', () => {
       if (identity.kind === 'portal' && identity.vendorId) {
         const set = onlineVendors.get(identity.vendorId);

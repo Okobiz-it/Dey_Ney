@@ -23,6 +23,7 @@ export interface LocalChatMessage {
   productId?: string | null;
   productTitle?: string;
   createdAt: string;
+  readAt?: string | null;
   deliveryState?: 'sending' | 'sent' | 'failed';
   expiresAt?: number;
 }

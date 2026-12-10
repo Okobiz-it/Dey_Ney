@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import {
   AlertCircle,
+  Check,
   CheckCheck,
   Clock,
   MessageSquare,
@@ -235,8 +236,29 @@ export function LiveChatWidget() {
           }
           return [...prev, { ...incoming, deliveryState: 'sent' }];
         });
+        if (incoming.senderType !== 'visitor') {
+          socket.emit('conversation:mark_read', { conversationId: String(incoming.conversationId) });
+        }
       }
     });
+
+    socket.on(
+      'messages:read',
+      (data: { conversationId: string; readerType: 'visitor' | 'admin'; readAt: string }) => {
+        if (
+          data.readerType === 'admin' &&
+          String(data.conversationId) === String(selectedConvIdRef.current)
+        ) {
+          setMessages((prev) => {
+            const next = prev.map((m) =>
+              m.senderType === 'visitor' && !m.readAt ? { ...m, readAt: data.readAt } : m
+            );
+            void saveLocalMessages(String(data.conversationId), next);
+            return next;
+          });
+        }
+      }
+    );
 
     socket.on('typing:update', (data: { conversationId: string; senderType: string; isTyping: boolean }) => {
       if (String(data.conversationId) === String(selectedConvIdRef.current) && data.senderType !== 'visitor') {
@@ -318,8 +340,8 @@ export function LiveChatWidget() {
   }, [isChatOpen, selectedConvId]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, vendorTyping]);
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, vendorTyping, vendorOnline, showCallbackForm]);
 
   const sendMessage = async (textToSend?: string, retryId?: string) => {
     const body = (textToSend ?? draft).trim();
@@ -532,7 +554,7 @@ export function LiveChatWidget() {
       {/* Messages Area with subtle WhatsApp-style SVG doodle background */}
       <div
         style={CHAT_DOODLE_BG_STYLE}
-        className="flex-1 space-y-2.5 overflow-y-auto p-4 text-sm"
+        className="flex-1 space-y-2.5 overflow-y-auto px-4 pt-4 pb-5 text-sm"
       >
         {loading && messages.length === 0 ? (
           <p className="rounded border border-border bg-surface/90 py-8 text-center text-xs text-ink-secondary">
@@ -584,7 +606,17 @@ export function LiveChatWidget() {
                     </span>
                     {isVisitor && m.deliveryState === 'sending' && <span>{t.chat.sending}</span>}
                     {isVisitor && m.deliveryState !== 'sending' && m.deliveryState !== 'failed' && (
-                      <CheckCheck className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+                      m.readAt ? (
+                        <CheckCheck
+                          className="h-3.5 w-3.5 text-brand-primary"
+                          aria-label="Seen"
+                        />
+                      ) : (
+                        <Check
+                          className="h-3.5 w-3.5 text-ink-secondary"
+                          aria-label="Sent"
+                        />
+                      )
                     )}
                     {isVisitor && m.deliveryState === 'failed' && (
                       <button

@@ -261,13 +261,8 @@ export function AdminRealtimeNotifier() {
         const body = payload.lastMessagePreview || payload.productTitle || 'Sent a new message';
         const href = '/admin/chats';
 
-        fireBrowserPush(
-          title,
-          body,
-          href,
-          `chat-${payload.conversationId || 'msg'}-${Date.now()}`
-        );
-
+        // If admin is active on the admin panel (visible tab), no browser push notification is needed for chat;
+        // show in-app toast + tone on non-chat admin pages, and only fire browser push when admin tab is inactive/hidden.
         if (isTabVisible) {
           playSubtleAlertTone();
           pushToast({
@@ -277,6 +272,13 @@ export function AdminRealtimeNotifier() {
             body,
             href,
           });
+        } else {
+          fireBrowserPush(
+            title,
+            body,
+            href,
+            `chat-${payload.conversationId || 'msg'}-${Date.now()}`
+          );
         }
       }
     );
