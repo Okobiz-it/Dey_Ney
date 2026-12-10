@@ -68,7 +68,7 @@ export default function ContactPage() {
       className="space-y-6 pb-8"
     >
       {/* Architectural Carbon Header Card */}
-      <section className="hero-canvas relative overflow-hidden rounded-lg border border-[#495057]/40 px-6 py-9 text-[#F8F9FA] shadow-md sm:px-10 sm:py-11">
+      <section className="hero-canvas relative overflow-hidden rounded-lg border border-[#495057]/40 px-4 py-6 text-[#F8F9FA] shadow-md sm:px-10 sm:py-11">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
             className="absolute inset-0 opacity-[0.1]"
@@ -86,10 +86,10 @@ export default function ContactPage() {
             <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
             {t.contact.eyebrow}
           </span>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#F8F9FA] sm:text-4xl">
+          <h1 className="text-xl font-extrabold tracking-tight text-[#F8F9FA] sm:text-4xl">
             {t.contact.title}
           </h1>
-          <p className="text-sm leading-relaxed text-[#CED4DA] sm:text-base">
+          <p className="text-xs leading-relaxed text-[#CED4DA] sm:text-base">
             {t.contact.subtitle}
           </p>
         </div>
@@ -98,7 +98,7 @@ export default function ContactPage() {
       {/* Main Content Split */}
       <div className="grid items-start gap-6 lg:grid-cols-12">
         {/* Left Contact Form */}
-        <section className="rounded-lg border border-border bg-surface p-6 shadow-sm sm:p-8 lg:col-span-7">
+        <section className="rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-8 lg:col-span-7">
           {submitted ? (
             <div className="flex flex-col items-center justify-center py-10 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full border border-border bg-surface-warm text-brand-primary">

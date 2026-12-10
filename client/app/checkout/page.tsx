@@ -320,9 +320,9 @@ function CheckoutPageContent() {
         />
 
         {/* LEFT COLUMN: Buyer Information, Delivery Zone & Payment Method */}
-        <div className="space-y-5 lg:col-span-7">
-          <section className="rounded-lg border border-border bg-surface p-6 shadow-sm">
-            <h1 className="border-b border-border pb-3.5 text-base font-extrabold text-ink-primary">
+        <div className="space-y-4 sm:space-y-5 lg:col-span-7">
+          <section className="rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-6">
+            <h1 className="border-b border-border pb-3 text-sm font-extrabold text-ink-primary sm:pb-3.5 sm:text-base">
               {t.checkout.buyerInfoTitle}
             </h1>
 
@@ -497,8 +497,8 @@ function CheckoutPageContent() {
           </section>
 
           {/* Payment Options Section */}
-          <section className="rounded-lg border border-border bg-surface p-6 shadow-sm">
-            <h2 className="border-b border-border pb-3.5 text-base font-extrabold text-ink-primary">
+          <section className="rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-6">
+            <h2 className="border-b border-border pb-3 text-sm font-extrabold text-ink-primary sm:pb-3.5 sm:text-base">
               {t.checkout.paymentTitle}
             </h2>
 
@@ -582,9 +582,9 @@ function CheckoutPageContent() {
 
         {/* RIGHT COLUMN: Order Summary */}
         <aside className="lg:sticky lg:top-20 lg:col-span-5">
-          <div className="rounded-lg border border-border bg-surface p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-border pb-3.5">
-              <h2 className="text-base font-extrabold text-ink-primary">
+          <div className="rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-6">
+            <div className="flex items-center justify-between border-b border-border pb-3 sm:pb-3.5">
+              <h2 className="text-sm font-extrabold text-ink-primary sm:text-base">
                 {t.checkout.summaryTitle}
               </h2>
               <span className="rounded bg-surface-warm px-2.5 py-1 text-xs font-bold tabular-nums text-ink-primary">

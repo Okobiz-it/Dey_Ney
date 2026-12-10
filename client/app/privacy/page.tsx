@@ -143,17 +143,17 @@ export default function PrivacyPage() {
       className="mx-auto max-w-4xl space-y-6 pb-8"
     >
       {/* Header Banner */}
-      <section className="hero-canvas relative overflow-hidden rounded-lg border border-[#495057]/40 px-6 py-8 text-[#F8F9FA] shadow-md sm:px-9">
-        <div className="relative z-10 space-y-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#DEE2E6]">
+      <section className="hero-canvas relative overflow-hidden rounded-lg border border-[#495057]/40 px-4 py-6 text-[#F8F9FA] shadow-md sm:px-9 sm:py-8">
+        <div className="relative z-10 space-y-2 sm:space-y-2.5">
+          <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#DEE2E6] sm:px-3 sm:text-[11px]">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             {copy.eyebrow}
           </span>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#F8F9FA] sm:text-3xl">
+          <h1 className="text-xl font-extrabold tracking-tight text-[#F8F9FA] sm:text-3xl">
             {copy.title}
           </h1>
-          <p className="text-xs font-medium text-[#ADB5BD]">{copy.updated}</p>
-          <p className="max-w-3xl pt-1 text-sm leading-relaxed text-[#CED4DA]">{copy.intro}</p>
+          <p className="text-[11px] font-medium text-[#ADB5BD] sm:text-xs">{copy.updated}</p>
+          <p className="max-w-3xl pt-1 text-xs leading-relaxed text-[#CED4DA] sm:text-sm">{copy.intro}</p>
         </div>
       </section>
 
@@ -164,15 +164,15 @@ export default function PrivacyPage() {
           return (
             <section
               key={section.title}
-              className="rounded-lg border border-border bg-surface p-6 shadow-sm"
+              className="rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-6"
             >
               <div className="flex items-center gap-2.5 border-b border-border pb-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-warm text-brand-primary">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-warm text-brand-primary sm:h-8 sm:w-8">
+                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                 </span>
-                <h2 className="text-base font-extrabold text-ink-primary">{section.title}</h2>
+                <h2 className="text-sm font-extrabold text-ink-primary sm:text-base">{section.title}</h2>
               </div>
-              <ul className="mt-3.5 list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink-secondary">
+              <ul className="mt-3 list-disc space-y-2 pl-4 text-xs leading-relaxed text-ink-secondary sm:mt-3.5 sm:pl-5 sm:text-sm">
                 {section.points.map((point) => (
                   <li key={point}>{point}</li>
                 ))}

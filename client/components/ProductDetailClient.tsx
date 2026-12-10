@@ -270,7 +270,7 @@ export function ProductDetailClient({
           </div>
 
           {/* Product Details, Specs & Description Card */}
-          <div className="space-y-5 rounded-lg border border-border bg-surface p-6 shadow-sm">
+          <div className="space-y-4 rounded-lg border border-border bg-surface p-4 shadow-sm sm:space-y-5 sm:p-6">
             {/* Top Badges (DNM & CSR Icons only) + Breadcrumb + Title + Metadata */}
             <div>
               {(product.listingType === 'donate' || isOfficialProduct) && (
@@ -328,11 +328,11 @@ export function ProductDetailClient({
                 </div>
               )}
 
-              <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-ink-primary">
+              <h1 className="mt-1.5 text-lg font-extrabold tracking-tight text-ink-primary sm:text-2xl">
                 {lang === 'bn' && product.titleBn ? product.titleBn : product.title}
               </h1>
               {product.titleBn && lang !== 'bn' && (
-                <p className="mt-0.5 text-sm font-medium text-ink-secondary">{product.titleBn}</p>
+                <p className="mt-0.5 text-xs font-medium text-ink-secondary sm:text-sm">{product.titleBn}</p>
               )}
 
               <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
@@ -394,8 +394,9 @@ export function ProductDetailClient({
             <div>
               <div className="flex flex-wrap items-baseline gap-2.5">
                 <p
-                  className={`text-2xl font-extrabold tabular-nums ${isFree ? 'text-[#343A40]' : 'text-ink-primary'
-                    }`}
+                  className={`text-lg font-extrabold tabular-nums sm:text-2xl ${
+                    isFree ? 'text-[#343A40]' : 'text-ink-primary'
+                  }`}
                 >
                   {isFree
                     ? t.card.giveForFree
@@ -582,18 +583,18 @@ export function ProductDetailClient({
         </aside>
       </div>
 
-      {/* Similar Products with bottom View All Products button */}
+          {/* Similar Products with bottom View All Products button */}
       {similarQuery.data && similarQuery.data.length > 0 && (
         <section aria-labelledby="similar-heading" className="pt-2">
-          <div className="mb-5 flex items-center justify-between gap-3">
+          <div className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
             <h2
               id="similar-heading"
-              className="text-xl font-extrabold tracking-tight text-ink-primary"
+              className="text-lg font-extrabold tracking-tight text-ink-primary sm:text-xl"
             >
               {t.detail.similarProducts}
             </h2>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
             {similarQuery.data.map((p, idx) => (
               <ProductCard
                 key={p._id}
@@ -604,10 +605,10 @@ export function ProductDetailClient({
               />
             ))}
           </div>
-          <div className="mt-6 flex justify-center">
+          <div className="mt-5 flex justify-center sm:mt-6">
             <Link
               href="/products"
-              className="group inline-flex min-h-[44px] items-center gap-2 rounded-md border border-brand-primary/30 bg-surface px-7 py-2.5 text-sm font-bold text-brand-primary shadow-sm transition-all hover:border-brand-primary hover:bg-brand-primary hover:text-white hover:shadow-md"
+              className="group inline-flex min-h-[38px] items-center gap-2 rounded-md border border-brand-primary/30 bg-surface px-5 py-2 text-xs font-bold text-brand-primary shadow-sm transition-all hover:border-brand-primary hover:bg-brand-primary hover:text-white hover:shadow-md sm:min-h-[44px] sm:px-7 sm:py-2.5 sm:text-sm"
             >
               <span>{t.home.viewAllProducts}</span>
               <ArrowRight

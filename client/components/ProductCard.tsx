@@ -20,12 +20,12 @@ function AdminDnmBadge() {
   return (
     <span
       title="DeyNey Official Listing"
-      className="inline-flex shrink-0 items-center rounded border border-border bg-surface px-1.5 py-0.5 shadow-sm"
+      className="inline-flex shrink-0 items-center rounded border border-border bg-surface px-1 py-0.5 shadow-sm sm:px-1.5"
     >
       <img
         src="/images/dnm-badge.png"
         alt="DeyNey Official"
-        className="h-4 w-auto object-contain"
+        className="h-3.5 w-auto object-contain sm:h-4"
       />
     </span>
   );
@@ -35,12 +35,12 @@ function CsrDonateBadge() {
   return (
     <span
       title="CSR · Give for Free"
-      className="inline-flex shrink-0 items-center rounded border border-border bg-surface px-1.5 py-0.5 shadow-sm"
+      className="inline-flex shrink-0 items-center rounded border border-border bg-surface px-1 py-0.5 shadow-sm sm:px-1.5"
     >
       <img
         src="/images/csr-badge.webp"
         alt="CSR Give for Free"
-        className="h-4 w-auto object-contain"
+        className="h-3.5 w-auto object-contain sm:h-4"
       />
     </span>
   );
@@ -132,46 +132,48 @@ export function ProductCard({
         </span>
       </Link>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4">
         <div>
           {categoryObj && (
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-brand-secondary">
+            <p className="mb-0.5 truncate text-[9px] font-semibold uppercase tracking-wide text-ink-secondary sm:mb-1 sm:text-[11px] sm:tracking-wider sm:text-brand-secondary">
               {lang === 'bn' && categoryObj.nameBn ? categoryObj.nameBn : categoryObj.name}
             </p>
           )}
-          <h3 className="truncate text-sm font-semibold leading-snug text-ink-primary transition-colors group-hover:text-brand-primary">
+          <h3 className="truncate text-[13px] font-bold leading-snug text-ink-primary transition-colors group-hover:text-brand-primary sm:text-sm sm:font-semibold">
             <Link href={`/products/${product.slug}`} onClick={handleClick} title={displayTitle}>
               {displayTitle}
             </Link>
           </h3>
         </div>
 
-        <div className="mt-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
+        <div className="mt-2.5 space-y-2 sm:mt-3.5 sm:space-y-2.5">
+          <div className="flex items-center justify-between gap-1 sm:gap-2">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-1 sm:gap-1.5">
               <span
-                className={`text-base font-extrabold tabular-nums ${
-                  isFree ? 'text-[#343A40]' : 'text-ink-primary'
-                }`}
+                className={`whitespace-nowrap font-extrabold tabular-nums ${
+                  isFree || product.priceType === 'on_request'
+                    ? 'text-[11px] sm:text-sm'
+                    : 'text-xs sm:text-base'
+                } ${isFree ? 'text-[#343A40]' : 'text-ink-primary'}`}
               >
                 {priceDisplay}
               </span>
               {originalPriceDisplay && (
-                <span className="text-xs font-medium tabular-nums text-ink-secondary/75 line-through">
+                <span className="text-[10px] font-medium tabular-nums text-ink-secondary/75 line-through sm:text-xs">
                   {originalPriceDisplay}
                 </span>
               )}
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               {product.listingType === 'donate' && <CsrDonateBadge />}
               {product.ownershipType === 'admin' && <AdminDnmBadge />}
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-ink-secondary">
-            <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-surface-warm text-brand-primary">
-                <User className="h-3 w-3" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-1 border-t border-border pt-2 text-[10px] text-ink-secondary sm:gap-2 sm:pt-2.5 sm:text-xs">
+            <span className="inline-flex min-w-0 items-center gap-1 truncate sm:gap-1.5">
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-surface-warm text-brand-primary sm:h-5 sm:w-5">
+                <User className="h-2.5 w-2.5 sm:h-3 sm:w-3" aria-hidden="true" />
               </span>
               <span className="truncate font-medium">{sellerDisplayName}</span>
             </span>

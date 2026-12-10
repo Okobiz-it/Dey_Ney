@@ -32,11 +32,11 @@ interface HomePageClientProps {
 
 function ViewAllButton({ href, label }: { href: string; label: string }) {
   return (
-    <div className="mt-7 flex justify-center">
+    <div className="mt-5 flex justify-center sm:mt-7">
       <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
         <Link
           href={href}
-          className="group inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#ADB5BD] bg-surface px-7 py-2.5 text-sm font-bold text-ink-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-[#F8F9FA] hover:shadow-md"
+          className="group inline-flex min-h-[38px] items-center gap-2 rounded-md border border-[#ADB5BD] bg-surface px-5 py-2 text-xs font-bold text-ink-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-[#F8F9FA] hover:shadow-md sm:min-h-[44px] sm:px-7 sm:py-2.5 sm:text-sm"
         >
           <span>{label}</span>
           <ArrowRight
@@ -216,10 +216,10 @@ export function HomePageClient({
     <div className="space-y-7">
       {/* Full-Bleed Architectural Carbon-Gunmetal Hero Banner */}
       <div className="relative left-1/2 -ml-[50vw] -mt-3 w-[100vw] max-w-[100vw] overflow-x-clip">
-        <section className="hero-canvas relative overflow-visible border-b border-[#495057]/40 py-12 text-[#F8F9FA] sm:py-16">
+        <section className="hero-canvas relative overflow-visible border-b border-[#495057]/40 py-8 text-[#F8F9FA] sm:py-16">
           <HeroVectorBackdrop />
 
-          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10">
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-6 px-4 sm:gap-8 sm:px-6 lg:grid-cols-12 lg:gap-10">
             {/* Left Copy & CTAs */}
             <motion.div
               initial="hidden"
@@ -228,14 +228,14 @@ export function HomePageClient({
                 hidden: {},
                 visible: { transition: { staggerChildren: 0.08 } },
               }}
-              className="space-y-5 lg:col-span-7"
+              className="space-y-4 sm:space-y-5 lg:col-span-7"
             >
               <motion.h1
                 variants={{
                   hidden: { opacity: 0, y: 18 },
                   visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: MOTION_EASE } },
                 }}
-                className="text-3xl font-extrabold leading-[1.12] tracking-tight text-[#F8F9FA] sm:text-5xl"
+                className="text-2xl font-extrabold leading-[1.15] tracking-tight text-[#F8F9FA] sm:text-5xl sm:leading-[1.12]"
               >
                 {t.hero.title}{' '}
                 <span className="text-[#ADB5BD]">{t.hero.titleAccent}</span>
@@ -246,7 +246,7 @@ export function HomePageClient({
                   hidden: { opacity: 0, y: 14 },
                   visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: MOTION_EASE } },
                 }}
-                className="max-w-xl text-sm leading-relaxed text-[#CED4DA] sm:text-base"
+                className="max-w-xl text-xs leading-relaxed text-[#CED4DA] sm:text-base"
               >
                 {t.hero.subtitle}
               </motion.p>
@@ -372,21 +372,21 @@ export function HomePageClient({
 
       {/* 1. Latest Arrivals */}
       <FadeInSection ariaLabelledBy="latest-heading">
-        <div className="mb-5 flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm">
-            <Clock className="h-4.5 w-4.5" aria-hidden="true" />
+        <div className="mb-4 flex items-center gap-2.5 sm:mb-5 sm:gap-3">
+          <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm sm:h-9 sm:w-9">
+            <Clock className="h-4 w-4 sm:h-4.5 sm:w-4.5" aria-hidden="true" />
           </span>
           <div>
-            <h2 id="latest-heading" className="text-xl font-extrabold tracking-tight text-ink-primary">
+            <h2 id="latest-heading" className="text-lg font-extrabold tracking-tight text-ink-primary sm:text-xl">
               {t.home.latestArrivals}
             </h2>
-            <p className="text-xs text-ink-secondary">{t.home.latestArrivalsSub}</p>
+            <p className="text-[11px] text-ink-secondary sm:text-xs">{t.home.latestArrivalsSub}</p>
           </div>
         </div>
 
         {latestProducts.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
               {latestProducts.slice(0, 8).map((product, idx) => (
                 <ProductCard key={product._id} product={product} index={idx} sourceSection="latest" />
               ))}
@@ -403,22 +403,22 @@ export function HomePageClient({
       {/* 2. Featured Products */}
       {featuredProducts.length > 0 && (
         <FadeInSection ariaLabelledBy="featured-heading">
-          <div className="mb-5 flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm">
-              <Award className="h-4.5 w-4.5" aria-hidden="true" />
+          <div className="mb-4 flex items-center gap-2.5 sm:mb-5 sm:gap-3">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm sm:h-9 sm:w-9">
+              <Award className="h-4 w-4 sm:h-4.5 sm:w-4.5" aria-hidden="true" />
             </span>
             <div>
               <h2
                 id="featured-heading"
-                className="text-xl font-extrabold tracking-tight text-ink-primary"
+                className="text-lg font-extrabold tracking-tight text-ink-primary sm:text-xl"
               >
                 {t.home.featured}
               </h2>
-              <p className="text-xs text-ink-secondary">{t.home.featuredSub}</p>
+              <p className="text-[11px] text-ink-secondary sm:text-xs">{t.home.featuredSub}</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
             {featuredProducts.slice(0, 8).map((product, idx) => (
               <ProductCard key={product._id} product={product} index={idx} sourceSection="featured" />
             ))}
@@ -430,19 +430,19 @@ export function HomePageClient({
       {/* 3. Great Deals (Most Discounted Products) */}
       {greatDealsProducts.length > 0 && (
         <FadeInSection ariaLabelledBy="deals-heading">
-          <div className="mb-5 flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm">
-              <BadgePercent className="h-5 w-5" aria-hidden="true" />
+          <div className="mb-4 flex items-center gap-2.5 sm:mb-5 sm:gap-3">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm sm:h-9 sm:w-9">
+              <BadgePercent className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
             </span>
             <div>
-              <h2 id="deals-heading" className="text-xl font-extrabold tracking-tight text-ink-primary">
+              <h2 id="deals-heading" className="text-lg font-extrabold tracking-tight text-ink-primary sm:text-xl">
                 {t.home.greatDeals}
               </h2>
-              <p className="text-xs text-ink-secondary">{t.home.greatDealsSub}</p>
+              <p className="text-[11px] text-ink-secondary sm:text-xs">{t.home.greatDealsSub}</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
             {greatDealsProducts.slice(0, 8).map((product, idx) => (
               <ProductCard
                 key={product._id}
@@ -460,16 +460,16 @@ export function HomePageClient({
       )}
 
       {/* Sell Across 64 Districts Banner — Architectural Carbon-Gunmetal */}
-      <FadeInSection className="hero-canvas relative overflow-hidden rounded-xl border border-[#495057]/50 px-6 py-8 text-[#F8F9FA] shadow-md sm:px-10">
-        <div className="relative z-10 flex flex-col items-center justify-between gap-8 md:flex-row">
-          <div className="space-y-3">
-            <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+      <FadeInSection className="hero-canvas relative overflow-hidden rounded-xl border border-[#495057]/50 px-5 py-6 text-[#F8F9FA] shadow-md sm:px-10 sm:py-8">
+        <div className="relative z-10 flex flex-col items-center justify-between gap-5 md:flex-row md:gap-8">
+          <div className="space-y-2.5 text-center md:space-y-3 md:text-left">
+            <h2 className="text-lg font-extrabold tracking-tight sm:text-2xl">
               {t.home.districtBannerTitle}
             </h2>
             <p className="max-w-lg text-xs leading-relaxed text-[#CED4DA] sm:text-sm">
               {t.home.districtBannerSub}
             </p>
-            <div className="pt-1">
+            <div className="hidden pt-1 md:block">
               <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="inline-block">
                 <Link
                   href="/sell"
@@ -487,14 +487,26 @@ export function HomePageClient({
             transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
             className="shrink-0"
           >
-            <div className="rounded-lg border border-[#ADB5BD]/50 bg-gradient-to-br from-[#F8F9FA] via-[#E9ECEF] to-[#DEE2E6] p-4 shadow-xl">
+            <div className="rounded-lg border border-[#ADB5BD]/50 bg-gradient-to-br from-[#F8F9FA] via-[#E9ECEF] to-[#DEE2E6] p-3 shadow-xl sm:p-4">
               <img
                 src="/images/bangladesh-map.png"
                 alt="Map of Bangladesh"
-                className="h-36 w-auto object-contain drop-shadow-[0_6px_12px_rgba(33,37,41,0.28)]"
+                className="h-28 w-auto object-contain drop-shadow-[0_6px_12px_rgba(33,37,41,0.28)] sm:h-36"
               />
             </div>
           </motion.div>
+
+          <div className="md:hidden">
+            <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="inline-block">
+              <Link
+                href="/sell"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[#F8F9FA] px-5 text-xs font-bold text-[#212529] shadow transition-colors hover:bg-[#DEE2E6]"
+              >
+                {t.home.districtBannerCta}
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </motion.div>
+          </div>
         </div>
       </FadeInSection>
 

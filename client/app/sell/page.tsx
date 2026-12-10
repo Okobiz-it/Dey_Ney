@@ -262,10 +262,10 @@ function PublicSellContent() {
       className="w-full space-y-5"
     >
       {/* Header + 2-Month Auto-Unlist Warning */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="rounded border border-border bg-surface p-5 shadow-sm lg:col-span-7">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-ink-primary">
-            <Tag className="h-6 w-6 text-brand-primary" aria-hidden="true" />
+      <div className="grid gap-3.5 sm:gap-4 lg:grid-cols-12">
+        <div className="rounded border border-border bg-surface p-4 shadow-sm sm:p-5 lg:col-span-7">
+          <h1 className="flex items-center gap-2 text-lg font-bold text-ink-primary sm:text-2xl">
+            <Tag className="h-5 w-5 text-brand-primary sm:h-6 sm:w-6" aria-hidden="true" />
             {t.sell.heading}
           </h1>
           <p className="mt-1 text-xs text-ink-secondary sm:text-sm">{t.sell.subheading}</p>
@@ -273,7 +273,7 @@ function PublicSellContent() {
 
         <div
           role="note"
-          className="flex items-start gap-3 rounded border border-[#ADB5BD] bg-surface-warm p-5 text-ink-primary shadow-sm lg:col-span-5"
+          className="flex items-start gap-2.5 rounded border border-[#ADB5BD] bg-surface-warm p-4 text-ink-primary shadow-sm sm:gap-3 sm:p-5 lg:col-span-5"
         >
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#495057]" aria-hidden="true" />
           <div className="text-xs leading-relaxed">

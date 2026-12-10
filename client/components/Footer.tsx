@@ -55,9 +55,9 @@ export function Footer() {
       </div>
 
       {/* Main Footer Content */}
-      <div className="relative z-10 mx-auto grid max-w-7xl gap-8 px-4 py-11 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-10 sm:gap-8 sm:py-11 lg:grid-cols-12">
         {/* Brand Column */}
-        <div className="space-y-4 lg:col-span-4">
+        <div className="col-span-2 space-y-4 lg:col-span-4">
           <Link href="/" className="inline-block rounded-md bg-[#F8F9FA] px-3 py-1.5 shadow-md">
             <img
               src="/images/deyney-logo.png"
@@ -71,7 +71,7 @@ export function Footer() {
         </div>
 
         {/* Marketplace Links */}
-        <div className="lg:col-span-3">
+        <div className="col-span-1 lg:col-span-3">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#F8F9FA]">
             {t.footer.marketplace}
           </h2>
@@ -107,7 +107,7 @@ export function Footer() {
         </div>
 
         {/* Sell & Manage Links */}
-        <div className="lg:col-span-3">
+        <div className="col-span-1 lg:col-span-3">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#F8F9FA]">
             {t.footer.sellManage}
           </h2>
@@ -134,7 +134,7 @@ export function Footer() {
         </div>
 
         {/* Privacy Links */}
-        <div className="lg:col-span-2">
+        <div className="col-span-2 sm:col-span-1 lg:col-span-2">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#F8F9FA]">
             {t.footer.privacy}
           </h2>

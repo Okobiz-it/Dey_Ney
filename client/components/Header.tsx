@@ -2,17 +2,23 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
-import { Menu, ShieldCheck, Tag, X } from 'lucide-react';
+import { Suspense, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Menu, Tag, X } from 'lucide-react';
 import { CategoryItem } from '@/types/marketplace';
 import { useLanguage } from '@/lib/i18n';
-import { useMarketplaceUi } from './Providers';
+import { MOTION_EASE } from './MotionPrimitives';
 import { MarketplaceSearchBar } from './MarketplaceSearchBar';
 
-function DesktopNavLinks({
+function NavLinksList({
   navLinks,
+  orientation,
+  onNavigate,
 }: {
   navLinks: { href: string; label: string }[];
+  orientation: 'desktop' | 'mobile';
+  onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -31,6 +37,30 @@ function DesktopNavLinks({
     }
     return pathname === href;
   };
+
+  if (orientation === 'mobile') {
+    return (
+      <nav aria-label="Mobile navigation" className="space-y-1">
+        {navLinks.map((item) => {
+          const active = isNavActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onNavigate}
+              className={`block rounded px-3 py-2.5 text-xs font-semibold transition-colors ${
+                active
+                  ? 'bg-surface-warm font-bold text-brand-primary'
+                  : 'text-ink-primary hover:bg-surface-warm'
+              }`}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+    );
+  }
 
   return (
     <nav aria-label="Primary navigation" className="hidden items-center gap-6 lg:flex">
@@ -54,10 +84,23 @@ function DesktopNavLinks({
   );
 }
 
-export function Header({ categories }: { categories: CategoryItem[] }) {
-  const { openPrivacy } = useMarketplaceUi();
+export function Header({ categories: _categories }: { categories: CategoryItem[] }) {
   const { lang, setLang, t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const navLinks = [
     { href: '/', label: t.nav.home },
@@ -77,34 +120,34 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
       </a>
 
       {/* Top Navigation & Brand Row */}
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5">
-        <div className="flex items-center gap-2.5">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
             aria-expanded={mobileMenuOpen}
-            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded border border-border bg-background text-ink-primary transition-colors hover:border-brand-primary lg:hidden"
+            className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded border border-border bg-background text-ink-primary transition-colors hover:border-brand-primary sm:min-h-[38px] sm:min-w-[38px] lg:hidden"
           >
-            <Menu className="h-5 w-5" aria-hidden="true" />
+            <Menu className="h-4.5 w-4.5 sm:h-5 sm:w-5" aria-hidden="true" />
           </button>
 
           <Link href="/" className="group flex items-center">
             <img
               src="/images/deyney-logo.png"
               alt="DeyNey — Buy. Sell. Share. Care."
-              className="h-11 w-auto object-contain sm:h-12"
+              className="h-9 w-auto object-contain sm:h-12"
             />
           </Link>
         </div>
 
         {/* Center Top Nav Links (Desktop) */}
         <Suspense fallback={<div className="hidden lg:block" />}>
-          <DesktopNavLinks navLinks={navLinks} />
+          <NavLinksList navLinks={navLinks} orientation="desktop" />
         </Suspense>
 
         {/* Right Language Switch + Sell CTA */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5">
           <div
             role="group"
             aria-label="Language switch"
@@ -114,7 +157,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
               type="button"
               onClick={() => setLang('bn')}
               aria-pressed={lang === 'bn'}
-              className={`rounded px-2.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`rounded px-2 py-1 text-[11px] font-bold transition-colors sm:px-2.5 sm:py-1.5 sm:text-xs ${
                 lang === 'bn'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-ink-secondary hover:text-ink-primary'
@@ -126,7 +169,7 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
               type="button"
               onClick={() => setLang('en')}
               aria-pressed={lang === 'en'}
-              className={`rounded px-2.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`rounded px-2 py-1 text-[11px] font-bold transition-colors sm:px-2.5 sm:py-1.5 sm:text-xs ${
                 lang === 'en'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-ink-secondary hover:text-ink-primary'
@@ -146,80 +189,77 @@ export function Header({ categories }: { categories: CategoryItem[] }) {
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 flex bg-black/50 backdrop-blur-[2px] lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation menu"
-        >
-          <div className="flex h-full w-72 max-w-[85vw] flex-col bg-surface p-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <img src="/images/deyney-logo.png" alt="DeyNey" className="h-8 w-auto object-contain" />
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close menu"
-                className="rounded p-1.5 hover:bg-surface-warm"
+      {/* Portaled Mobile Navigation Drawer (smooth slide from left) */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <motion.div
+                key="mobile-nav-drawer"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22, ease: 'easeOut' }}
+                className="fixed inset-0 z-[100] flex bg-black/55 backdrop-blur-[2px] lg:hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Navigation menu"
               >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="mt-3 border-b border-border pb-3">
-              <MarketplaceSearchBar variant="compact" onAfterNavigate={() => setMobileMenuOpen(false)} />
-            </div>
-
-            <div className="mt-4 flex-1 space-y-1.5 overflow-y-auto text-sm">
-              {navLinks.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block rounded px-3 py-2 font-semibold text-ink-primary hover:bg-surface-warm"
+                <motion.div
+                  initial={{ x: '-100%' }}
+                  animate={{ x: 0 }}
+                  exit={{ x: '-100%' }}
+                  transition={{ duration: 0.28, ease: MOTION_EASE }}
+                  className="flex h-full w-72 max-w-[82vw] flex-col border-r border-border bg-surface p-4 shadow-2xl"
                 >
-                  {item.label}
-                </Link>
-              ))}
+                  <div className="flex items-center justify-between border-b border-border pb-3">
+                    <img src="/images/deyney-logo.png" alt="DeyNey" className="h-8 w-auto object-contain" />
+                    <button
+                      type="button"
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-label="Close menu"
+                      className="rounded p-1.5 text-ink-primary hover:bg-surface-warm"
+                    >
+                      <X className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </div>
 
-              <p className="px-3 pt-4 text-xs font-bold uppercase tracking-wider text-ink-secondary">
-                {t.nav.categories}
-              </p>
-              {categories.map((cat) => (
-                <Link
-                  key={cat._id}
-                  href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block rounded px-3 py-2 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
-                >
-                  {lang === 'bn' && cat.nameBn ? cat.nameBn : cat.name}
-                </Link>
-              ))}
+                  <div className="mt-3 border-b border-border pb-3">
+                    <MarketplaceSearchBar variant="compact" onAfterNavigate={() => setMobileMenuOpen(false)} />
+                  </div>
 
-              <div className="border-t border-border pt-4">
+                  <div className="mt-3 flex-1 overflow-y-auto">
+                    <Suspense fallback={null}>
+                      <NavLinksList
+                        navLinks={navLinks}
+                        orientation="mobile"
+                        onNavigate={() => setMobileMenuOpen(false)}
+                      />
+                    </Suspense>
+                  </div>
+
+                  <div className="border-t border-border pt-3">
+                    <Link
+                      href="/sell"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded bg-brand-primary px-4 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary"
+                    >
+                      <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t.nav.sellProductsBtn}
+                    </Link>
+                  </div>
+                </motion.div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    openPrivacy();
-                  }}
-                  className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-xs font-medium text-ink-secondary hover:bg-surface-warm"
-                >
-                  <ShieldCheck className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-                  {t.nav.privacySettings}
-                </button>
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Close drawer backdrop"
-            className="flex-1"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-        </div>
-      )}
+                  aria-label="Close drawer backdrop"
+                  className="flex-1"
+                  onClick={() => setMobileMenuOpen(false)}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </header>
   );
 }

@@ -1092,15 +1092,15 @@ export function CatalogBrowser({
   return (
     <div className="space-y-5">
       {/* Top results & sort bar */}
-      <div className="rounded-lg border border-border bg-surface px-5 py-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm sm:px-5 sm:py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div>
             {resolvedHeading && (
-              <h1 className="text-xl font-extrabold tracking-tight text-ink-primary sm:text-2xl">
+              <h1 className="text-base font-extrabold tracking-tight text-ink-primary sm:text-2xl">
                 {resolvedHeading}
               </h1>
             )}
-            <p className="mt-0.5 text-xs text-ink-secondary sm:text-sm">
+            <p className="mt-0.5 text-[11px] text-ink-secondary sm:text-sm">
               {subheading ? `${subheading} · ` : ''}
               {firstMeta
                 ? `${totalCount}${lang === 'bn' ? '' : ' '}${t.catalog.listingsAvailable}`
@@ -1112,7 +1112,7 @@ export function CatalogBrowser({
             <button
               type="button"
               onClick={() => setMobileFiltersOpen(true)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-border bg-surface-warm px-3 text-xs font-semibold text-ink-primary lg:hidden"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-border bg-surface-warm px-2.5 text-[11px] font-semibold text-ink-primary sm:min-h-[38px] sm:px-3 sm:text-xs lg:hidden"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
               {t.catalog.filters}
@@ -1135,8 +1135,8 @@ export function CatalogBrowser({
                 trackEvent({ eventType: 'sort_changed', metadata: { sort: val } });
                 applyFiltersToUrl({ sort: val });
               }}
-              className="w-48 sm:w-52"
-              buttonClassName="min-h-[38px] bg-background text-xs font-semibold sm:text-sm"
+              className="w-40 sm:w-52"
+              buttonClassName="min-h-[34px] bg-background text-[11px] font-semibold sm:min-h-[38px] sm:text-sm"
               options={[
                 { value: 'popularity', label: t.catalog.sortPopular },
                 { value: 'newest', label: t.catalog.sortNewest },
@@ -1179,7 +1179,7 @@ export function CatalogBrowser({
 
         <section className="lg:col-span-9" aria-label="Filtered products">
           {productsQuery.isLoading ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <ProductCardSkeleton key={i} />
               ))}
@@ -1199,7 +1199,7 @@ export function CatalogBrowser({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
                 {products.map((product, idx) => (
                   <ProductCard
                     key={product._id}
@@ -1219,7 +1219,7 @@ export function CatalogBrowser({
                     whileTap={{ scale: 0.98 }}
                     disabled={productsQuery.isFetchingNextPage}
                     onClick={() => void productsQuery.fetchNextPage()}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-brand-primary px-8 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary hover:shadow-md disabled:opacity-60"
+                    className="inline-flex min-h-[38px] items-center gap-2 rounded-md bg-brand-primary px-5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary hover:shadow-md disabled:opacity-60 sm:min-h-[44px] sm:px-8 sm:py-2.5 sm:text-sm"
                   >
                     {productsQuery.isFetchingNextPage && (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
