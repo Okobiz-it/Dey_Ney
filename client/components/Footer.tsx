@@ -1,8 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
-import { ADMIN_PORTAL_URL } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 
 export function Footer() {
@@ -131,16 +129,6 @@ export function Footer() {
                 <span className="h-1 w-1 rounded-full bg-[#ADB5BD] transition-transform group-hover:scale-150 group-hover:bg-[#F8F9FA]" />
                 {t.footer.contactUs}
               </Link>
-            </li>
-            <li>
-              <a
-                href={`${ADMIN_PORTAL_URL}/admin/login`}
-                className="group inline-flex items-center gap-1.5 transition-colors hover:text-[#F8F9FA]"
-              >
-                <span className="h-1 w-1 rounded-full bg-[#ADB5BD] transition-transform group-hover:scale-150 group-hover:bg-[#F8F9FA]" />
-                <span>{t.footer.adminLogin}</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-[#ADB5BD]" aria-hidden="true" />
-              </a>
             </li>
           </ul>
         </div>
