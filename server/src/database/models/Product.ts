@@ -150,7 +150,7 @@ const productSchema = new Schema<IProduct>(
     title: { type: String, required: true, trim: true, maxlength: 200 },
     titleBn: { type: String, trim: true, maxlength: 220 },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
-    shortDescription: { type: String, required: true, trim: true, maxlength: 400 },
+    shortDescription: { type: String, default: '', trim: true, maxlength: 400 },
     description: { type: String, required: true, trim: true, maxlength: 10000 },
     categoryId: { type: Schema.Types.ObjectId, ref: 'Category', required: true, index: true },
     subcategoryId: { type: Schema.Types.ObjectId, ref: 'Category', default: null, index: true },

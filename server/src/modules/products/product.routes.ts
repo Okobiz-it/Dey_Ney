@@ -171,7 +171,7 @@ const productImageSchema = z.object({
 const productBaseSchema = z.object({
   title: z.string().min(3).max(200),
   titleBn: z.string().max(220).optional(),
-  shortDescription: z.string().min(10).max(400),
+  shortDescription: z.string().max(400).optional().default(''),
   description: z.string().min(20).max(10000),
   categoryId: z.string().min(1),
   subcategoryId: z.string().nullable().optional(),
@@ -731,7 +731,7 @@ router.post(
     const cleanDesc = sanitizePlainText(body.description, 10000);
     const shortDesc = body.shortDescription?.trim()
       ? sanitizePlainText(body.shortDescription, 400)
-      : cleanDesc.slice(0, 220);
+      : '';
 
     const slug = await generateUniqueProductSlug(body.title);
     const normalizedWhatsapp = isValidBdPhone(body.sellerWhatsapp)
@@ -937,7 +937,7 @@ router.post(
       title: sanitizePlainText(body.title, 200),
       titleBn: body.titleBn ? sanitizePlainText(body.titleBn, 220) : undefined,
       slug,
-      shortDescription: sanitizePlainText(body.shortDescription, 400),
+      shortDescription: sanitizePlainText(body.shortDescription || '', 400),
       description: sanitizePlainText(body.description, 10000),
       categoryId: body.categoryId,
       subcategoryId: body.subcategoryId && Types.ObjectId.isValid(body.subcategoryId) ? body.subcategoryId : null,
@@ -1051,9 +1051,10 @@ router.patch(
       const revision = {
         title: body.title ? sanitizePlainText(body.title, 200) : product.title,
         titleBn: body.titleBn !== undefined ? sanitizePlainText(body.titleBn, 220) : product.titleBn,
-        shortDescription: body.shortDescription
-          ? sanitizePlainText(body.shortDescription, 400)
-          : product.shortDescription,
+        shortDescription:
+          body.shortDescription !== undefined
+            ? sanitizePlainText(body.shortDescription, 400)
+            : product.shortDescription,
         description: body.description ? sanitizePlainText(body.description, 10000) : product.description,
         categoryId: body.categoryId ? new Types.ObjectId(body.categoryId) : product.categoryId,
         subcategoryId:
@@ -1130,7 +1131,7 @@ router.patch(
     const prevStatus = product.status;
     if (body.title) product.title = sanitizePlainText(body.title, 200);
     if (body.titleBn !== undefined) product.titleBn = sanitizePlainText(body.titleBn, 220);
-    if (body.shortDescription) product.shortDescription = sanitizePlainText(body.shortDescription, 400);
+    if (body.shortDescription !== undefined) product.shortDescription = sanitizePlainText(body.shortDescription, 400);
     if (body.description) product.description = sanitizePlainText(body.description, 10000);
     if (body.categoryId) product.categoryId = new Types.ObjectId(body.categoryId);
     if (body.subcategoryId !== undefined) {
@@ -1383,7 +1384,7 @@ router.post(
       title: sanitizePlainText(body.title, 200),
       titleBn: body.titleBn ? sanitizePlainText(body.titleBn, 220) : undefined,
       slug,
-      shortDescription: sanitizePlainText(body.shortDescription, 400),
+      shortDescription: sanitizePlainText(body.shortDescription || '', 400),
       description: sanitizePlainText(body.description, 10000),
       categoryId: body.categoryId,
       subcategoryId: body.subcategoryId && Types.ObjectId.isValid(body.subcategoryId) ? body.subcategoryId : null,
@@ -1464,7 +1465,7 @@ router.patch(
 
     if (body.title) product.title = sanitizePlainText(body.title, 200);
     if (body.titleBn !== undefined) product.titleBn = sanitizePlainText(body.titleBn, 220);
-    if (body.shortDescription) product.shortDescription = sanitizePlainText(body.shortDescription, 400);
+    if (body.shortDescription !== undefined) product.shortDescription = sanitizePlainText(body.shortDescription, 400);
     if (body.description) product.description = sanitizePlainText(body.description, 10000);
     if (body.categoryId) product.categoryId = new Types.ObjectId(body.categoryId);
     if (body.subcategoryId !== undefined) {

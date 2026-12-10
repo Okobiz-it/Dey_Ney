@@ -206,13 +206,15 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const isCreateMode = mode === 'admin_create' || mode === 'vendor_create';
   const hasRequiredFields =
     title.trim().length >= 3 &&
-    shortDescription.trim().length >= 10 &&
     description.trim().length >= 20 &&
     Boolean(categoryId) &&
-    (listingType === 'donate' || priceOnRequest || (price !== '' && Number(price) >= 0));
+    Boolean(locationDivision) &&
+    Boolean(locationDistrict) &&
+    (listingType === 'donate' || priceOnRequest || (price !== '' && Number(price) >= 0)) &&
+    (!hasWarranty || (warrantyDays !== '' && Number(warrantyDays) >= 1));
   const isCreateReady = hasRequiredFields && images.length > 0;
   const canPrimarySave =
-    !saving && !uploading && (isCreateMode ? isCreateReady : isDirty);
+    !saving && !uploading && (isCreateMode ? isCreateReady : isDirty && hasRequiredFields);
   const canSaveDraft =
     !saving && !uploading && hasRequiredFields && (isCreateMode ? true : isDirty);
 
@@ -422,7 +424,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     const payload = {
       title,
       titleBn: titleBn || undefined,
-      shortDescription,
+      shortDescription: shortDescription.trim(),
       description,
       categoryId,
       subcategoryId:
@@ -735,12 +737,10 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
 
               <div>
                 <label htmlFor="prod-short" className="block text-xs font-semibold text-ink-primary">
-                  Short Summary * (10–400 chars)
+                  Short Summary (Optional)
                 </label>
                 <input
                   id="prod-short"
-                  required
-                  minLength={10}
                   maxLength={400}
                   value={shortDescription}
                   onChange={(e) => setShortDescription(e.target.value)}
