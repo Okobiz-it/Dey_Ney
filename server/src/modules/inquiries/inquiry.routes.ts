@@ -15,7 +15,8 @@ import { escapeRegex, isValidBdPhone, normalizeBdPhone, sanitizePlainText } from
 import { ingestBehaviorEvents } from '../recommendations/recommendation.service';
 import { generateOpaqueToken } from '../../utils/crypto';
 import { activePublicFilter } from '../products/product.routes';
-import { getIO } from '../../sockets/chatSocket';
+import { getIO, isAdminOnline } from '../../sockets/chatSocket';
+import { sendAdminWebPush } from '../notifications/push.service';
 
 const router = Router();
 
@@ -170,6 +171,14 @@ router.post(
         message: inquiry.message.slice(0, 140),
         createdAt: inquiry.createdAt,
       });
+      if (!isAdminOnline()) {
+        void sendAdminWebPush({
+          title: 'New Customer Inquiry',
+          body: `${inquiry.customerName} · ${product.title}`,
+          url: `/admin/inquiries/${String(inquiry._id)}`,
+          tag: `inq-${String(inquiry._id)}`,
+        });
+      }
     }
 
     return sendSuccess(res, inquiry, 'Inquiry sent successfully', 201);
@@ -258,6 +267,14 @@ router.post(
       message: report.message.slice(0, 140),
       createdAt: report.createdAt,
     });
+    if (!isAdminOnline()) {
+      void sendAdminWebPush({
+        title: 'New Seller Report',
+        body: `${report.customerName} · ${report.reportReason || product.title}`,
+        url: `/admin/inquiries/${String(report._id)}`,
+        tag: `inq-${String(report._id)}`,
+      });
+    }
 
     return sendSuccess(res, report, 'Seller report submitted to admin', 201);
   })
@@ -323,6 +340,14 @@ router.post(
       message: contactEntry.message.slice(0, 140),
       createdAt: contactEntry.createdAt,
     });
+    if (!isAdminOnline()) {
+      void sendAdminWebPush({
+        title: 'New Customer Inquiry',
+        body: `${contactEntry.customerName} · ${contactEntry.productTitleSnapshot}`,
+        url: `/admin/inquiries/${String(contactEntry._id)}`,
+        tag: `inq-${String(contactEntry._id)}`,
+      });
+    }
 
     return sendSuccess(res, contactEntry, 'Message sent successfully', 201);
   })

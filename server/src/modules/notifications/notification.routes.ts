@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import { Types } from 'mongoose';
+import { z } from 'zod';
 import { NotificationModel } from '../../database/models/Notification';
 import { InquiryModel } from '../../database/models/Inquiry';
 import { ConversationModel, CHAT_TTL_MS } from '../../database/models/Conversation';
-import { asyncHandler } from '../../middleware/errorMiddleware';
+import { PushSubscriptionModel } from '../../database/models/PushSubscription';
+import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, isAdminRole, requireAuth } from '../../middleware/authMiddleware';
-import { sendSuccess } from '../../utils/apiResponse';
+import { AppError, sendSuccess } from '../../utils/apiResponse';
+import { getVapidPublicKey } from './push.service';
 
 const router = Router();
 
@@ -62,6 +65,69 @@ router.get(
       },
       'Admin unread summary retrieved'
     );
+  })
+);
+
+const pushSubscribeSchema = z.object({
+  endpoint: z.string().url().max(2048),
+  keys: z.object({
+    p256dh: z.string().min(10).max(512),
+    auth: z.string().min(6).max(512),
+  }),
+});
+
+router.get(
+  '/push/vapid-key',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    if (!isAdminRole(req.auth!.role)) {
+      throw new AppError(403, 'Admin access required', 'FORBIDDEN');
+    }
+    const publicKey = await getVapidPublicKey();
+    return sendSuccess(res, { publicKey }, 'VAPID public key retrieved');
+  })
+);
+
+router.post(
+  '/push/subscribe',
+  requireAuth,
+  validateBody(pushSubscribeSchema),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    if (!isAdminRole(req.auth!.role)) {
+      throw new AppError(403, 'Admin access required', 'FORBIDDEN');
+    }
+    const body = req.body as z.infer<typeof pushSubscribeSchema>;
+    await PushSubscriptionModel.findOneAndUpdate(
+      { endpoint: body.endpoint },
+      {
+        $set: {
+          userId: new Types.ObjectId(req.auth!.sub),
+          endpoint: body.endpoint,
+          keys: body.keys,
+          userAgent: req.get('user-agent') || undefined,
+        },
+      },
+      { upsert: true, new: true }
+    );
+    return sendSuccess(res, { subscribed: true }, 'Push subscription saved');
+  })
+);
+
+router.post(
+  '/push/unsubscribe',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    if (!isAdminRole(req.auth!.role)) {
+      throw new AppError(403, 'Admin access required', 'FORBIDDEN');
+    }
+    const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint : '';
+    if (endpoint) {
+      await PushSubscriptionModel.deleteOne({
+        endpoint,
+        userId: new Types.ObjectId(req.auth!.sub),
+      });
+    }
+    return sendSuccess(res, { unsubscribed: true }, 'Push subscription removed');
   })
 );
 

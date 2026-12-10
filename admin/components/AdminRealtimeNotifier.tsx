@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
 import { BellRing, Flag, MessageSquare, MessagesSquare, X } from 'lucide-react';
-import { API_BASE_URL, SOCKET_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, portalFetch, SOCKET_BASE_URL } from '@/lib/api';
 
 interface LiveToast {
   id: string;
@@ -13,6 +13,17 @@ interface LiveToast {
   title: string;
   body: string;
   href: string;
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
 }
 
 function playSubtleAlertTone() {
@@ -45,12 +56,57 @@ function playSubtleAlertTone() {
 
 export function AdminRealtimeNotifier() {
   const router = useRouter();
+  const pathname = usePathname();
   const qc = useQueryClient();
   const socketRef = useRef<Socket | null>(null);
+  const pathnameRef = useRef(pathname);
   const refreshAttemptedRef = useRef(false);
   const [toasts, setToasts] = useState<LiveToast[]>([]);
   const [permState, setPermState] = useState<'granted' | 'default' | 'denied' | 'unsupported'>('granted');
   const [promptDismissed, setPromptDismissed] = useState(false);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
+
+  const registerWebPush = useCallback(async () => {
+    if (
+      typeof window === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window) ||
+      Notification.permission !== 'granted'
+    ) {
+      return;
+    }
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        const keyRes = await portalFetch<{ publicKey: string }>('/notifications/push/vapid-key');
+        const publicKey = keyRes.data?.publicKey;
+        if (!publicKey) return;
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey) as unknown as BufferSource,
+        });
+      }
+      const subJson = subscription.toJSON();
+      if (subJson.endpoint && subJson.keys?.p256dh && subJson.keys?.auth) {
+        await portalFetch('/notifications/push/subscribe', {
+          method: 'POST',
+          body: JSON.stringify({
+            endpoint: subJson.endpoint,
+            keys: {
+              p256dh: subJson.keys.p256dh,
+              auth: subJson.keys.auth,
+            },
+          }),
+        });
+      }
+    } catch {
+      // Push service may be unavailable in restricted offline environments; Socket.IO notifications remain active
+    }
+  }, []);
 
   // Check browser Notification permission on every reload; show small top-right prompt if not granted
   useEffect(() => {
@@ -59,7 +115,10 @@ export function AdminRealtimeNotifier() {
       return;
     }
     setPermState(Notification.permission);
-  }, []);
+    if (Notification.permission === 'granted') {
+      void registerWebPush();
+    }
+  }, [registerWebPush]);
 
   const handleEnableNotifications = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) return;
@@ -68,6 +127,7 @@ export function AdminRealtimeNotifier() {
       setPermState(result);
       if (result === 'granted') {
         setPromptDismissed(true);
+        void registerWebPush();
       }
     } catch {
       setPermState(Notification.permission);
@@ -151,16 +211,26 @@ export function AdminRealtimeNotifier() {
           .filter(Boolean)
           .join(' · ');
         const href = payload.id ? `/admin/inquiries/${payload.id}` : '/admin/inquiries';
+        const isTabVisible =
+          typeof document !== 'undefined' && document.visibilityState === 'visible';
 
-        playSubtleAlertTone();
-        fireBrowserPush(title, summary || 'Click to view details', href, `inq-${payload.id}`);
-        pushToast({
-          id: `inq-${payload.id}-${Date.now()}`,
-          kind: isReport ? 'report' : 'inquiry',
+        fireBrowserPush(
           title,
-          body: summary || 'New submission received.',
+          summary || 'Click to view details',
           href,
-        });
+          `inq-${payload.id}-${Date.now()}`
+        );
+
+        if (isTabVisible) {
+          playSubtleAlertTone();
+          pushToast({
+            id: `inq-${payload.id}-${Date.now()}`,
+            kind: isReport ? 'report' : 'inquiry',
+            title,
+            body: summary || 'New submission received.',
+            href,
+          });
+        }
       }
     );
 
@@ -178,19 +248,36 @@ export function AdminRealtimeNotifier() {
 
         if (!payload?.isNewVisitorMessage) return;
 
+        const isTabVisible =
+          typeof document !== 'undefined' && document.visibilityState === 'visible';
+        const isOnChatWindow = Boolean(pathnameRef.current?.startsWith('/admin/chats'));
+
+        // If admin is actively viewing the chat window, suppress both push notification and bottom-right popup
+        if (isOnChatWindow && isTabVisible) {
+          return;
+        }
+
         const title = `New Live Chat · ${payload.guestDisplayName || 'Customer'}`;
         const body = payload.lastMessagePreview || payload.productTitle || 'Sent a new message';
         const href = '/admin/chats';
 
-        playSubtleAlertTone();
-        fireBrowserPush(title, body, href, `chat-${payload.conversationId || 'msg'}`);
-        pushToast({
-          id: `chat-${payload.conversationId || 'msg'}-${Date.now()}`,
-          kind: 'chat',
+        fireBrowserPush(
           title,
           body,
           href,
-        });
+          `chat-${payload.conversationId || 'msg'}-${Date.now()}`
+        );
+
+        if (isTabVisible) {
+          playSubtleAlertTone();
+          pushToast({
+            id: `chat-${payload.conversationId || 'msg'}-${Date.now()}`,
+            kind: 'chat',
+            title,
+            body,
+            href,
+          });
+        }
       }
     );
 

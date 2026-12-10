@@ -11,6 +11,7 @@ import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse'
 import { sanitizePlainText } from '../../utils/sanitize';
 import { generateOpaqueToken } from '../../utils/crypto';
 import { getIO, isAdminOnline } from '../../sockets/chatSocket';
+import { sendAdminWebPush } from '../notifications/push.service';
 import { ingestBehaviorEvents } from '../recommendations/recommendation.service';
 import { activePublicFilter } from '../products/product.routes';
 
@@ -271,14 +272,24 @@ router.post(
           unreadByVendor: conv.unreadByVendor,
         });
       } else {
+        const guestDisplayName =
+          conv.guestDisplayName || `Guest-${conv.visitorId.slice(0, 6).toUpperCase()}`;
         io.to('admin:support').emit('conversation:updated', {
           conversationId: String(conv._id),
-          guestDisplayName: conv.guestDisplayName || `Guest-${conv.visitorId.slice(0, 6).toUpperCase()}`,
+          guestDisplayName,
           productTitle: conv.productTitleSnapshot,
           lastMessagePreview: conv.lastMessagePreview,
           unreadByVendor: conv.unreadByVendor,
           isNewVisitorMessage: true,
         });
+        if (!isAdminOnline()) {
+          void sendAdminWebPush({
+            title: `New Live Chat · ${guestDisplayName}`,
+            body: conv.lastMessagePreview || conv.productTitleSnapshot || 'Sent a new message',
+            url: '/admin/chats',
+            tag: `chat-${String(conv._id)}-${Date.now()}`,
+          });
+        }
       }
     }
 
