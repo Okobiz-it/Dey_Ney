@@ -9,6 +9,7 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  GripVertical,
   ImagePlus,
   Loader2,
   Plus,
@@ -87,6 +88,8 @@ function PublicSellContent() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
+  const [draggedImgIdx, setDraggedImgIdx] = useState<number | null>(null);
+  const [dragOverImgIdx, setDragOverImgIdx] = useState<number | null>(null);
 
   const allCats = categoriesQuery.data?.categories || [];
   const topCats = allCats.filter((c) => !c.parentId);
@@ -815,45 +818,124 @@ function PublicSellContent() {
             </div>
 
             {images.length > 0 && (
-              <div className="grid grid-cols-3 gap-2.5">
-                {images.map((img, i) => (
-                  <div
-                    key={`${img.url}-${i}`}
-                    className="group relative aspect-square overflow-hidden rounded border border-border bg-surface-warm"
-                  >
-                    <img
-                      src={resolveAssetUrl(img.variants?.thumb || img.url)}
-                      alt={`Upload ${i + 1}`}
-                      className="h-full w-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const removed = images[i];
+              <div className="space-y-2">
+                {images.length > 1 && (
+                  <p className="text-[11px] font-medium text-ink-secondary">
+                    {lang === 'bn'
+                      ? 'ছবি টেনে প্রদর্শনের ক্রম পরিবর্তন করুন'
+                      : 'Drag images to reorder how they appear on the product page.'}
+                  </p>
+                )}
+                <div className="grid grid-cols-3 gap-2.5">
+                  {images.map((img, i) => (
+                    <div
+                      key={`${img.url}-${i}`}
+                      draggable
+                      onDragStart={(e) => {
+                        setDraggedImgIdx(i);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverImgIdx !== i) setDragOverImgIdx(i);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverImgIdx === i) setDragOverImgIdx(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (draggedImgIdx === null || draggedImgIdx === i) {
+                          setDraggedImgIdx(null);
+                          setDragOverImgIdx(null);
+                          return;
+                        }
                         setImages((prev) => {
-                          const next = prev.filter((_, idx) => idx !== i);
-                          if (next.length > 0 && !next.some((item) => item.isMain)) {
-                            next[0] = { ...next[0], isMain: true };
-                          }
+                          const next = [...prev];
+                          const [moved] = next.splice(draggedImgIdx, 1);
+                          next.splice(i, 0, moved);
                           return next;
                         });
-                        const deleteKey = removed?.key || removed?.url;
-                        if (deleteKey) {
-                          void fetch(`${API_BASE_URL}/uploads/public-images`, {
-                            method: 'DELETE',
-                            credentials: 'include',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ key: deleteKey }),
-                          }).catch(() => undefined);
-                        }
+                        setDraggedImgIdx(null);
+                        setDragOverImgIdx(null);
                       }}
-                      aria-label="Remove image"
-                      className="absolute right-1 top-1 rounded bg-black/70 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                      onDragEnd={() => {
+                        setDraggedImgIdx(null);
+                        setDragOverImgIdx(null);
+                      }}
+                      className={`relative cursor-grab overflow-hidden rounded border bg-background p-1.5 transition-all active:cursor-grabbing ${
+                        dragOverImgIdx === i && draggedImgIdx !== i
+                          ? 'border-brand-primary ring-2 ring-brand-primary/30'
+                          : draggedImgIdx === i
+                          ? 'border-brand-primary opacity-50'
+                          : 'border-border'
+                      }`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
+                      <span
+                        title={lang === 'bn' ? 'ক্রম বদলাতে টানুন' : 'Drag to reorder'}
+                        className="absolute left-2.5 top-2.5 z-10 rounded bg-black/55 p-0.5 text-white backdrop-blur-sm"
+                      >
+                        <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <img
+                        src={resolveAssetUrl(img.variants?.thumb || img.url)}
+                        alt={`Upload ${i + 1}`}
+                        draggable={false}
+                        className="aspect-square w-full rounded object-cover"
+                      />
+                      <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setImages((prev) =>
+                              prev.map((item, idx) => ({ ...item, isMain: idx === i }))
+                            )
+                          }
+                          className={`rounded px-1.5 py-0.5 font-semibold ${
+                            img.isMain
+                              ? 'bg-brand-primary text-white'
+                              : 'bg-surface-warm text-ink-secondary hover:text-ink-primary'
+                          }`}
+                        >
+                          {img.isMain
+                            ? lang === 'bn'
+                              ? 'প্রধান'
+                              : 'Main'
+                            : lang === 'bn'
+                            ? 'প্রধান করুন'
+                            : 'Set Main'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const removed = images[i];
+                            setImages((prev) => {
+                              const next = prev.filter((_, idx) => idx !== i);
+                              if (next.length > 0 && !next.some((item) => item.isMain)) {
+                                next[0] = { ...next[0], isMain: true };
+                              }
+                              return next;
+                            });
+                            const deleteKey = removed?.key || removed?.url;
+                            if (deleteKey) {
+                              void fetch(`${API_BASE_URL}/uploads/public-images`, {
+                                method: 'DELETE',
+                                credentials: 'include',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ key: deleteKey }),
+                              }).catch(() => undefined);
+                            }
+                          }}
+                          aria-label="Remove image"
+                          className="rounded p-1 text-danger hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

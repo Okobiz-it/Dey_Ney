@@ -204,7 +204,7 @@ export function ProductDetailClient({
         <div className="space-y-5 lg:col-span-8">
           {/* Gallery Card */}
           <div className="rounded-lg border border-border bg-surface p-3 shadow-sm">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-md bg-surface-warm">
+            <div className="relative mx-auto aspect-square w-full max-w-[540px] overflow-hidden rounded-md bg-surface-warm">
               <AnimatePresence mode="wait">
                 <motion.img
                   key={activeImg.url}
@@ -249,13 +249,13 @@ export function ProductDetailClient({
             </div>
 
             {images.length > 1 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+              <div className="mx-auto mt-3 flex max-w-[540px] gap-2 overflow-x-auto pb-1">
                 {images.map((img, i) => (
                   <button
                     key={`${img.url}-${i}`}
                     type="button"
                     onClick={() => setSelectedIdx(i)}
-                    className={`h-16 w-20 shrink-0 overflow-hidden rounded border-2 transition-opacity ${i === selectedIdx
+                    className={`h-16 w-16 shrink-0 overflow-hidden rounded border-2 transition-opacity ${i === selectedIdx
                         ? 'border-brand-primary opacity-100'
                         : 'border-border opacity-70 hover:opacity-100'
                       }`}

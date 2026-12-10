@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   FileText,
   Globe,
+  GripVertical,
   ImagePlus,
   Layers,
   Loader2,
@@ -134,6 +135,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const [restorableDraft, setRestorableDraft] = useState<{ savedAt: number; data: any } | null>(null);
   const [showExitPopup, setShowExitPopup] = useState(false);
   const [pendingNavTarget, setPendingNavTarget] = useState<string | null>(null);
+  const [draggedImgIdx, setDraggedImgIdx] = useState<number | null>(null);
+  const [dragOverImgIdx, setDragOverImgIdx] = useState<number | null>(null);
   const unsavedImageKeysRef = useRef<Set<string>>(new Set());
 
   const currentDraftData = useMemo(
@@ -1168,64 +1171,119 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             </div>
 
             {images.length > 0 && (
-              <div className="mb-3 grid grid-cols-3 gap-2.5">
-                {images.map((img, idx) => (
-                  <div
-                    key={`${img.url}-${idx}`}
-                    className="relative overflow-hidden rounded-lg border border-border bg-background p-1.5"
-                  >
-                    <img
-                      src={resolveAssetUrl(img.variants?.thumb || img.url)}
-                      alt={img.alt || 'Upload preview'}
-                      className="aspect-square w-full rounded object-cover"
-                    />
-                    <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setImages((prev) =>
-                            prev.map((item, i) => ({ ...item, isMain: i === idx }))
-                          )
+              <div className="mb-3 space-y-2">
+                {images.length > 1 && (
+                  <p className="text-[11px] font-medium text-ink-secondary">
+                    Drag images to reorder how they appear on the product page.
+                  </p>
+                )}
+                <div className="grid grid-cols-3 gap-2.5">
+                  {images.map((img, idx) => (
+                    <div
+                      key={`${img.url}-${idx}`}
+                      draggable
+                      onDragStart={(e) => {
+                        setDraggedImgIdx(idx);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverImgIdx !== idx) setDragOverImgIdx(idx);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverImgIdx === idx) setDragOverImgIdx(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (draggedImgIdx === null || draggedImgIdx === idx) {
+                          setDraggedImgIdx(null);
+                          setDragOverImgIdx(null);
+                          return;
                         }
-                        className={`rounded px-1.5 py-0.5 font-semibold ${
-                          img.isMain
-                            ? 'bg-brand-primary text-white'
-                            : 'bg-surface-warm text-ink-secondary'
-                        }`}
+                        userTouchedRef.current = true;
+                        setImages((prev) => {
+                          const next = [...prev];
+                          const [moved] = next.splice(draggedImgIdx, 1);
+                          next.splice(idx, 0, moved);
+                          return next;
+                        });
+                        setDraggedImgIdx(null);
+                        setDragOverImgIdx(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedImgIdx(null);
+                        setDragOverImgIdx(null);
+                      }}
+                      className={`relative cursor-grab overflow-hidden rounded-lg border bg-background p-1.5 transition-all active:cursor-grabbing ${
+                        dragOverImgIdx === idx && draggedImgIdx !== idx
+                          ? 'border-brand-primary ring-2 ring-brand-primary/30'
+                          : draggedImgIdx === idx
+                          ? 'border-brand-primary opacity-50'
+                          : 'border-border'
+                      }`}
+                    >
+                      <span
+                        title="Drag to reorder"
+                        className="absolute left-2.5 top-2.5 z-10 rounded bg-black/55 p-0.5 text-white backdrop-blur-sm"
                       >
-                        {img.isMain ? 'Main' : 'Set Main'}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Remove image"
-                        onClick={() => {
-                          const target = images[idx];
-                          setImages((prev) => {
-                            const next = prev.filter((_, i) => i !== idx);
-                            if (next.length > 0 && !next.some((item) => item.isMain)) {
-                              next[0] = { ...next[0], isMain: true };
-                            }
-                            return next;
-                          });
-                          // Only immediately delete newly uploaded unsaved images; persisted images
-                          // are removed by the server PATCH handler after save succeeds so canceling
-                          // or discarding never destroys live storefront photos.
-                          const deleteKey = target?.key || target?.url;
-                          if (deleteKey && unsavedImageKeysRef.current.has(deleteKey)) {
-                            unsavedImageKeysRef.current.delete(deleteKey);
-                            void portalFetch('/uploads/images', {
-                              method: 'DELETE',
-                              body: JSON.stringify({ key: deleteKey }),
-                            }).catch(() => undefined);
+                        <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <img
+                        src={resolveAssetUrl(img.variants?.thumb || img.url)}
+                        alt={img.alt || 'Upload preview'}
+                        draggable={false}
+                        className="aspect-square w-full rounded object-cover"
+                      />
+                      <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setImages((prev) =>
+                              prev.map((item, i) => ({ ...item, isMain: i === idx }))
+                            )
                           }
-                        }}
-                        className="rounded p-1 text-danger hover:bg-rose-50"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+                          className={`rounded px-1.5 py-0.5 font-semibold ${
+                            img.isMain
+                              ? 'bg-brand-primary text-white'
+                              : 'bg-surface-warm text-ink-secondary hover:text-ink-primary'
+                          }`}
+                        >
+                          {img.isMain ? 'Main' : 'Set Main'}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Remove image"
+                          onClick={() => {
+                            const target = images[idx];
+                            setImages((prev) => {
+                              const next = prev.filter((_, i) => i !== idx);
+                              if (next.length > 0 && !next.some((item) => item.isMain)) {
+                                next[0] = { ...next[0], isMain: true };
+                              }
+                              return next;
+                            });
+                            // Only immediately delete newly uploaded unsaved images; persisted images
+                            // are removed by the server PATCH handler after save succeeds so canceling
+                            // or discarding never destroys live storefront photos.
+                            const deleteKey = target?.key || target?.url;
+                            if (deleteKey && unsavedImageKeysRef.current.has(deleteKey)) {
+                              unsavedImageKeysRef.current.delete(deleteKey);
+                              void portalFetch('/uploads/images', {
+                                method: 'DELETE',
+                                body: JSON.stringify({ key: deleteKey }),
+                              }).catch(() => undefined);
+                            }
+                          }}
+                          className="rounded p-1 text-danger hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
 
