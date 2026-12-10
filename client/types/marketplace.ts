@@ -80,6 +80,8 @@ export interface ProductItem {
   seoTitle?: string;
   seoDescription?: string;
   deliveryAvailable?: boolean;
+  hasWarranty?: boolean;
+  warrantyDays?: number | null;
   locationDivision?: string;
   locationDistrict?: string;
   streetAddress?: string;

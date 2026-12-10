@@ -103,6 +103,10 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const [deliveryAvailable, setDeliveryAvailable] = useState(
     initialProduct?.deliveryAvailable ?? true
   );
+  const [hasWarranty, setHasWarranty] = useState(Boolean(initialProduct?.hasWarranty));
+  const [warrantyDays, setWarrantyDays] = useState(
+    initialProduct?.warrantyDays ? String(initialProduct.warrantyDays) : ''
+  );
   const [isFeatured, setIsFeatured] = useState(initialProduct?.isFeatured ?? false);
   const [keywordsText, setKeywordsText] = useState(
     Array.isArray(initialProduct?.searchKeywords) ? initialProduct.searchKeywords.join(', ') : ''
@@ -150,6 +154,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       condition,
       listingType,
       deliveryAvailable,
+      hasWarranty,
+      warrantyDays,
       isFeatured,
       keywordsText,
       seoTitle,
@@ -175,6 +181,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       condition,
       listingType,
       deliveryAvailable,
+      hasWarranty,
+      warrantyDays,
       isFeatured,
       keywordsText,
       seoTitle,
@@ -293,6 +301,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     if (d.condition) setCondition(d.condition);
     if (d.listingType === 'sell' || d.listingType === 'donate') setListingType(d.listingType);
     if (typeof d.deliveryAvailable === 'boolean') setDeliveryAvailable(d.deliveryAvailable);
+    if (typeof d.hasWarranty === 'boolean') setHasWarranty(d.hasWarranty);
+    if (typeof d.warrantyDays === 'string') setWarrantyDays(d.warrantyDays);
     if (typeof d.isFeatured === 'boolean') setIsFeatured(d.isFeatured);
     if (typeof d.keywordsText === 'string') setKeywordsText(d.keywordsText);
     if (typeof d.seoTitle === 'string') setSeoTitle(d.seoTitle);
@@ -435,6 +445,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       locationDistrict,
       streetAddress: streetAddress || undefined,
       deliveryAvailable,
+      hasWarranty,
+      warrantyDays: hasWarranty && warrantyDays ? Math.max(1, Math.round(Number(warrantyDays))) : null,
       searchKeywords: keywordsText
         .split(',')
         .map((k: string) => k.trim())
@@ -1228,6 +1240,39 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
                   Courier / Delivery Eligible
                 </span>
               </label>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3.5 py-2.5">
+                <label className="inline-flex cursor-pointer items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={hasWarranty}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setHasWarranty(checked);
+                      if (!checked) setWarrantyDays('');
+                    }}
+                    className="h-4 w-4 accent-brand-primary"
+                  />
+                  <span className="text-xs font-medium text-ink-primary">Has Warranty</span>
+                </label>
+
+                {hasWarranty && (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={3650}
+                      required
+                      placeholder="180"
+                      value={warrantyDays}
+                      onChange={(e) => setWarrantyDays(e.target.value)}
+                      aria-label="Warranty days"
+                      className="min-h-[32px] w-20 rounded border border-border bg-surface px-2 text-xs focus:border-brand-primary focus:outline-none"
+                    />
+                    <span className="text-xs text-ink-secondary">days</span>
+                  </div>
+                )}
+              </div>
 
               {isAdmin && (
                 <label className="flex items-center gap-2.5 rounded-lg border border-border bg-background px-3.5 py-2.5">

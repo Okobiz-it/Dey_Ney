@@ -95,6 +95,8 @@ export interface IProduct extends Document {
   isFeatured: boolean;
   isPromoted: boolean;
   deliveryAvailable: boolean;
+  hasWarranty: boolean;
+  warrantyDays?: number | null;
   locationDivision?: string;
   locationDistrict?: string;
   streetAddress?: string;
@@ -179,6 +181,8 @@ const productSchema = new Schema<IProduct>(
     isFeatured: { type: Boolean, default: false, index: true },
     isPromoted: { type: Boolean, default: false },
     deliveryAvailable: { type: Boolean, default: true },
+    hasWarranty: { type: Boolean, default: false },
+    warrantyDays: { type: Number, min: 1, max: 3650, default: null },
     locationDivision: { type: String, trim: true, index: true },
     locationDistrict: { type: String, trim: true, index: true },
     streetAddress: { type: String, trim: true, maxlength: 300 },

@@ -19,8 +19,10 @@ import {
   MessageSquare,
   Phone,
   ShieldAlert,
+  ShieldCheck,
   ShoppingBag,
   Store,
+  Truck,
 } from 'lucide-react';
 import { apiFetch, formatBdtPrice, getDiscountedPrice, resolveAssetUrl } from '@/lib/api';
 import { ProductItem } from '@/types/marketplace';
@@ -376,12 +378,52 @@ export function ProductDetailClient({
               </div>
             )}
 
-            {/* Full Description */}
-            <div className="border-t border-border pt-5">
-              <h2 className="text-sm font-bold text-ink-primary">{t.detail.description}</h2>
-              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
-                {product.description}
-              </p>
+            {/* Full Description + Delivery & Warranty Info */}
+            <div className="border-t border-border pt-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-bold text-ink-primary">{t.detail.description}</h2>
+                <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-ink-secondary sm:text-sm">
+                  {product.description}
+                </p>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="flex items-center gap-2.5 rounded-md border border-border bg-surface-warm/60 px-3.5 py-2.5">
+                  <Truck className="h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-ink-secondary">
+                      {lang === 'bn' ? 'ডেলিভারি' : 'Delivery'}
+                    </p>
+                    <p className="text-xs font-semibold text-ink-primary">
+                      {product.deliveryAvailable !== false
+                        ? lang === 'bn'
+                          ? 'সারা বাংলাদেশে কুরিয়ার / ডেলিভারি সুবিধা আছে'
+                          : 'Courier / Delivery Available Across Bangladesh'
+                        : lang === 'bn'
+                        ? 'সরাসরি দেখা করে সংগ্রহযোগ্য'
+                        : 'Direct Pickup Only'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 rounded-md border border-border bg-surface-warm/60 px-3.5 py-2.5">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-ink-secondary">
+                      {lang === 'bn' ? 'ওয়ারেন্টি' : 'Warranty'}
+                    </p>
+                    <p className="text-xs font-semibold text-ink-primary">
+                      {product.hasWarranty && product.warrantyDays
+                        ? lang === 'bn'
+                          ? `${product.warrantyDays} দিনের ওয়ারেন্টি`
+                          : `${product.warrantyDays} Days Warranty`
+                        : lang === 'bn'
+                        ? 'ওয়ারেন্টি নেই'
+                        : 'No Warranty'}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

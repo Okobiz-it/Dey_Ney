@@ -78,6 +78,8 @@ function PublicSellContent() {
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
   const [deliveryAvailable, setDeliveryAvailable] = useState(true);
+  const [hasWarranty, setHasWarranty] = useState(false);
+  const [warrantyDays, setWarrantyDays] = useState('');
   const [specs, setSpecs] = useState<{ key: string; value: string }[]>([{ key: '', value: '' }]);
   const [images, setImages] = useState<ProductImageItem[]>([]);
 
@@ -148,6 +150,10 @@ function PublicSellContent() {
       setErrorMsg('Please upload at least one product photo.');
       return;
     }
+    if (hasWarranty && (!warrantyDays || Number(warrantyDays) < 1)) {
+      setErrorMsg(lang === 'bn' ? 'ওয়ারেন্টির দিন সংখ্যা লিখুন।' : 'Please enter the number of warranty days.');
+      return;
+    }
 
     const specRecord: Record<string, string> = {};
     for (const row of specs) {
@@ -183,6 +189,8 @@ function PublicSellContent() {
               : null,
           condition,
           listingType: effectiveListingType,
+          hasWarranty,
+          warrantyDays: hasWarranty ? Math.max(1, Math.round(Number(warrantyDays))) : null,
           priceType: effectiveListingType === 'donate' ? 'fixed' : priceOnRequest ? 'on_request' : 'fixed',
           price: effectiveListingType === 'donate' ? 0 : priceOnRequest ? null : parsedPrice,
           discountType: effectiveListingType === 'donate' ? 'percent' : discountType,
@@ -757,6 +765,42 @@ function PublicSellContent() {
               />
               {t.sell.deliveryAvailable}
             </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
+                <input
+                  type="checkbox"
+                  checked={hasWarranty}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setHasWarranty(checked);
+                    if (!checked) setWarrantyDays('');
+                  }}
+                  className="h-4 w-4 rounded accent-brand-primary"
+                />
+                {lang === 'bn' ? 'ওয়ারেন্টি আছে' : 'Has Warranty'}
+              </label>
+
+              {hasWarranty && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id="sell-warranty-days"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    required
+                    placeholder="180"
+                    value={warrantyDays}
+                    onChange={(e) => setWarrantyDays(e.target.value)}
+                    aria-label={lang === 'bn' ? 'ওয়ারেন্টি (দিন)' : 'Warranty (days)'}
+                    className="min-h-[36px] w-24 rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
+                  />
+                  <span className="text-xs font-medium text-ink-secondary">
+                    {lang === 'bn' ? 'দিন' : 'days'}
+                  </span>
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Section 3: Product Images */}

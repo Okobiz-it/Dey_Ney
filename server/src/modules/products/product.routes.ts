@@ -69,6 +69,8 @@ const productBaseSchema = z.object({
   seoTitle: z.string().max(160).optional(),
   seoDescription: z.string().max(320).optional(),
   deliveryAvailable: z.boolean().default(true),
+  hasWarranty: z.boolean().default(false),
+  warrantyDays: z.number().int().min(1).max(3650).nullable().optional(),
   locationDivision: z.string().max(80).optional(),
   locationDistrict: z.string().max(80).optional(),
   streetAddress: z.string().max(300).optional(),
@@ -105,6 +107,8 @@ const publicSubmitSchema = z.object({
   description: z.string().min(10).max(10000),
   images: z.array(productImageSchema).min(1, 'At least one product photo is required').max(3, 'Maximum 3 photos allowed'),
   deliveryAvailable: z.boolean().default(true),
+  hasWarranty: z.boolean().default(false),
+  warrantyDays: z.number().int().min(1).max(3650).nullable().optional(),
   locationDivision: z.string().min(2).max(80).optional(),
   locationDistrict: z.string().min(2).max(80).default('Dhaka'),
   streetAddress: z.string().max(300).optional(),
@@ -625,6 +629,8 @@ router.post(
       availability: body.availability || 'in_stock',
       inventoryQuantity: body.inventoryQuantity ?? 1,
       deliveryAvailable: body.deliveryAvailable,
+      hasWarranty: Boolean(body.hasWarranty),
+      warrantyDays: body.hasWarranty ? body.warrantyDays ?? null : null,
       locationDivision: sanitizePlainText(
         body.locationDivision || getDivisionForDistrict(body.locationDistrict),
         80
@@ -798,6 +804,8 @@ router.post(
       seoTitle: body.seoTitle ? sanitizePlainText(body.seoTitle, 160) : undefined,
       seoDescription: body.seoDescription ? sanitizePlainText(body.seoDescription, 320) : undefined,
       deliveryAvailable: body.deliveryAvailable,
+      hasWarranty: Boolean(body.hasWarranty),
+      warrantyDays: body.hasWarranty ? body.warrantyDays ?? null : null,
       locationDistrict: body.locationDistrict || vendor?.district || 'Dhaka',
       status: initialStatus,
     });
@@ -933,6 +941,13 @@ router.patch(
     if (body.seoTitle !== undefined) product.seoTitle = sanitizePlainText(body.seoTitle, 160);
     if (body.seoDescription !== undefined) product.seoDescription = sanitizePlainText(body.seoDescription, 320);
     if (body.deliveryAvailable !== undefined) product.deliveryAvailable = body.deliveryAvailable;
+    if (body.hasWarranty !== undefined) {
+      product.hasWarranty = Boolean(body.hasWarranty);
+      if (!product.hasWarranty) product.warrantyDays = null;
+    }
+    if (body.warrantyDays !== undefined) {
+      product.warrantyDays = product.hasWarranty ? body.warrantyDays : null;
+    }
     if (body.locationDivision !== undefined) product.locationDivision = sanitizePlainText(body.locationDivision, 80);
     if (body.locationDistrict !== undefined) product.locationDistrict = sanitizePlainText(body.locationDistrict, 80);
     if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
@@ -1158,6 +1173,8 @@ router.post(
       seoTitle: body.seoTitle ? sanitizePlainText(body.seoTitle, 160) : undefined,
       seoDescription: body.seoDescription ? sanitizePlainText(body.seoDescription, 320) : undefined,
       deliveryAvailable: body.deliveryAvailable,
+      hasWarranty: Boolean(body.hasWarranty),
+      warrantyDays: body.hasWarranty ? body.warrantyDays ?? null : null,
       locationDivision: sanitizePlainText(
         body.locationDivision || getDivisionForDistrict(body.locationDistrict),
         80
@@ -1247,6 +1264,13 @@ router.patch(
     if (body.isFeatured !== undefined) product.isFeatured = body.isFeatured;
     if (body.isPromoted !== undefined) product.isPromoted = body.isPromoted;
     if (body.deliveryAvailable !== undefined) product.deliveryAvailable = body.deliveryAvailable;
+    if (body.hasWarranty !== undefined) {
+      product.hasWarranty = Boolean(body.hasWarranty);
+      if (!product.hasWarranty) product.warrantyDays = null;
+    }
+    if (body.warrantyDays !== undefined) {
+      product.warrantyDays = product.hasWarranty ? body.warrantyDays : null;
+    }
     if (body.locationDivision !== undefined) product.locationDivision = sanitizePlainText(body.locationDivision, 80);
     if (body.locationDistrict !== undefined) product.locationDistrict = sanitizePlainText(body.locationDistrict, 80);
     if (body.streetAddress !== undefined) product.streetAddress = sanitizePlainText(body.streetAddress, 300);
