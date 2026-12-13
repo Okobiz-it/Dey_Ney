@@ -2,19 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import {
-  AlertCircle,
-  Check,
-  CheckCheck,
-  Clock,
-  MessageSquare,
-  PhoneCall,
-  RefreshCw,
-  Send,
-  Wifi,
-  WifiOff,
-  X,
-} from 'lucide-react';
 import { apiFetch, getStoredVisitorToken, SOCKET_BASE_URL } from '@/lib/api';
 import {
   getLocalConversations,
@@ -27,51 +14,15 @@ import {
   saveLocalMessages,
 } from '@/lib/chatDb';
 import { useMarketplaceUi } from './Providers';
-import { useLanguage } from '@/lib/i18n';
-
-const CHAT_DOODLE_SVG = encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140" fill="none">
-    <path d="M18 24h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H26l-6 5v-5h-2a4 4 0 0 1-4-4V28a4 4 0 0 1 4-4Z" stroke="#212529" stroke-opacity="0.06" stroke-width="1.4"/>
-    <path d="M96 20h14l2 14H94l2-14Zm3 0a4 4 0 0 1 8 0" stroke="#495057" stroke-opacity="0.08" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M30 88l8-8 9 9-8 8-9-9Z" stroke="#212529" stroke-opacity="0.055" stroke-width="1.4" stroke-linejoin="round"/>
-    <circle cx="35" cy="87" r="1.4" fill="#212529" fill-opacity="0.07"/>
-    <path d="M94 82h20a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-3v5l-6-5H94a4 4 0 0 1-4-4V86a4 4 0 0 1 4-4Z" stroke="#212529" stroke-opacity="0.06" stroke-width="1.4"/>
-    <path d="M68 54l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7L68 54Z" stroke="#495057" stroke-opacity="0.08" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M18 118c4-4 10-4 14 0m90-54c3-3 7-3 10 0" stroke="#212529" stroke-opacity="0.055" stroke-width="1.4" stroke-linecap="round"/>
-  </svg>`
-);
-
-const CHAT_DOODLE_BG_STYLE: React.CSSProperties = {
-  backgroundColor: '#E9ECEF',
-  backgroundImage: `url("data:image/svg+xml,${CHAT_DOODLE_SVG}")`,
-  backgroundRepeat: 'repeat',
-  backgroundSize: '140px 140px',
-};
-
-const startInFlight = new Map<
-  string,
-  Promise<{ data: { conversation: LocalChatConversation; vendorOnline: boolean } }>
->();
-
-function startConversationDeduped(productId: string) {
-  const existing = startInFlight.get(productId);
-  if (existing) return existing;
-  const promise = apiFetch<{
-    conversation: LocalChatConversation;
-    vendorOnline: boolean;
-  }>('/conversations/start', {
-    method: 'POST',
-    body: JSON.stringify({ productId }),
-  }).finally(() => {
-    startInFlight.delete(productId);
-  });
-  startInFlight.set(productId, promise);
-  return promise;
-}
+import { LiveChatBody } from './chat/LiveChatBody';
+import {
+  LiveChatComposer,
+  LiveChatHeader,
+  startConversationDeduped,
+} from './chat/LiveChatChrome';
 
 export function LiveChatWidget() {
   const { isChatOpen, closeChat, activeChatProduct } = useMarketplaceUi();
-  const { t } = useLanguage();
   const socketRef = useRef<Socket | null>(null);
   const selectedConvIdRef = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -476,255 +427,57 @@ export function LiveChatWidget() {
   }
 
   const currentConv = conversations.find((c) => c._id === selectedConvId);
-  const sellerLabel = t.chat.title;
 
   return (
     <aside
       aria-label="Live vendor chat"
       className="fixed bottom-0 right-0 z-50 flex h-[min(86vh,40rem)] w-full flex-col overflow-hidden rounded border border-border bg-surface shadow-2xl sm:bottom-5 sm:right-5 sm:w-[27rem]"
     >
-      {/* Header */}
-      <div className="hero-canvas flex items-center justify-between px-4 py-3 text-[#F8F9FA]">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 shrink-0 text-[#CED4DA]" aria-hidden="true" />
-            <h2 className="truncate text-sm font-bold">{sellerLabel}</h2>
-          </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#CED4DA]">
-            <span className="inline-flex items-center gap-1">
-              {connected ? (
-                <Wifi className="h-3 w-3 text-[#F8F9FA]" aria-hidden="true" />
-              ) : (
-                <WifiOff className="h-3 w-3" aria-hidden="true" />
-              )}
-              {vendorOnline ? t.chat.adminOnline : t.chat.adminOffline}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[#ADB5BD]">
-              <Clock className="h-3 w-3" aria-hidden="true" />
-              {t.chat.autoClear}
-            </span>
-          </div>
-        </div>
+      <LiveChatHeader connected={connected} vendorOnline={vendorOnline} onClose={closeChat} />
 
-        <button
-          type="button"
-          onClick={closeChat}
-          aria-label="Close live chat"
-          className="rounded p-1.5 text-[#CED4DA] transition-colors hover:bg-white/15 hover:text-white"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
+      <LiveChatBody
+        selectedConvId={selectedConvId}
+        vendorOnline={vendorOnline}
+        offlineSent={offlineSent}
+        showCallbackForm={showCallbackForm}
+        setShowCallbackForm={setShowCallbackForm}
+        offlineName={offlineName}
+        setOfflineName={setOfflineName}
+        offlinePhone={offlinePhone}
+        setOfflinePhone={setOfflinePhone}
+        submitOfflineFallback={submitOfflineFallback}
+        loading={loading}
+        messages={messages}
+        activeProductTitle={activeChatProduct?.title}
+        currentConv={currentConv}
+        vendorTyping={vendorTyping}
+        errorMsg={errorMsg}
+        endRef={endRef}
+        onRetryMessage={(body, id) => void sendMessage(body, id)}
+      />
 
-      {/* Offline non-blocking notice */}
-      {selectedConvId && !vendorOnline && (
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-warm px-3.5 py-2 text-[11px] text-ink-primary">
-          <span>{t.chat.offlineNotice}</span>
-          {!offlineSent && (
-            <button
-              type="button"
-              onClick={() => setShowCallbackForm((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#ADB5BD] bg-surface px-2 py-0.5 font-semibold text-ink-primary hover:bg-background"
-            >
-              <PhoneCall className="h-3 w-3" aria-hidden="true" />
-              {showCallbackForm ? t.chat.hide : t.chat.callback}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Optional Callback Form */}
-      {selectedConvId && showCallbackForm && !offlineSent && (
-        <form
-          onSubmit={submitOfflineFallback}
-          className="space-y-2 border-b border-border bg-surface-warm p-3 text-xs"
-        >
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              required
-              placeholder={t.chat.yourName}
-              value={offlineName}
-              onChange={(e) => setOfflineName(e.target.value)}
-              className="rounded border border-border bg-surface px-2.5 py-1.5 text-xs"
-            />
-            <input
-              type="tel"
-              required
-              placeholder="017XXXXXXXX"
-              value={offlinePhone}
-              onChange={(e) => setOfflinePhone(e.target.value)}
-              className="rounded border border-border bg-surface px-2.5 py-1.5 text-xs"
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full rounded bg-accent px-3 py-1.5 font-semibold text-white hover:opacity-95"
-          >
-            {t.chat.requestCallbackBtn}
-          </button>
-        </form>
-      )}
-
-      {offlineSent && (
-        <div className="border-b border-border bg-surface-warm px-3.5 py-2 text-xs font-medium text-ink-primary">
-          {t.chat.callbackSaved}
-        </div>
-      )}
-
-      {/* Messages Area with subtle WhatsApp-style SVG doodle background */}
-      <div
-        style={CHAT_DOODLE_BG_STYLE}
-        className="flex-1 space-y-2.5 overflow-y-auto px-4 pt-4 pb-5 text-sm"
-      >
-        {loading && messages.length === 0 ? (
-          <p className="rounded border border-border bg-surface/90 py-8 text-center text-xs text-ink-secondary">
-            {t.chat.loadingConv}
-          </p>
-        ) : !selectedConvId ? (
-          <div className="rounded border border-border bg-surface p-6 text-center text-xs text-ink-secondary shadow-sm">
-            {t.chat.clickChatHint}
-          </div>
-        ) : (
-          <>
-            {(activeChatProduct?.title || currentConv?.productTitleSnapshot) && (
-              <div className="rounded border border-border bg-surface px-3 py-2 text-xs text-ink-secondary shadow-sm">
-                {t.chat.currentProduct}{' '}
-                <strong className="text-ink-primary">
-                  {activeChatProduct?.title || currentConv?.productTitleSnapshot}
-                </strong>
-              </div>
-            )}
-
-            {messages.length === 0 && (
-              <p className="rounded border border-border bg-surface px-3 py-5 text-center text-xs text-ink-secondary shadow-sm">
-                {t.chat.sayHello}
-              </p>
-            )}
-
-            {messages.map((m) => {
-              const isVisitor = m.senderType === 'visitor';
-              return (
-                <div
-                  key={m.clientMessageId}
-                  className={`flex flex-col ${isVisitor ? 'items-end' : 'items-start'}`}
-                >
-                  <div
-                    className={`max-w-[82%] rounded px-3.5 py-2 text-sm shadow-sm ${
-                      isVisitor
-                        ? 'bg-brand-primary text-white'
-                        : 'border border-border bg-surface text-ink-primary'
-                    }`}
-                  >
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                  </div>
-                  <div className="mt-1 flex items-center gap-1 text-[10px] text-ink-secondary">
-                    <span>
-                      {new Date(m.createdAt).toLocaleTimeString('en-BD', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                    {isVisitor && m.deliveryState === 'sending' && <span>{t.chat.sending}</span>}
-                    {isVisitor && m.deliveryState !== 'sending' && m.deliveryState !== 'failed' && (
-                      m.readAt ? (
-                        <CheckCheck
-                          className="h-3.5 w-3.5 text-brand-primary"
-                          aria-label="Seen"
-                        />
-                      ) : (
-                        <Check
-                          className="h-3.5 w-3.5 text-ink-secondary"
-                          aria-label="Sent"
-                        />
-                      )
-                    )}
-                    {isVisitor && m.deliveryState === 'failed' && (
-                      <button
-                        type="button"
-                        onClick={() => sendMessage(m.body, m.clientMessageId)}
-                        className="inline-flex items-center gap-1 text-danger underline"
-                      >
-                        <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                        {t.chat.retry}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-
-            {vendorTyping && (
-              <div className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-3 py-1.5 text-xs italic text-ink-secondary shadow-sm">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-primary" />
-                {t.chat.typing}
-              </div>
-            )}
-            <div ref={endRef} />
-          </>
-        )}
-
-        {errorMsg && (
-          <div className="flex items-center gap-1.5 rounded bg-rose-50 p-2.5 text-xs text-rose-800">
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Composer */}
       {selectedConvId && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void sendMessage();
-          }}
-          className="flex items-center gap-2 border-t border-border bg-surface p-3"
-        >
-          <label htmlFor="live-chat-input" className="visually-hidden">
-            Type your message
-          </label>
-          <input
-            id="live-chat-input"
-            type="text"
-            value={draft}
-            onChange={(e) => {
-              const val = e.target.value;
-              setDraft(val);
-              if (val.trim().length > 0) {
-                if (!isTypingRef.current && socketRef.current?.connected) {
-                  socketRef.current.emit('typing:start', { conversationId: selectedConvId });
-                  isTypingRef.current = true;
-                }
-                if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-                typingTimeoutRef.current = setTimeout(() => {
-                  emitTypingStop(selectedConvId);
-                }, 2500);
-              } else {
+        <LiveChatComposer
+          draft={draft}
+          vendorOnline={vendorOnline}
+          onDraftChange={(val) => {
+            setDraft(val);
+            if (val.trim().length > 0) {
+              if (!isTypingRef.current && socketRef.current?.connected) {
+                socketRef.current.emit('typing:start', { conversationId: selectedConvId });
+                isTypingRef.current = true;
+              }
+              if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+              typingTimeoutRef.current = setTimeout(() => {
                 emitTypingStop(selectedConvId);
-              }
-            }}
-            onBlur={() => emitTypingStop(selectedConvId)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.shiftKey) {
-                e.preventDefault();
-                void sendMessage();
-              }
-            }}
-            placeholder={
-              vendorOnline ? t.chat.placeholderOnline : t.chat.placeholderOffline
+              }, 2500);
+            } else {
+              emitTypingStop(selectedConvId);
             }
-            className="min-h-[40px] flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={!draft.trim()}
-            aria-label="Send message"
-            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded bg-brand-primary text-white transition-colors hover:bg-brand-secondary disabled:opacity-40"
-          >
-            <Send className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </form>
+          }}
+          onBlur={() => emitTypingStop(selectedConvId)}
+          onSubmit={() => void sendMessage()}
+        />
       )}
     </aside>
   );

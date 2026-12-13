@@ -101,10 +101,3 @@ export function isSafeUrl(url: string): boolean {
     return false;
   }
 }
-
-export const BD_DISTRICTS = [
-  'Dhaka', 'Chattogram', 'Gazipur', 'Narayanganj', 'Sylhet', 'Rajshahi',
-  'Khulna', 'Barishal', 'Rangpur', 'Mymensingh', 'Cumilla', 'Bogura',
-  'Jashore', 'Cox\'s Bazar', 'Tangail', 'Narsingdi', 'Brahmanbaria', 'Dinajpur',
-  'Feni', 'Noakhali', 'Kushtia', 'Pabna', 'Faridpur', 'Savhar',
-] as const;

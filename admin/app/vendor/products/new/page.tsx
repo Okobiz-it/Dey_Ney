@@ -1,5 +1,3 @@
-'use client';
-
 import { PortalShell } from '@/components/PortalShell';
 import { ProductForm } from '@/components/ProductForm';
 

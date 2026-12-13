@@ -3,45 +3,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { getDivisionForDistrict, portalFetch } from '@/lib/api';
 import {
-  AlertTriangle,
-  FileText,
-  Globe,
-  GripVertical,
-  ImagePlus,
-  Layers,
-  Loader2,
-  Plus,
-  RotateCcw,
-  Save,
-  Search,
-  Tag,
-  Trash2,
-  Truck,
-  X,
-} from 'lucide-react';
-import { BD_DIVISION_NAMES, BD_DIVISIONS, getDivisionForDistrict, portalFetch, resolveAssetUrl } from '@/lib/api';
-import { ScrollableSelect } from './ScrollableSelect';
-
-interface CategoryOption {
-  _id: string;
-  name: string;
-  parentId?: string | null;
-  attributeSchema?: string[];
-}
-
-interface UploadedImage {
-  url: string;
-  key?: string;
-  alt?: string;
-  isMain: boolean;
-  variants?: { thumb?: string; medium?: string };
-}
-
-interface ProductFormProps {
-  mode: 'vendor_create' | 'vendor_edit' | 'admin_create' | 'admin_edit';
-  initialProduct?: any;
-}
+  CategoryOption,
+  ProductFormDraftModals,
+  ProductFormProps,
+  UploadedImage,
+} from './product-form/ProductFormDraftModals';
+import { ProductFormMainSections } from './product-form/ProductFormMainSections';
+import { ProductFormSidebarCards } from './product-form/ProductFormSidebarCards';
+import {
+  buildProductPayload,
+  ProductDraftData,
+  readDraftFromStorage,
+  removeDraftFromStorage,
+  saveDraftToStorage,
+  saveProductByMode,
+  uploadProductImages,
+} from './product-form/productFormHelpers';
 
 export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const router = useRouter();
@@ -139,64 +118,20 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const [dragOverImgIdx, setDragOverImgIdx] = useState<number | null>(null);
   const unsavedImageKeysRef = useRef<Set<string>>(new Set());
 
-  const currentDraftData = useMemo(
+  const currentDraftData: ProductDraftData = useMemo(
     () => ({
-      title,
-      titleBn,
-      shortDescription,
-      description,
-      categoryId,
-      subcategoryId,
-      childCategoryId,
-      price,
-      priceOnRequest,
-      discountType,
-      discountValue,
-      availability,
-      inventoryQuantity,
-      locationDivision,
-      locationDistrict,
-      streetAddress,
-      condition,
-      listingType,
-      deliveryAvailable,
-      hasWarranty,
-      warrantyDays,
-      isFeatured,
-      keywordsText,
-      seoTitle,
-      seoDescription,
-      specs,
-      images,
+      title, titleBn, shortDescription, description, categoryId, subcategoryId, childCategoryId,
+      price, priceOnRequest, discountType, discountValue, availability, inventoryQuantity,
+      locationDivision, locationDistrict, streetAddress, condition, listingType,
+      deliveryAvailable, hasWarranty, warrantyDays, isFeatured, keywordsText,
+      seoTitle, seoDescription, specs, images,
     }),
     [
-      title,
-      titleBn,
-      shortDescription,
-      description,
-      categoryId,
-      subcategoryId,
-      childCategoryId,
-      price,
-      priceOnRequest,
-      discountType,
-      discountValue,
-      availability,
-      inventoryQuantity,
-      locationDivision,
-      locationDistrict,
-      streetAddress,
-      condition,
-      listingType,
-      deliveryAvailable,
-      hasWarranty,
-      warrantyDays,
-      isFeatured,
-      keywordsText,
-      seoTitle,
-      seoDescription,
-      specs,
-      images,
+      title, titleBn, shortDescription, description, categoryId, subcategoryId, childCategoryId,
+      price, priceOnRequest, discountType, discountValue, availability, inventoryQuantity,
+      locationDivision, locationDistrict, streetAddress, condition, listingType,
+      deliveryAvailable, hasWarranty, warrantyDays, isFeatured, keywordsText,
+      seoTitle, seoDescription, specs, images,
     ]
   );
 
@@ -231,29 +166,14 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   }, [currentDraftJson, readyForDirty]);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(draftStorageKey);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (parsed?.data) {
-        setRestorableDraft(parsed);
-      }
-    } catch {
-      // Ignore invalid localStorage draft
-    }
+    const parsed = readDraftFromStorage(draftStorageKey);
+    if (parsed) setRestorableDraft(parsed);
   }, [draftStorageKey]);
 
   useEffect(() => {
     if (!isDirty) return;
     const timer = setTimeout(() => {
-      try {
-        window.localStorage.setItem(
-          draftStorageKey,
-          JSON.stringify({ savedAt: Date.now(), data: currentDraftData })
-        );
-      } catch {
-        // Ignore storage quota errors
-      }
+      saveDraftToStorage(draftStorageKey, currentDraftData);
     }, 350);
     return () => clearTimeout(timer);
   }, [isDirty, draftStorageKey, currentDraftData]);
@@ -283,11 +203,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   }, [isDirty]);
 
   const clearLocalDraft = () => {
-    try {
-      window.localStorage.removeItem(draftStorageKey);
-    } catch {
-      // Ignore storage errors
-    }
+    removeDraftFromStorage(draftStorageKey);
     setRestorableDraft(null);
   };
 
@@ -330,7 +246,6 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const subCats = allCats.filter((c) => String(c.parentId) === String(categoryId));
   const childCats = allCats.filter((c) => String(c.parentId) === String(subcategoryId));
 
-  // If editing a product whose subcategoryId is a Level 3 Child Category, resolve its Level 2 Subcategory
   useEffect(() => {
     const rawSubId = initialProduct?.subcategoryId?._id || initialProduct?.subcategoryId;
     if (!rawSubId || allCats.length === 0) return;
@@ -341,7 +256,6 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     }
   }, [initialProduct, allCats, categoryId]);
 
-  // Auto-load saved Admin Default Location when creating a new official product
   useEffect(() => {
     if (mode !== 'admin_create') return;
     let cancelled = false;
@@ -366,20 +280,11 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     if (!fileList || fileList.length === 0) return;
     setUploading(true);
     setErrorMsg(null);
-
     try {
-      const formData = new FormData();
-      const remaining = Math.max(1, 3 - images.length);
-      Array.from(fileList)
-        .slice(0, remaining)
-        .forEach((f) => formData.append('images', f));
-      const res = await portalFetch<{ key: string; url: string; variants?: any }[]>(
-        '/uploads/images',
-        { method: 'POST', body: formData }
-      );
+      const uploaded = await uploadProductImages(fileList, images.length);
       setImages((prev) => {
         const hasMain = prev.some((i) => i.isMain);
-        const added = res.data.map((u, idx) => {
+        const added = uploaded.map((u, idx) => {
           const trackKey = u.key || u.url;
           if (trackKey) unsavedImageKeysRef.current.add(trackKey);
           return {
@@ -411,108 +316,22 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     setErrorMsg(null);
     setSuccessMsg(null);
     setSaving(true);
-
-    const specRecord: Record<string, string> = {};
-    for (const row of specs) {
-      if (row.key.trim() && row.value.trim()) {
-        specRecord[row.key.trim()] = row.value.trim();
-      }
-    }
-
-    const effectiveListingType: 'sell' | 'donate' =
-      listingType === 'donate' || (!priceOnRequest && price !== '' && Number(price) === 0)
-        ? 'donate'
-        : 'sell';
-
-    const payload = {
-      title,
-      titleBn: titleBn || undefined,
-      shortDescription: shortDescription.trim(),
-      description,
-      categoryId,
-      subcategoryId:
-        childCategoryId && childCategoryId !== '__others__'
-          ? childCategoryId
-          : subcategoryId && subcategoryId !== '__others__'
-          ? subcategoryId
-          : null,
-      condition,
-      listingType: effectiveListingType,
-      priceType: effectiveListingType === 'donate' ? 'fixed' : priceOnRequest ? 'on_request' : 'fixed',
-      price: effectiveListingType === 'donate' ? 0 : priceOnRequest ? null : Number(price),
-      discountType: effectiveListingType === 'donate' ? 'percent' : discountType,
-      discountValue:
-        effectiveListingType === 'donate' || priceOnRequest || !discountValue
-          ? 0
-          : Math.max(0, Number(discountValue)),
-      discountPercent:
-        effectiveListingType === 'donate' || priceOnRequest || !discountValue
-          ? 0
-          : discountType === 'percent'
-          ? Math.min(99, Math.max(0, Number(discountValue)))
-          : Number(price) > 0
-          ? Math.min(99, Math.round((Math.max(0, Number(discountValue)) / Number(price)) * 100))
-          : 0,
-      availability,
-      inventoryQuantity: inventoryQuantity !== '' ? Number(inventoryQuantity) : null,
-      locationDivision,
-      locationDistrict,
-      streetAddress: streetAddress || undefined,
-      deliveryAvailable,
-      hasWarranty,
-      warrantyDays: hasWarranty && warrantyDays ? Math.max(1, Math.round(Number(warrantyDays))) : null,
-      searchKeywords: keywordsText
-        .split(',')
-        .map((k: string) => k.trim())
-        .filter(Boolean),
-      seoTitle: seoTitle || undefined,
-      seoDescription: seoDescription || undefined,
-      specifications: specRecord,
-      images,
-      ...(isAdmin
-        ? { publishNow: submitAction === 'publish', isFeatured }
-        : { submitForReview: submitAction === 'review' }),
-    };
+    const payload = buildProductPayload(currentDraftData, isAdmin, submitAction);
 
     try {
-      if (mode === 'vendor_create') {
-        await portalFetch('/products/vendor', { method: 'POST', body: JSON.stringify(payload) });
-        unsavedImageKeysRef.current.clear();
-        clearLocalDraft();
-        userTouchedRef.current = false;
-        baselineJsonRef.current = currentDraftJson;
-        router.push(redirectAfter && redirectAfter !== '__back__' ? redirectAfter : '/vendor/products');
-      } else if (mode === 'vendor_edit') {
-        const res = await portalFetch(`/products/vendor/${initialProduct._id}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        });
-        unsavedImageKeysRef.current.clear();
-        clearLocalDraft();
-        userTouchedRef.current = false;
-        baselineJsonRef.current = currentDraftJson;
-        if (redirectAfter === '__back__') router.back();
-        else if (redirectAfter) router.push(redirectAfter);
-        else setSuccessMsg(res.message);
-      } else if (mode === 'admin_create') {
-        await portalFetch('/products/admin', { method: 'POST', body: JSON.stringify(payload) });
-        unsavedImageKeysRef.current.clear();
-        clearLocalDraft();
-        userTouchedRef.current = false;
-        baselineJsonRef.current = currentDraftJson;
-        router.push(redirectAfter && redirectAfter !== '__back__' ? redirectAfter : '/admin/products');
+      const result = await saveProductByMode(mode, payload, initialProduct?._id);
+      unsavedImageKeysRef.current.clear();
+      clearLocalDraft();
+      userTouchedRef.current = false;
+      baselineJsonRef.current = currentDraftJson;
+      if (result.defaultRedirect) {
+        router.push(redirectAfter && redirectAfter !== '__back__' ? redirectAfter : result.defaultRedirect);
+      } else if (redirectAfter === '__back__') {
+        router.back();
+      } else if (redirectAfter) {
+        router.push(redirectAfter);
       } else {
-        await portalFetch(`/products/admin/${initialProduct._id}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        });
-        unsavedImageKeysRef.current.clear();
-        clearLocalDraft();
-        userTouchedRef.current = false;
-        baselineJsonRef.current = currentDraftJson;
-        if (redirectAfter === '__back__') router.back();
-        else if (redirectAfter) router.push(redirectAfter);
-        else setSuccessMsg('Product updated successfully.');
+        setSuccessMsg(result.message);
       }
       setShowExitPopup(false);
     } catch (err) {
@@ -520,6 +339,13 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const navigatePendingTarget = () => {
+    const target = pendingNavTarget;
+    setPendingNavTarget(null);
+    if (target === '__back__') router.back();
+    else if (target) router.push(target);
   };
 
   return (
@@ -540,907 +366,128 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       }}
       className="space-y-6"
     >
-      {/* Top-Layer Unsaved Changes Modal */}
-      {showExitPopup && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="unsaved-draft-popup-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setShowExitPopup(false);
-              setPendingNavTarget(null);
-            }
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-        >
-          <div className="w-full max-w-md rounded border border-border bg-surface p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-amber-200 bg-amber-50 text-amber-600">
-                  <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <h2 id="unsaved-draft-popup-title" className="text-base font-bold text-ink-primary">
-                    Unsaved Changes
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                    You have unsaved edits on this product. Would you like to save them as a draft before leaving or discard your changes?
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowExitPopup(false);
-                  setPendingNavTarget(null);
-                }}
-                aria-label="Close popup"
-                className="rounded p-1.5 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-              <button
-                type="button"
-                onClick={() => {
-                  clearLocalDraft();
-                  userTouchedRef.current = false;
-                  baselineJsonRef.current = currentDraftJson;
-                  setShowExitPopup(false);
-                  const target = pendingNavTarget;
-                  setPendingNavTarget(null);
-                  if (target === '__back__') router.back();
-                  else if (target) router.push(target);
-                }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-danger hover:bg-rose-600 hover:text-white"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Discard Draft
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowExitPopup(false);
-                  setPendingNavTarget(null);
-                }}
-                className="inline-flex min-h-[38px] items-center rounded border border-border bg-background px-3.5 text-xs font-semibold text-ink-primary hover:bg-surface-warm"
-              >
-                Keep Editing
-              </button>
-              <button
-                type="button"
-                disabled={saving || uploading}
-                onClick={() => {
-                  // Persist unsaved changes safely as a local draft without mutating live products
-                  // or triggering validation errors on partially filled forms.
-                  try {
-                    window.localStorage.setItem(
-                      draftStorageKey,
-                      JSON.stringify({ savedAt: Date.now(), data: currentDraftData })
-                    );
-                  } catch {
-                    // Ignore storage quota errors
-                  }
-                  userTouchedRef.current = false;
-                  baselineJsonRef.current = currentDraftJson;
-                  setShowExitPopup(false);
-                  const target = pendingNavTarget;
-                  setPendingNavTarget(null);
-                  if (target === '__back__') router.back();
-                  else if (target) router.push(target);
-                }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded bg-brand-primary px-4 text-xs font-semibold text-white hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                Save Draft &amp; Exit
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Top Saved Local Draft Recovery Banner */}
-      {restorableDraft && !showExitPopup && (
-        <div
-          role="status"
-          className="sticky top-3 z-40 flex flex-wrap items-center justify-between gap-3 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 shadow-md"
-        >
-          <div className="flex items-center gap-2.5">
-            <RotateCcw className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-            <div>
-              <p className="font-bold">Unsaved draft available</p>
-              <p className="text-[11px] text-amber-800">
-                You made edits earlier without saving ({new Date(restorableDraft.savedAt).toLocaleTimeString()}).
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={clearLocalDraft}
-              className="rounded border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
-            >
-              Discard Draft
-            </button>
-            <button
-              type="button"
-              onClick={applyRestoredDraft}
-              className="rounded bg-brand-primary px-3 py-1.5 font-semibold text-white hover:bg-brand-secondary"
-            >
-              Restore Draft
-            </button>
-          </div>
-        </div>
-      )}
-
-      {initialProduct?.status === 'rejected' && initialProduct.rejectionReason && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 shadow-sm">
-          <strong>Moderation Rejection Reason:</strong> {initialProduct.rejectionReason}
-        </div>
-      )}
-
-      {initialProduct?.hasPendingRevision && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 shadow-sm">
-          A revision of this approved listing is currently awaiting administrator re-approval. Your
-          previously approved version remains live on the marketplace until reviewed.
-        </div>
-      )}
-
-      {errorMsg && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 shadow-sm">
-          {errorMsg}
-        </div>
-      )}
-      {successMsg && (
-        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 shadow-sm">
-          {successMsg}
-        </div>
-      )}
+      <ProductFormDraftModals
+        showExitPopup={showExitPopup}
+        restorableDraft={restorableDraft}
+        initialProduct={initialProduct}
+        errorMsg={errorMsg}
+        successMsg={successMsg}
+        saving={saving}
+        uploading={uploading}
+        onCloseExit={() => {
+          setShowExitPopup(false);
+          setPendingNavTarget(null);
+        }}
+        onDiscardExit={() => {
+          clearLocalDraft();
+          userTouchedRef.current = false;
+          baselineJsonRef.current = currentDraftJson;
+          setShowExitPopup(false);
+          navigatePendingTarget();
+        }}
+        onSaveDraftAndExit={() => {
+          saveDraftToStorage(draftStorageKey, currentDraftData);
+          userTouchedRef.current = false;
+          baselineJsonRef.current = currentDraftJson;
+          setShowExitPopup(false);
+          navigatePendingTarget();
+        }}
+        onClearLocalDraft={clearLocalDraft}
+        onApplyRestoredDraft={applyRestoredDraft}
+      />
 
       <div className="grid gap-6 xl:grid-cols-12">
-        {/* Left Main Content (8/12) */}
-        <div className="space-y-6 xl:col-span-8">
-          {/* Basic Details Card */}
-          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <div className="mb-5 flex items-center gap-2 border-b border-border pb-3">
-              <FileText className="h-4 w-4 text-brand-primary" />
-              <h2 className="text-sm font-bold text-ink-primary">Basic Product Information</h2>
-            </div>
+        <ProductFormMainSections
+          initialProduct={initialProduct}
+          title={title}
+          setTitle={setTitle}
+          titleBn={titleBn}
+          setTitleBn={setTitleBn}
+          shortDescription={shortDescription}
+          setShortDescription={setShortDescription}
+          description={description}
+          setDescription={setDescription}
+          allCats={allCats}
+          parentCats={parentCats}
+          subCats={subCats}
+          childCats={childCats}
+          categoryId={categoryId}
+          setCategoryId={setCategoryId}
+          subcategoryId={subcategoryId}
+          setSubcategoryId={setSubcategoryId}
+          childCategoryId={childCategoryId}
+          setChildCategoryId={setChildCategoryId}
+          locationDivision={locationDivision}
+          setLocationDivision={setLocationDivision}
+          locationDistrict={locationDistrict}
+          setLocationDistrict={setLocationDistrict}
+          streetAddress={streetAddress}
+          setStreetAddress={setStreetAddress}
+          condition={condition}
+          setCondition={setCondition}
+          listingType={listingType}
+          setListingType={setListingType}
+          setPrice={setPrice}
+          setDiscountValue={setDiscountValue}
+          specs={specs}
+          setSpecs={setSpecs}
+          keywordsText={keywordsText}
+          setKeywordsText={setKeywordsText}
+          seoTitle={seoTitle}
+          setSeoTitle={setSeoTitle}
+          seoDescription={seoDescription}
+          setSeoDescription={setSeoDescription}
+        />
 
-            <div className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label htmlFor="prod-title" className="block text-xs font-semibold text-ink-primary">
-                    Product Title *
-                  </label>
-                  <input
-                    id="prod-title"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="prod-title-bn" className="block text-xs font-semibold text-ink-primary">
-                    Bangla Title (Optional)
-                  </label>
-                  <input
-                    id="prod-title-bn"
-                    value={titleBn}
-                    onChange={(e) => setTitleBn(e.target.value)}
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="prod-short" className="block text-xs font-semibold text-ink-primary">
-                  Short Summary (Optional)
-                </label>
-                <input
-                  id="prod-short"
-                  maxLength={400}
-                  value={shortDescription}
-                  onChange={(e) => setShortDescription(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3.5 text-sm focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="prod-desc" className="block text-xs font-semibold text-ink-primary">
-                  Detailed Description * (min 20 chars)
-                </label>
-                <textarea
-                  id="prod-desc"
-                  required
-                  minLength={20}
-                  rows={6}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-border bg-background p-3.5 text-sm leading-relaxed focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Category & Location Card */}
-          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <div className="mb-5 flex items-center gap-2 border-b border-border pb-3">
-              <Layers className="h-4 w-4 text-brand-primary" />
-              <h2 className="text-sm font-bold text-ink-primary">Category &amp; Regional Placement</h2>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3">
-              <div>
-                <label htmlFor="prod-cat" className="block text-xs font-semibold text-ink-primary">
-                  Category *
-                </label>
-                <ScrollableSelect
-                  id="prod-cat"
-                  required
-                  value={categoryId}
-                  onValueChange={(val) => {
-                    setCategoryId(val);
-                    setSubcategoryId('');
-                    setChildCategoryId('');
-                    if (!initialProduct && val) {
-                      const cat = allCats.find((c) => c._id === val);
-                      if (cat?.attributeSchema?.length && specs.every((s) => !s.key.trim() && !s.value.trim())) {
-                        setSpecs(cat.attributeSchema.map((k) => ({ key: k, value: '' })));
-                      }
-                    }
-                  }}
-                  placeholder="Select category"
-                  options={[
-                    { value: '', label: 'Select category' },
-                    ...parentCats.map((c) => ({ value: c._id, label: c.name })),
-                  ]}
-                  className="mt-1.5"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="prod-subcat" className="block text-xs font-semibold text-ink-primary">
-                  Subcategory
-                </label>
-                <ScrollableSelect
-                  id="prod-subcat"
-                  value={subcategoryId}
-                  onValueChange={(val) => {
-                    setSubcategoryId(val);
-                    setChildCategoryId('');
-                  }}
-                  options={[
-                    { value: '', label: 'None' },
-                    ...subCats.map((c) => ({ value: c._id, label: c.name })),
-                    { value: '__others__', label: 'Others' },
-                  ]}
-                  className="mt-1.5"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="prod-childcat" className="block text-xs font-semibold text-ink-primary">
-                  Child Category
-                </label>
-                <ScrollableSelect
-                  id="prod-childcat"
-                  disabled={!subcategoryId || subcategoryId === '__others__'}
-                  value={childCategoryId}
-                  onValueChange={(val) => setChildCategoryId(val)}
-                  options={[
-                    { value: '', label: 'None' },
-                    ...childCats.map((c) => ({ value: c._id, label: c.name })),
-                    { value: '__others__', label: 'Others' },
-                  ]}
-                  className="mt-1.5"
-                />
-              </div>
-            </div>
-
-            <div className="mt-4 grid gap-4 md:grid-cols-3">
-              <div>
-                <label htmlFor="prod-division" className="block text-xs font-semibold text-ink-primary">
-                  Division *
-                </label>
-                <ScrollableSelect
-                  id="prod-division"
-                  value={locationDivision}
-                  onValueChange={(nextDiv) => {
-                    setLocationDivision(nextDiv);
-                    const firstDist = (BD_DIVISIONS[nextDiv] || ['Dhaka'])[0];
-                    setLocationDistrict(firstDist);
-                  }}
-                  options={BD_DIVISION_NAMES.map((div) => ({ value: div, label: div }))}
-                  className="mt-1.5"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="prod-district" className="block text-xs font-semibold text-ink-primary">
-                  District *
-                </label>
-                <ScrollableSelect
-                  id="prod-district"
-                  value={locationDistrict}
-                  onValueChange={(val) => setLocationDistrict(val)}
-                  options={(BD_DIVISIONS[locationDivision] || BD_DIVISIONS.Dhaka).map((d) => ({
-                    value: d,
-                    label: d,
-                  }))}
-                  className="mt-1.5"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="prod-street" className="block text-xs font-semibold text-ink-primary">
-                  Street Address
-                </label>
-                <input
-                  id="prod-street"
-                  placeholder="House, Road, Area"
-                  value={streetAddress}
-                  onChange={(e) => setStreetAddress(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <div>
-                <label htmlFor="prod-condition" className="block text-xs font-semibold text-ink-primary">
-                  Product Condition
-                </label>
-                <ScrollableSelect
-                  id="prod-condition"
-                  value={condition}
-                  onValueChange={(val) => setCondition(val as any)}
-                  className="mt-1.5"
-                  buttonClassName="min-h-[42px] bg-background"
-                  options={[
-                    { value: 'new', label: 'Brand New' },
-                    { value: 'like_new', label: 'Used – Like New' },
-                    { value: 'good', label: 'Used – Good' },
-                    { value: 'fair', label: 'Used – Fair' },
-                    { value: 'used', label: 'Used' },
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="prod-listingtype" className="block text-xs font-semibold text-ink-primary">
-                  Listing Type
-                </label>
-                <ScrollableSelect
-                  id="prod-listingtype"
-                  value={listingType}
-                  onValueChange={(val) => {
-                    const nextVal = val as 'sell' | 'donate';
-                    setListingType(nextVal);
-                    if (nextVal === 'donate') {
-                      setPrice('0');
-                      setDiscountValue('');
-                    }
-                  }}
-                  className="mt-1.5"
-                  buttonClassName="min-h-[42px] bg-background"
-                  options={[
-                    { value: 'sell', label: 'Sell Product' },
-                    { value: 'donate', label: 'Give for Free (Donate)' },
-                  ]}
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Specifications Card */}
-          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2">
-                <Tag className="h-4 w-4 text-brand-primary" />
-                <h2 className="text-sm font-bold text-ink-primary">Specifications &amp; Attributes</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSpecs((prev) => [...prev, { key: '', value: '' }])}
-                className="inline-flex items-center gap-1 rounded-lg border border-brand-primary/30 bg-brand-primary/5 px-3 py-1.5 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add Attribute
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              {specs.map((row, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-2.5">
-                  <input
-                    type="text"
-                    placeholder="Attribute (e.g. Material)"
-                    value={row.key}
-                    onChange={(e) =>
-                      setSpecs((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
-                      )
-                    }
-                    className="col-span-5 min-h-[40px] rounded-lg border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Value (e.g. Half-Silk Cotton)"
-                    value={row.value}
-                    onChange={(e) =>
-                      setSpecs((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
-                      )
-                    }
-                    className="col-span-6 min-h-[40px] rounded-lg border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Remove specification"
-                    onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
-                    className="col-span-1 flex items-center justify-center rounded-lg border border-border text-danger hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* SEO & Discovery Card */}
-          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2 border-b border-border pb-3">
-              <Search className="h-4 w-4 text-brand-primary" />
-              <h2 className="text-sm font-bold text-ink-primary">Search &amp; SEO Metadata</h2>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3">
-              <div>
-                <label htmlFor="prod-kw" className="block text-xs font-semibold text-ink-primary">
-                  Search Keywords (comma separated)
-                </label>
-                <input
-                  id="prod-kw"
-                  value={keywordsText}
-                  onChange={(e) => setKeywordsText(e.target.value)}
-                  placeholder="jamdani, saree, handloom"
-                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="prod-seotitle" className="block text-xs font-semibold text-ink-primary">
-                  SEO Title (Optional)
-                </label>
-                <input
-                  id="prod-seotitle"
-                  value={seoTitle}
-                  onChange={(e) => setSeoTitle(e.target.value)}
-                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="prod-seodesc" className="block text-xs font-semibold text-ink-primary">
-                  SEO Description (Optional)
-                </label>
-                <input
-                  id="prod-seodesc"
-                  value={seoDescription}
-                  onChange={(e) => setSeoDescription(e.target.value)}
-                  className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-            </div>
-          </section>
-        </div>
-
-        {/* Right Sidebar (4/12) */}
-        <div className="space-y-6 xl:col-span-4">
-          {/* Pricing & Inventory Card */}
-          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2 border-b border-border pb-3">
-              <Globe className="h-4 w-4 text-brand-primary" />
-              <h2 className="text-sm font-bold text-ink-primary">Pricing &amp; Inventory</h2>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-              <div>
-                <label htmlFor="prod-price" className="block text-xs font-semibold text-ink-primary">
-                  Price (BDT ৳)
-                </label>
-                <input
-                  id="prod-price"
-                  type={priceOnRequest && listingType !== 'donate' ? 'text' : 'number'}
-                  min={0}
-                  disabled={listingType === 'donate' || priceOnRequest}
-                  required={listingType !== 'donate' && !priceOnRequest}
-                  value={
-                    listingType === 'donate'
-                      ? '0'
-                      : priceOnRequest
-                      ? 'Price on request'
-                      : price
-                  }
-                  onChange={(e) => setPrice(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60 focus:border-brand-primary focus:outline-none"
-                />
-                {listingType !== 'donate' && !priceOnRequest && price !== '' && Number(price) === 0 && (
-                  <p className="mt-1 text-[11px] text-ink-secondary">
-                    Price 0 will be listed as Give for free (donate).
-                  </p>
-                )}
-                {listingType !== 'donate' && (
-                  <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
-                    <input
-                      type="checkbox"
-                      checked={priceOnRequest}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setPriceOnRequest(checked);
-                        if (checked) setDiscountValue('');
-                      }}
-                      className="h-4 w-4 rounded accent-brand-primary"
-                    />
-                    Price on request
-                  </label>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="prod-discount" className="block text-xs font-semibold text-ink-primary">
-                  Discount (Optional)
-                </label>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <input
-                    id="prod-discount"
-                    type="number"
-                    min={0}
-                    max={discountType === 'percent' ? 99 : undefined}
-                    placeholder={discountType === 'percent' ? 'e.g. 15' : 'e.g. 200'}
-                    disabled={listingType === 'donate' || priceOnRequest}
-                    value={listingType === 'donate' || priceOnRequest ? '' : discountValue}
-                    onChange={(e) => setDiscountValue(e.target.value)}
-                    className="min-h-[42px] w-full flex-1 rounded-lg border border-border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50 focus:border-brand-primary focus:outline-none"
-                  />
-                  <ScrollableSelect
-                    ariaLabel="Discount type"
-                    value={discountType}
-                    onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
-                    disabled={listingType === 'donate' || priceOnRequest}
-                    className="w-36 shrink-0"
-                    buttonClassName="min-h-[42px] bg-background text-xs font-semibold"
-                    options={[
-                      { value: 'percent', label: '% Percent' },
-                      { value: 'fixed', label: '৳ Fixed Taka' },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="prod-avail" className="block text-xs font-semibold text-ink-primary">
-                  Availability
-                </label>
-                <ScrollableSelect
-                  id="prod-avail"
-                  value={availability}
-                  onValueChange={setAvailability}
-                  className="mt-1.5"
-                  buttonClassName="min-h-[42px] bg-background"
-                  options={[
-                    { value: 'in_stock', label: 'In Stock' },
-                    { value: 'made_to_order', label: 'Made to Order' },
-                    { value: 'out_of_stock', label: 'Out of Stock' },
-                    { value: 'discontinued', label: 'Discontinued' },
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="prod-qty" className="block text-xs font-semibold text-ink-primary">
-                  Stock Qty (Optional)
-                </label>
-                <input
-                  id="prod-qty"
-                  type="number"
-                  min={0}
-                  value={inventoryQuantity}
-                  onChange={(e) => setInventoryQuantity(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Product Media Card */}
-          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-ink-primary">Product Images</h2>
-                <p className="text-[11px] text-ink-secondary">
-                  JPEG, PNG, or WebP up to 5MB (max 3 &middot; 4:3 ratio)
-                </p>
-              </div>
-              <span className="rounded bg-surface-warm px-2 py-0.5 text-[11px] font-bold text-ink-secondary">
-                {images.length}/3
-              </span>
-            </div>
-
-            {images.length > 0 && (
-              <div className="mb-3 space-y-2">
-                {images.length > 1 && (
-                  <p className="text-[11px] font-medium text-ink-secondary">
-                    Drag images to reorder how they appear on the product page.
-                  </p>
-                )}
-                <div className="grid grid-cols-3 gap-2.5">
-                  {images.map((img, idx) => (
-                    <div
-                      key={`${img.url}-${idx}`}
-                      draggable
-                      onDragStart={(e) => {
-                        setDraggedImgIdx(idx);
-                        e.dataTransfer.effectAllowed = 'move';
-                      }}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = 'move';
-                        if (dragOverImgIdx !== idx) setDragOverImgIdx(idx);
-                      }}
-                      onDragLeave={() => {
-                        if (dragOverImgIdx === idx) setDragOverImgIdx(null);
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (draggedImgIdx === null || draggedImgIdx === idx) {
-                          setDraggedImgIdx(null);
-                          setDragOverImgIdx(null);
-                          return;
-                        }
-                        userTouchedRef.current = true;
-                        setImages((prev) => {
-                          const next = [...prev];
-                          const [moved] = next.splice(draggedImgIdx, 1);
-                          next.splice(idx, 0, moved);
-                          return next;
-                        });
-                        setDraggedImgIdx(null);
-                        setDragOverImgIdx(null);
-                      }}
-                      onDragEnd={() => {
-                        setDraggedImgIdx(null);
-                        setDragOverImgIdx(null);
-                      }}
-                      className={`relative cursor-grab overflow-hidden rounded-lg border bg-background p-1.5 transition-all active:cursor-grabbing ${
-                        dragOverImgIdx === idx && draggedImgIdx !== idx
-                          ? 'border-brand-primary ring-2 ring-brand-primary/30'
-                          : draggedImgIdx === idx
-                          ? 'border-brand-primary opacity-50'
-                          : 'border-border'
-                      }`}
-                    >
-                      <span
-                        title="Drag to reorder"
-                        className="absolute left-2.5 top-2.5 z-10 rounded bg-black/55 p-0.5 text-white backdrop-blur-sm"
-                      >
-                        <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
-                      <img
-                        src={resolveAssetUrl(img.variants?.thumb || img.url)}
-                        alt={img.alt || 'Upload preview'}
-                        draggable={false}
-                        className="aspect-square w-full rounded object-cover"
-                      />
-                      <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setImages((prev) =>
-                              prev.map((item, i) => ({ ...item, isMain: i === idx }))
-                            )
-                          }
-                          className={`rounded px-1.5 py-0.5 font-semibold ${
-                            img.isMain
-                              ? 'bg-brand-primary text-white'
-                              : 'bg-surface-warm text-ink-secondary hover:text-ink-primary'
-                          }`}
-                        >
-                          {img.isMain ? 'Main' : 'Set Main'}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Remove image"
-                          onClick={() => {
-                            const target = images[idx];
-                            setImages((prev) => {
-                              const next = prev.filter((_, i) => i !== idx);
-                              if (next.length > 0 && !next.some((item) => item.isMain)) {
-                                next[0] = { ...next[0], isMain: true };
-                              }
-                              return next;
-                            });
-                            // Only immediately delete newly uploaded unsaved images; persisted images
-                            // are removed by the server PATCH handler after save succeeds so canceling
-                            // or discarding never destroys live storefront photos.
-                            const deleteKey = target?.key || target?.url;
-                            if (deleteKey && unsavedImageKeysRef.current.has(deleteKey)) {
-                              unsavedImageKeysRef.current.delete(deleteKey);
-                              void portalFetch('/uploads/images', {
-                                method: 'DELETE',
-                                body: JSON.stringify({ key: deleteKey }),
-                              }).catch(() => undefined);
-                            }
-                          }}
-                          className="rounded p-1 text-danger hover:bg-rose-50"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {images.length < 3 && (
-              <label
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (!uploading && e.dataTransfer.files?.length) {
-                    void uploadImageFiles(e.dataTransfer.files);
-                  }
-                }}
-                className={`group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[#CBD5E1] bg-background px-4 text-center transition-colors hover:border-brand-primary hover:bg-surface-warm/70 ${
-                  images.length === 0 ? 'py-9' : 'py-5'
-                }`}
-              >
-                {uploading ? (
-                  <Loader2 className="h-8 w-8 animate-spin text-brand-primary" aria-hidden="true" />
-                ) : (
-                  <ImagePlus
-                    className="h-8 w-8 text-brand-primary transition-transform group-hover:scale-105"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="text-xs font-bold text-ink-primary">
-                  {uploading ? 'Uploading...' : 'Click to upload image'}
-                </span>
-                <span className="text-[11px] text-ink-secondary">
-                  Drag &amp; drop or click to browse ({3 - images.length} remaining)
-                </span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  disabled={uploading || images.length >= 3}
-                  onChange={handleImageUpload}
-                  className="hidden"
-                />
-              </label>
-            )}
-          </section>
-
-          {/* Publishing & Visibility Card */}
-          <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2 border-b border-border pb-3">
-              <Truck className="h-4 w-4 text-brand-primary" />
-              <h2 className="text-sm font-bold text-ink-primary">Visibility &amp; Actions</h2>
-            </div>
-
-            <div className="space-y-3 text-sm">
-              <label className="flex items-center gap-2.5 rounded-lg border border-border bg-background px-3.5 py-2.5">
-                <input
-                  type="checkbox"
-                  checked={deliveryAvailable}
-                  onChange={(e) => setDeliveryAvailable(e.target.checked)}
-                  className="h-4 w-4 accent-brand-primary"
-                />
-                <span className="text-xs font-medium text-ink-primary">
-                  Courier / Delivery Eligible
-                </span>
-              </label>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3.5 py-2.5">
-                <label className="inline-flex cursor-pointer items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={hasWarranty}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setHasWarranty(checked);
-                      if (!checked) setWarrantyDays('');
-                    }}
-                    className="h-4 w-4 accent-brand-primary"
-                  />
-                  <span className="text-xs font-medium text-ink-primary">Has Warranty</span>
-                </label>
-
-                {hasWarranty && (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      min={1}
-                      max={3650}
-                      required
-                      placeholder="180"
-                      value={warrantyDays}
-                      onChange={(e) => setWarrantyDays(e.target.value)}
-                      aria-label="Warranty days"
-                      className="min-h-[32px] w-20 rounded border border-border bg-surface px-2 text-xs focus:border-brand-primary focus:outline-none"
-                    />
-                    <span className="text-xs text-ink-secondary">days</span>
-                  </div>
-                )}
-              </div>
-
-              {isAdmin && (
-                <label className="flex items-center gap-2.5 rounded-lg border border-border bg-background px-3.5 py-2.5">
-                  <input
-                    type="checkbox"
-                    checked={isFeatured}
-                    onChange={(e) => setIsFeatured(e.target.checked)}
-                    className="h-4 w-4 accent-brand-primary"
-                  />
-                  <span className="text-xs font-medium text-ink-primary">
-                    Feature on Homepage
-                  </span>
-                </label>
-              )}
-            </div>
-
-            <div className="mt-5 flex flex-col gap-2.5 border-t border-border pt-4">
-              <button
-                type="submit"
-                disabled={!canPrimarySave}
-                className="min-h-[42px] w-full rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {uploading
-                  ? 'Uploading image...'
-                  : saving
-                  ? 'Saving...'
-                  : isAdmin
-                  ? mode === 'admin_create'
-                    ? 'Publish Official Product'
-                    : 'Save Changes'
-                  : initialProduct?.status === 'approved'
-                  ? 'Submit Revision for Re-Approval'
-                  : 'Submit for Admin Approval'}
-              </button>
-
-              {!isAdmin && (
-                <button
-                  type="button"
-                  disabled={!canSaveDraft}
-                  onClick={() => void submitForm('draft')}
-                  className="min-h-[40px] w-full rounded-lg border border-border bg-surface-warm px-4 text-sm font-medium text-ink-primary hover:border-brand-primary disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Save Draft
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (isDirty) {
-                    setPendingNavTarget('__back__');
-                    setShowExitPopup(true);
-                  } else {
-                    router.back();
-                  }
-                }}
-                className="min-h-[40px] w-full rounded-lg border border-border bg-background px-4 text-sm font-medium text-ink-secondary hover:bg-surface-warm"
-              >
-                Back
-              </button>
-            </div>
-          </section>
-        </div>
+        <ProductFormSidebarCards
+          mode={mode}
+          isAdmin={isAdmin}
+          initialProduct={initialProduct}
+          listingType={listingType}
+          price={price}
+          setPrice={setPrice}
+          priceOnRequest={priceOnRequest}
+          setPriceOnRequest={setPriceOnRequest}
+          discountType={discountType}
+          setDiscountType={setDiscountType}
+          discountValue={discountValue}
+          setDiscountValue={setDiscountValue}
+          availability={availability}
+          setAvailability={setAvailability}
+          inventoryQuantity={inventoryQuantity}
+          setInventoryQuantity={setInventoryQuantity}
+          images={images}
+          setImages={setImages}
+          uploading={uploading}
+          draggedImgIdx={draggedImgIdx}
+          setDraggedImgIdx={setDraggedImgIdx}
+          dragOverImgIdx={dragOverImgIdx}
+          setDragOverImgIdx={setDragOverImgIdx}
+          userTouchedRef={userTouchedRef}
+          unsavedImageKeysRef={unsavedImageKeysRef}
+          uploadImageFiles={uploadImageFiles}
+          handleImageUpload={handleImageUpload}
+          deliveryAvailable={deliveryAvailable}
+          setDeliveryAvailable={setDeliveryAvailable}
+          hasWarranty={hasWarranty}
+          setHasWarranty={setHasWarranty}
+          warrantyDays={warrantyDays}
+          setWarrantyDays={setWarrantyDays}
+          isFeatured={isFeatured}
+          setIsFeatured={setIsFeatured}
+          saving={saving}
+          canPrimarySave={canPrimarySave}
+          canSaveDraft={canSaveDraft}
+          onSaveDraft={() => void submitForm('draft')}
+          onBack={() => {
+            if (isDirty) {
+              setPendingNavTarget('__back__');
+              setShowExitPopup(true);
+            } else {
+              router.back();
+            }
+          }}
+        />
       </div>
     </form>
   );

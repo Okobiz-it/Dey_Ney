@@ -1,0 +1,402 @@
+'use client';
+
+import { GripVertical, ImagePlus, Loader2, Trash2 } from 'lucide-react';
+import { API_BASE_URL, resolveAssetUrl } from '@/lib/api';
+import { useLanguage } from '@/lib/i18n';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
+import { ProductImageItem } from '@/types/marketplace';
+
+export function SellSidebarSection(props: {
+  listingType: 'sell' | 'donate';
+  setListingType: (v: 'sell' | 'donate') => void;
+  price: string;
+  setPrice: (v: string) => void;
+  priceOnRequest: boolean;
+  setPriceOnRequest: (v: boolean) => void;
+  discountType: 'percent' | 'fixed';
+  setDiscountType: (v: 'percent' | 'fixed') => void;
+  discountValue: string;
+  setDiscountValue: (v: string) => void;
+  deliveryAvailable: boolean;
+  setDeliveryAvailable: (v: boolean) => void;
+  hasWarranty: boolean;
+  setHasWarranty: (v: boolean) => void;
+  warrantyDays: string;
+  setWarrantyDays: (v: string) => void;
+  images: ProductImageItem[];
+  setImages: React.Dispatch<React.SetStateAction<ProductImageItem[]>>;
+  draggedImgIdx: number | null;
+  setDraggedImgIdx: (v: number | null) => void;
+  dragOverImgIdx: number | null;
+  setDragOverImgIdx: (v: number | null) => void;
+  uploading: boolean;
+  handleImageUpload: (files: FileList | null) => Promise<void>;
+  submitting: boolean;
+  deviceLimitReached: boolean;
+}) {
+  const {
+    listingType,
+    setListingType,
+    price,
+    setPrice,
+    priceOnRequest,
+    setPriceOnRequest,
+    discountType,
+    setDiscountType,
+    discountValue,
+    setDiscountValue,
+    deliveryAvailable,
+    setDeliveryAvailable,
+    hasWarranty,
+    setHasWarranty,
+    warrantyDays,
+    setWarrantyDays,
+    images,
+    setImages,
+    draggedImgIdx,
+    setDraggedImgIdx,
+    dragOverImgIdx,
+    setDragOverImgIdx,
+    uploading,
+    handleImageUpload,
+    submitting,
+    deviceLimitReached,
+  } = props;
+  const { lang, t } = useLanguage();
+
+  return (
+        <div className="space-y-6 lg:col-span-4">
+          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+            <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
+              {t.sell.pricingHeading}
+            </h2>
+
+            <div>
+              <label htmlFor="sell-type" className="block text-xs font-semibold text-ink-primary">
+                {t.sell.listingType}
+              </label>
+              <ScrollableSelect
+                id="sell-type"
+                value={listingType}
+                onValueChange={(val) => {
+                  const nextVal = val as 'sell' | 'donate';
+                  setListingType(nextVal);
+                  if (nextVal === 'donate') {
+                    setPrice('0');
+                    setPriceOnRequest(false);
+                    setDiscountValue('');
+                  }
+                }}
+                className="mt-1"
+                buttonClassName="min-h-[40px] bg-background text-sm"
+                options={[
+                  { value: 'sell', label: t.sell.sellOpt },
+                  { value: 'donate', label: t.sell.donateOpt },
+                ]}
+              />
+            </div>
+
+            {listingType !== 'donate' && (
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="sell-price" className="block text-xs font-semibold text-ink-primary">
+                    {t.sell.priceBdt}
+                  </label>
+                  <input
+                    id="sell-price"
+                    type={priceOnRequest ? 'text' : 'number'}
+                    min={0}
+                    disabled={priceOnRequest}
+                    required={!priceOnRequest}
+                    placeholder="4500"
+                    value={priceOnRequest ? (lang === 'bn' ? 'আলোচনা সাপেক্ষে' : 'Price on request') : price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60 focus:border-brand-primary focus:outline-none"
+                  />
+                  {!priceOnRequest && price !== '' && Number(price) === 0 && (
+                    <p className="mt-1 text-[11px] font-medium text-ink-secondary">
+                      {lang === 'bn'
+                        ? 'দাম ০ দিলে এটি "ফ্রি দিন (ডোনেট)" হিসেবে প্রকাশিত হবে।'
+                        : 'Setting price to 0 will list this product as Give for free (Donate).'}
+                    </p>
+                  )}
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
+                    <input
+                      type="checkbox"
+                      checked={priceOnRequest}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setPriceOnRequest(checked);
+                        if (checked) {
+                          setDiscountValue('');
+                        }
+                      }}
+                      className="h-4 w-4 rounded accent-brand-primary"
+                    />
+                    {lang === 'bn' ? 'দাম আলোচনা সাপেক্ষে' : 'Price on request'}
+                  </label>
+                </div>
+                {!priceOnRequest && (
+                  <div>
+                    <label htmlFor="sell-discount" className="block text-xs font-semibold text-ink-primary">
+                      {lang === 'bn' ? 'ডিসকাউন্ট (ঐচ্ছিক)' : 'Discount (Optional)'}
+                    </label>
+                    <div className="mt-1 flex items-center gap-2">
+                      <input
+                        id="sell-discount"
+                        type="number"
+                        min={0}
+                        max={discountType === 'percent' ? 99 : undefined}
+                        placeholder={discountType === 'percent' ? '15' : '200'}
+                        value={discountValue}
+                        onChange={(e) => setDiscountValue(e.target.value)}
+                        className="min-h-[40px] w-full flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                      />
+                      <ScrollableSelect
+                        ariaLabel="Discount type"
+                        value={discountType}
+                        onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
+                        className="w-32 shrink-0"
+                        buttonClassName="min-h-[40px] bg-background text-xs font-semibold"
+                        options={[
+                          { value: 'percent', label: lang === 'bn' ? '% শতাংশ' : '% Percent' },
+                          { value: 'fixed', label: lang === 'bn' ? '৳ টাকা' : '৳ Fixed Taka' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
+              <input
+                type="checkbox"
+                checked={deliveryAvailable}
+                onChange={(e) => setDeliveryAvailable(e.target.checked)}
+                className="h-4 w-4 rounded accent-brand-primary"
+              />
+              {t.sell.deliveryAvailable}
+            </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-primary">
+                <input
+                  type="checkbox"
+                  checked={hasWarranty}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setHasWarranty(checked);
+                    if (!checked) setWarrantyDays('');
+                  }}
+                  className="h-4 w-4 rounded accent-brand-primary"
+                />
+                {lang === 'bn' ? 'ওয়ারেন্টি আছে' : 'Has Warranty'}
+              </label>
+
+              {hasWarranty && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id="sell-warranty-days"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    required
+                    placeholder="180"
+                    value={warrantyDays}
+                    onChange={(e) => setWarrantyDays(e.target.value)}
+                    aria-label={lang === 'bn' ? 'ওয়ারেন্টি (দিন)' : 'Warranty (days)'}
+                    className="min-h-[36px] w-24 rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
+                  />
+                  <span className="text-xs font-medium text-ink-secondary">
+                    {lang === 'bn' ? 'দিন' : 'days'}
+                  </span>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Section 3: Product Images */}
+          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-2.5">
+              <h2 className="text-sm font-bold text-ink-primary">{t.sell.step3}</h2>
+              <span className="text-xs font-semibold text-ink-secondary">{images.length}/3</span>
+            </div>
+
+            {images.length > 0 && (
+              <div className="space-y-2">
+                {images.length > 1 && (
+                  <p className="text-[11px] font-medium text-ink-secondary">
+                    {lang === 'bn'
+                      ? 'ছবি টেনে প্রদর্শনের ক্রম পরিবর্তন করুন'
+                      : 'Drag images to reorder how they appear on the product page.'}
+                  </p>
+                )}
+                <div className="grid grid-cols-3 gap-2.5">
+                  {images.map((img, i) => (
+                    <div
+                      key={`${img.url}-${i}`}
+                      draggable
+                      onDragStart={(e) => {
+                        setDraggedImgIdx(i);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverImgIdx !== i) setDragOverImgIdx(i);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverImgIdx === i) setDragOverImgIdx(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (draggedImgIdx === null || draggedImgIdx === i) {
+                          setDraggedImgIdx(null);
+                          setDragOverImgIdx(null);
+                          return;
+                        }
+                        setImages((prev) => {
+                          const next = [...prev];
+                          const [moved] = next.splice(draggedImgIdx, 1);
+                          next.splice(i, 0, moved);
+                          return next;
+                        });
+                        setDraggedImgIdx(null);
+                        setDragOverImgIdx(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedImgIdx(null);
+                        setDragOverImgIdx(null);
+                      }}
+                      className={`relative cursor-grab overflow-hidden rounded border bg-background p-1.5 transition-all active:cursor-grabbing ${
+                        dragOverImgIdx === i && draggedImgIdx !== i
+                          ? 'border-brand-primary ring-2 ring-brand-primary/30'
+                          : draggedImgIdx === i
+                          ? 'border-brand-primary opacity-50'
+                          : 'border-border'
+                      }`}
+                    >
+                      <span
+                        title={lang === 'bn' ? 'ক্রম বদলাতে টানুন' : 'Drag to reorder'}
+                        className="absolute left-2.5 top-2.5 z-10 rounded bg-black/55 p-0.5 text-white backdrop-blur-sm"
+                      >
+                        <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <img
+                        src={resolveAssetUrl(img.variants?.thumb || img.url)}
+                        alt={`Upload ${i + 1}`}
+                        draggable={false}
+                        className="aspect-square w-full rounded object-cover"
+                      />
+                      <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setImages((prev) =>
+                              prev.map((item, idx) => ({ ...item, isMain: idx === i }))
+                            )
+                          }
+                          className={`rounded px-1.5 py-0.5 font-semibold ${
+                            img.isMain
+                              ? 'bg-brand-primary text-white'
+                              : 'bg-surface-warm text-ink-secondary hover:text-ink-primary'
+                          }`}
+                        >
+                          {img.isMain
+                            ? lang === 'bn'
+                              ? 'প্রধান'
+                              : 'Main'
+                            : lang === 'bn'
+                            ? 'প্রধান করুন'
+                            : 'Set Main'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const removed = images[i];
+                            setImages((prev) => {
+                              const next = prev.filter((_, idx) => idx !== i);
+                              if (next.length > 0 && !next.some((item) => item.isMain)) {
+                                next[0] = { ...next[0], isMain: true };
+                              }
+                              return next;
+                            });
+                            const deleteKey = removed?.key || removed?.url;
+                            if (deleteKey) {
+                              void fetch(`${API_BASE_URL}/uploads/public-images`, {
+                                method: 'DELETE',
+                                credentials: 'include',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ key: deleteKey }),
+                              }).catch(() => undefined);
+                            }
+                          }}
+                          aria-label="Remove image"
+                          className="rounded p-1 text-danger hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {images.length < 3 && (
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!uploading && e.dataTransfer.files?.length) {
+                    void handleImageUpload(e.dataTransfer.files);
+                  }
+                }}
+                className={`group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-[#ADB5BD] bg-background px-4 text-center transition-colors hover:border-brand-primary hover:bg-surface-warm/70 ${
+                  images.length === 0 ? 'py-9' : 'py-5'
+                }`}
+              >
+                {uploading ? (
+                  <Loader2 className="h-8 w-8 animate-spin text-brand-primary" aria-hidden="true" />
+                ) : (
+                  <ImagePlus
+                    className="h-8 w-8 text-brand-primary transition-transform group-hover:scale-105"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="text-xs font-bold text-ink-primary">
+                  {uploading
+                    ? t.sell.uploading
+                    : lang === 'bn'
+                    ? 'ছবি আপলোড করতে ক্লিক করুন'
+                    : 'Click to upload image'}
+                </span>
+                <span className="text-[11px] text-ink-secondary">{t.sell.photoHint}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={uploading || images.length >= 3}
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    void handleImageUpload(files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting || uploading || deviceLimitReached}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-brand-primary px-6 text-sm font-bold text-white shadow hover:bg-brand-secondary disabled:opacity-50"
+            >
+              {submitting ? t.sell.submitting : t.sell.submitBtn}
+            </button>
+          </section>
+        </div>
+  );
+}

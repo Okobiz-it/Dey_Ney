@@ -6,9 +6,6 @@ export const SOCKET_BASE_URL =
 
 export const SERVER_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
 
-export const ADMIN_PORTAL_URL =
-  process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001';
-
 export function resolveAssetUrl(pathOrUrl?: string | null): string {
   if (!pathOrUrl) return '/images/product-placeholder.svg';
   if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://') || pathOrUrl.startsWith('/images/')) {
@@ -63,22 +60,6 @@ export function getDiscountedPrice(
   return { hasDiscount: false, finalPrice: price, originalPrice: null, badgeLabel: '' };
 }
 
-export function getAvailabilityLabel(
-  status: string,
-  lang: 'bn' | 'en' = 'en'
-): { label: string; tone: 'success' | 'warning' | 'danger' } {
-  switch (status) {
-    case 'in_stock':
-      return { label: lang === 'bn' ? 'স্টকে আছে' : 'In Stock', tone: 'success' };
-    case 'made_to_order':
-      return { label: lang === 'bn' ? 'অর্ডার দিলে তৈরি' : 'Made to Order', tone: 'warning' };
-    case 'out_of_stock':
-      return { label: lang === 'bn' ? 'স্টক শেষ' : 'Out of Stock', tone: 'danger' };
-    default:
-      return { label: lang === 'bn' ? 'পাওয়া যাচ্ছে না' : 'Unavailable', tone: 'danger' };
-  }
-}
-
 export const BD_DIVISIONS: Record<string, string[]> = {
   Dhaka: [
     'Dhaka', 'Faridpur', 'Gazipur', 'Gopalganj', 'Kishoreganj', 'Madaripur',
@@ -101,17 +82,6 @@ export const BD_DIVISIONS: Record<string, string[]> = {
 };
 
 export const BD_DIVISION_NAMES = Object.keys(BD_DIVISIONS);
-
-export function getDivisionForDistrict(district?: string | null): string {
-  if (!district) return 'Dhaka';
-  const normalized = district.trim().toLowerCase();
-  for (const [division, districts] of Object.entries(BD_DIVISIONS)) {
-    if (districts.some((d) => d.toLowerCase() === normalized)) return division;
-  }
-  return 'Dhaka';
-}
-
-export const BD_DISTRICTS = Object.values(BD_DIVISIONS).flat().sort();
 
 export interface ApiEnvelope<T> {
   success: boolean;

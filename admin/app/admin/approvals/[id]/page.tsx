@@ -1,14 +1,15 @@
-'use client';
-
-import { useParams } from 'next/navigation';
 import { AdminProductDetailView } from '@/components/AdminProductDetailView';
 
-export default function AdminApprovalDetailPage() {
-  const params = useParams<{ id: string }>();
+export default async function AdminApprovalDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
 
   return (
     <AdminProductDetailView
-      productId={params?.id || ''}
+      productId={id}
       mode="approval"
       backHref="/admin/approvals"
       backLabel="Back to Queue"
