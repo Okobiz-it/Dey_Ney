@@ -270,6 +270,7 @@ async function performLogin(
 
   return {
     accessToken,
+    refreshToken,
     user: {
       id: user._id,
       email: user.email,
@@ -325,7 +326,9 @@ router.post(
   '/refresh',
   authRateLimiter,
   asyncHandler(async (req, res) => {
-    const token = req.cookies?.bh_refresh_token as string | undefined;
+    const bodyToken = (req.body as { refreshToken?: string } | undefined)?.refreshToken;
+    const headerToken = req.headers['x-refresh-token'] as string | undefined;
+    const token = (req.cookies?.bh_refresh_token as string | undefined) || bodyToken || headerToken;
     if (!token) {
       throw new AppError(401, 'Refresh token missing', 'UNAUTHORIZED');
     }
@@ -369,17 +372,18 @@ router.post(
     });
 
     setAuthCookies(res, accessToken, newRefresh);
-    return sendSuccess(res, { accessToken }, 'Session refreshed');
+    return sendSuccess(res, { accessToken, refreshToken: newRefresh }, 'Session refreshed');
   })
 );
 
 router.post(
   '/logout',
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const cookieToken = req.cookies?.bh_refresh_token as string | undefined;
-    if (cookieToken) {
+    const bodyToken = (req.body as { refreshToken?: string } | undefined)?.refreshToken;
+    const refreshToken = (req.cookies?.bh_refresh_token as string | undefined) || bodyToken;
+    if (refreshToken) {
       try {
-        const decoded = verifyRefreshToken(cookieToken);
+        const decoded = verifyRefreshToken(refreshToken);
         await UserModel.updateOne({ _id: decoded.sub }, { $inc: { tokenVersion: 1 } });
       } catch {
         // Ignore expired token during logout

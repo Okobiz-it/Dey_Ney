@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { portalFetch } from '@/lib/api';
+import { portalFetch, storePortalTokens } from '@/lib/api';
 import { usePortalAuth } from '@/components/Providers';
 import { PortalAuthArtwork, PortalLogoMark } from '@/components/PortalArt';
 
@@ -22,10 +22,11 @@ export default function VendorLoginPage() {
     setError(null);
     setBusy(true);
     try {
-      await portalFetch('/auth/vendor/login', {
+      const res = await portalFetch<{ accessToken?: string; refreshToken?: string }>('/auth/vendor/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
+      storePortalTokens(res.data?.accessToken, res.data?.refreshToken);
       await refreshSession();
       router.push('/vendor/dashboard');
     } catch (err) {

@@ -5,7 +5,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
 import { BellRing, Flag, MessageSquare, MessagesSquare, X } from 'lucide-react';
-import { API_BASE_URL, portalFetch, SOCKET_BASE_URL } from '@/lib/api';
+import {
+  getStoredAccessToken,
+  portalFetch,
+  refreshPortalSession,
+  SOCKET_BASE_URL,
+} from '@/lib/api';
 
 interface LiveToast {
   id: string;
@@ -163,7 +168,10 @@ export function AdminRealtimeNotifier() {
 
     const socket = io(SOCKET_BASE_URL, {
       withCredentials: true,
-      auth: { clientType: 'portal' },
+      auth: {
+        clientType: 'portal',
+        token: getStoredAccessToken() || undefined,
+      },
       transports: ['websocket', 'polling'],
       reconnection: true,
     });
@@ -177,11 +185,12 @@ export function AdminRealtimeNotifier() {
       if (refreshAttemptedRef.current) return;
       refreshAttemptedRef.current = true;
       try {
-        const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
-          method: 'POST',
-          credentials: 'include',
-        });
-        if (res.ok && socketRef.current) {
+        const refreshed = await refreshPortalSession();
+        if (refreshed && socketRef.current) {
+          socketRef.current.auth = {
+            clientType: 'portal',
+            token: getStoredAccessToken() || undefined,
+          };
           socketRef.current.connect();
         }
       } catch {

@@ -89,6 +89,88 @@ export interface ApiEnvelope<T> {
   };
 }
 
+const ACCESS_TOKEN_KEY = 'dn_portal_access_token';
+const REFRESH_TOKEN_KEY = 'dn_portal_refresh_token';
+
+export function getStoredAccessToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(ACCESS_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredRefreshToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(REFRESH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function storePortalTokens(accessToken?: string | null, refreshToken?: string | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (accessToken) {
+      window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+    }
+    if (refreshToken) {
+      window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    }
+  } catch {
+    // Ignore storage quota or privacy mode errors
+  }
+}
+
+export function clearPortalTokens() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function buildAuthHeaders(options: RequestInit, tokenOverride?: string | null): HeadersInit {
+  const token = tokenOverride !== undefined ? tokenOverride : getStoredAccessToken();
+  return {
+    ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+}
+
+export async function refreshPortalSession(): Promise<boolean> {
+  const refreshToken = getStoredRefreshToken();
+  const refresh = await fetch(`${API_BASE_URL}/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+  });
+
+  if (!refresh.ok) {
+    if (refresh.status === 401 || refresh.status === 403) {
+      clearPortalTokens();
+    }
+    return false;
+  }
+
+  try {
+    const json = (await refresh.json()) as ApiEnvelope<{
+      accessToken?: string;
+      refreshToken?: string;
+    }>;
+    storePortalTokens(json?.data?.accessToken, json?.data?.refreshToken);
+  } catch {
+    // Cookie-only refresh responses without JSON still succeed
+  }
+  return true;
+}
+
 export async function portalFetch<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -97,10 +179,7 @@ export async function portalFetch<T>(
   const res = await fetch(url, {
     ...options,
     credentials: 'include',
-    headers: {
-      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...(options.headers || {}),
-    },
+    headers: buildAuthHeaders(options),
   });
 
   const isAuthEndpointSkipped =
@@ -109,18 +188,12 @@ export async function portalFetch<T>(
     endpoint.includes('/login');
 
   if (res.status === 401 && !isAuthEndpointSkipped) {
-    const refresh = await fetch(`${API_BASE_URL}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (refresh.ok) {
+    const refreshed = await refreshPortalSession();
+    if (refreshed) {
       const retry = await fetch(url, {
         ...options,
         credentials: 'include',
-        headers: {
-          ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-          ...(options.headers || {}),
-        },
+        headers: buildAuthHeaders(options),
       });
       const retryJson = await retry.json().catch(() => ({ success: false, message: 'Request failed' }));
       if (!retry.ok || retryJson.success === false) {

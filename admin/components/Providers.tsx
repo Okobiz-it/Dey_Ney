@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { portalFetch } from '@/lib/api';
+import { clearPortalTokens, getStoredRefreshToken, portalFetch } from '@/lib/api';
 import { AdminRealtimeNotifier } from './AdminRealtimeNotifier';
 
 export interface PortalUser {
@@ -73,9 +73,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = async () => {
+    const refreshToken = getStoredRefreshToken();
     try {
-      await portalFetch('/auth/logout', { method: 'POST' });
+      await portalFetch('/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+      });
     } finally {
+      clearPortalTokens();
       setUser(null);
       setVendor(null);
       queryClient.clear();
