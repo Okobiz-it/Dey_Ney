@@ -9,6 +9,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { resolveAssetUrl } from '@/lib/api';
+import { ADMIN_CONDITION_LABELS, ConditionIcon } from './ConditionIcon';
 
 export function AdminProductGalleryAndInfo({
   product,
@@ -157,12 +158,33 @@ export function AdminProductGalleryAndInfo({
             {display.title}
           </h1>
 
-          {formattedListedDate && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
-              <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-                Listed on: {formattedListedDate}
-              </span>
+          {(formattedListedDate || display.condition || product.condition) && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-secondary">
+              {formattedListedDate && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+                  Listed on: {formattedListedDate}
+                </span>
+              )}
+              {formattedListedDate && (display.condition || product.condition) && (
+                <span className="hidden h-3.5 w-px bg-border sm:inline-block" aria-hidden="true" />
+              )}
+              {(display.condition || product.condition) && (
+                <span className="inline-flex items-center gap-1.5">
+                  <ConditionIcon
+                    condition={display.condition || product.condition}
+                    className="h-4 w-4 text-brand-primary"
+                  />
+                  <span>
+                    Condition:{' '}
+                    <strong className="font-semibold text-ink-primary">
+                      {ADMIN_CONDITION_LABELS[display.condition || product.condition] ||
+                        display.condition ||
+                        product.condition}
+                    </strong>
+                  </span>
+                </span>
+              )}
             </div>
           )}
         </div>
