@@ -111,7 +111,7 @@ export function AdminProductGalleryAndInfo({
         )}
       </div>
 
-      <div className="space-y-5 rounded border border-border bg-surface p-6 shadow-sm">
+      <div className="space-y-5 rounded border border-border bg-surface p-4 shadow-sm sm:p-6">
         <div>
           {(isFree || isOfficialProduct) && (
             <div className="mb-3 flex flex-wrap items-center gap-2">

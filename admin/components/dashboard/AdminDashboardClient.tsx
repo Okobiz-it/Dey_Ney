@@ -140,9 +140,9 @@ export function AdminDashboardClient() {
   return (
     <PortalShell portalKind="admin">
       <div className="w-full space-y-6">
-        <section className="hero-mesh relative overflow-hidden rounded-2xl p-6 text-white shadow-lg sm:p-7">
+        <section className="hero-mesh relative overflow-hidden rounded-2xl p-4 text-white shadow-lg sm:p-6 lg:p-7">
           <div className="hero-dots pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-5">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 sm:gap-5">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-semibold">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-3 py-1 text-emerald-100/90">
@@ -150,7 +150,7 @@ export function AdminDashboardClient() {
                   {todayFormatted}
                 </span>
               </div>
-              <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl lg:text-3xl">
                 DeyNey Executive Overview
               </h1>
               <p className="max-w-2xl text-xs leading-relaxed text-emerald-100/80 sm:text-sm">
@@ -229,7 +229,7 @@ export function AdminDashboardClient() {
         </section>
 
         <section className="grid gap-6 xl:grid-cols-12">
-          <div className="dashboard-panel flex flex-col justify-between p-6 xl:col-span-8">
+          <div className="dashboard-panel flex flex-col justify-between p-4 sm:p-6 xl:col-span-8">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
               <div>
                 <h2 className="text-base font-bold text-ink-primary">
@@ -260,7 +260,7 @@ export function AdminDashboardClient() {
               showSeriesControls={false}
             />
 
-            <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border pt-4">
+            <div className="mt-5 grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-3">
               <Link
                 href="/admin/sellers"
                 className="group flex items-center gap-3 rounded-xl bg-background/80 px-3.5 py-2.5 transition-colors hover:bg-background"
@@ -306,7 +306,7 @@ export function AdminDashboardClient() {
             </div>
           </div>
 
-          <div className="dashboard-panel flex flex-col justify-between p-6 xl:col-span-4">
+          <div className="dashboard-panel flex flex-col justify-between p-4 sm:p-6 xl:col-span-4">
             <div>
               <div className="mb-5 flex items-center justify-between border-b border-border pb-4">
                 <div>

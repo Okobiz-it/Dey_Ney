@@ -68,7 +68,7 @@ export function DonutStatusChart({
     : 'Total';
 
   return (
-    <div className="flex flex-col items-center gap-6 sm:flex-row">
+    <div className="flex flex-col items-center gap-5 sm:flex-row xl:flex-col 2xl:flex-row">
       <div className="relative h-40 w-40 shrink-0">
         <svg
           viewBox="0 0 120 120"

@@ -88,9 +88,9 @@ export default function AdminSellersPage() {
         </div>
 
         <div className="portal-table-wrap rounded border border-border bg-surface shadow-sm">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[780px] text-left text-xs">
             <thead>
-              <tr className="border-b border-border text-ink-secondary">
+              <tr className="whitespace-nowrap border-b border-border text-ink-secondary">
                 <th scope="col" className="p-3">Seller</th>
                 <th scope="col" className="p-3">Contact Channels</th>
                 <th scope="col" className="p-3">District</th>

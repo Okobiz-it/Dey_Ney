@@ -63,6 +63,7 @@ export function PortalChatSidebar({
   searchTerm,
   setSearchTerm,
   onSelect,
+  hiddenOnMobile = false,
 }: {
   convsCount: number;
   filteredConvs: PortalConversation[];
@@ -70,9 +71,14 @@ export function PortalChatSidebar({
   searchTerm: string;
   setSearchTerm: (v: string) => void;
   onSelect: (id: string) => void;
+  hiddenOnMobile?: boolean;
 }) {
   return (
-    <aside className="flex flex-col overflow-hidden border-b border-border bg-surface md:col-span-4 md:border-b-0 md:border-r">
+    <aside
+      className={`${
+        hiddenOnMobile ? 'hidden md:flex' : 'flex'
+      } flex-col overflow-hidden border-b border-border bg-surface md:col-span-5 md:border-b-0 md:border-r lg:col-span-4`}
+    >
       <div className="border-b border-border bg-surface-warm p-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-secondary" />

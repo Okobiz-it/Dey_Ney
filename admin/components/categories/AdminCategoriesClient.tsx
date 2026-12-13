@@ -246,7 +246,7 @@ export function AdminCategoriesClient() {
   return (
     <PortalShell portalKind="admin">
       <div className="w-full space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-6 py-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3.5 shadow-sm sm:px-6 sm:py-4">
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold text-ink-primary">
               <FolderTree className="h-5 w-5 text-brand-primary" />
@@ -289,7 +289,7 @@ export function AdminCategoriesClient() {
           </p>
         )}
 
-        <div className="w-full space-y-4 rounded-xl border border-border bg-surface p-6 shadow-sm">
+        <div className="w-full space-y-4 rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
             <div>
               <h2 className="text-sm font-bold text-ink-primary">Category &amp; Subcategory Tree</h2>

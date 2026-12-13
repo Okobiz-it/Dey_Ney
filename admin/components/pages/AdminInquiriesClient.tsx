@@ -79,7 +79,7 @@ export default function AdminInquiriesPage() {
               setEntryType(val);
               setPage(1);
             }}
-            className="w-44"
+            className="w-full sm:w-44"
             buttonClassName="min-h-[38px] bg-background text-xs font-medium"
             options={[
               { value: '', label: 'All Types' },
@@ -94,7 +94,7 @@ export default function AdminInquiriesPage() {
               setStatus(val);
               setPage(1);
             }}
-            className="w-44"
+            className="w-full sm:w-44"
             buttonClassName="min-h-[38px] bg-background text-xs font-medium"
             options={[
               { value: '', label: 'All Statuses' },
@@ -189,12 +189,12 @@ export default function AdminInquiriesPage() {
                             Reported Seller: {item.reportedSeller.name}
                           </span>
                         )}
-                        <span className="max-w-md truncate">{item.message}</span>
+                        <span className="max-w-full truncate sm:max-w-md">{item.message}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-3 text-xs">
+                  <div className="flex w-full shrink-0 items-center justify-between gap-3 text-xs sm:w-auto sm:justify-end">
                     {isUnseen && (
                       <span className="inline-flex items-center gap-1.5 rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
                         <span className="h-1.5 w-1.5 rounded-full bg-amber-600" aria-hidden="true" />

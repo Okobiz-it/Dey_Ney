@@ -183,7 +183,7 @@ export function AdminOrdersClient() {
   return (
     <PortalShell portalKind="admin">
       <div className="w-full space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-6 py-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3.5 shadow-sm sm:px-6 sm:py-4">
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold text-ink-primary">
               <ShoppingBag className="h-5 w-5 text-brand-primary" />
@@ -292,7 +292,7 @@ export function AdminOrdersClient() {
               setStatusFilter(val);
               setPage(1);
             }}
-            className="w-48"
+            className="w-full sm:w-48"
             buttonClassName="min-h-[38px] bg-background text-xs font-medium"
             options={[
               { value: '', label: 'All Order Statuses' },
@@ -307,9 +307,9 @@ export function AdminOrdersClient() {
         </div>
 
         <div className="portal-table-wrap rounded-xl border border-border bg-surface shadow-sm">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[820px] text-left text-xs">
             <thead>
-              <tr className="border-b border-border text-ink-secondary">
+              <tr className="whitespace-nowrap border-b border-border text-ink-secondary">
                 <th scope="col" className="p-3.5">Order</th>
                 <th scope="col" className="p-3.5">Customer</th>
                 <th scope="col" className="p-3.5">Item &amp; Total</th>

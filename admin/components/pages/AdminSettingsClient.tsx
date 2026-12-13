@@ -72,7 +72,7 @@ export default function AdminSettingsPage() {
   return (
     <PortalShell portalKind="admin">
       <div className="w-full space-y-6">
-        <div className="rounded-xl border border-border bg-surface px-6 py-4 shadow-sm">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3.5 shadow-sm sm:px-6 sm:py-4">
           <h1 className="text-xl font-bold text-ink-primary">Marketplace Settings</h1>
           <p className="mt-1 text-xs text-ink-secondary">
             Configure DeyNey storefront branding and default admin product location.
@@ -107,7 +107,7 @@ export default function AdminSettingsPage() {
         ) : (
           <form onSubmit={save} className="space-y-6">
             <div className="grid gap-6 xl:grid-cols-12">
-              <section className="space-y-4 rounded border border-border bg-surface p-6 shadow-sm xl:col-span-6">
+              <section className="space-y-4 rounded border border-border bg-surface p-4 shadow-sm sm:p-6 xl:col-span-6">
                 <div className="flex items-center gap-2 border-b border-border pb-3">
                   <Globe className="h-4 w-4 text-brand-primary" />
                   <h2 className="text-sm font-bold text-ink-primary">Brand &amp; Storefront Identity</h2>
@@ -152,7 +152,7 @@ export default function AdminSettingsPage() {
               </section>
 
               {/* Default Admin Product Location */}
-              <section className="space-y-4 rounded border border-border bg-surface p-6 shadow-sm xl:col-span-6">
+              <section className="space-y-4 rounded border border-border bg-surface p-4 shadow-sm sm:p-6 xl:col-span-6">
                 <div className="flex items-center gap-2 border-b border-border pb-3">
                   <MapPin className="h-4 w-4 text-brand-primary" />
                   <div>

@@ -265,11 +265,11 @@ export default function AdminApprovalsPage() {
                 return (
                   <div
                     key={item._id}
-                    className={`flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-surface-warm ${
+                    className={`flex items-center justify-between gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-warm sm:gap-3 sm:px-4 ${
                       checked ? 'bg-emerald-50/40' : ''
                     }`}
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3.5">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -280,12 +280,12 @@ export default function AdminApprovalsPage() {
 
                       <Link
                         href={`/admin/approvals/${item._id}`}
-                        className="flex min-w-0 flex-1 items-center gap-3.5"
+                        className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3.5"
                       >
                         <img
                           src={resolveAssetUrl(thumbUrl)}
                           alt={display.title}
-                          className="h-12 w-12 shrink-0 rounded border border-border bg-background object-cover"
+                          className="h-10 w-10 shrink-0 rounded border border-border bg-background object-cover sm:h-12 sm:w-12"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">

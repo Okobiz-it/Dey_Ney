@@ -41,8 +41,8 @@ export function DashboardBottomRow({
   const maxTopViews = Math.max(1, ...topProducts.map((p) => p.viewCount || 0));
 
   return (
-    <section className="grid gap-6 xl:grid-cols-12">
-      <div className="dashboard-panel flex h-[430px] flex-col p-6 xl:col-span-5">
+    <section className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-12">
+      <div className="dashboard-panel flex h-[380px] flex-col p-4 sm:h-[430px] sm:p-6 md:col-span-2 xl:col-span-5">
         <div className="mb-4 flex shrink-0 items-center justify-between border-b border-border pb-3.5">
           <div>
             <h2 className="text-sm font-bold text-ink-primary">Top Performing Products</h2>
@@ -122,7 +122,7 @@ export function DashboardBottomRow({
         )}
       </div>
 
-      <div className="dashboard-panel flex h-[430px] flex-col p-6 xl:col-span-4">
+      <div className="dashboard-panel flex h-[380px] flex-col p-4 sm:h-[430px] sm:p-6 md:col-span-1 xl:col-span-4">
         <div className="mb-4 flex shrink-0 items-center justify-between border-b border-border pb-3.5">
           <div>
             <h2 className="text-sm font-bold text-ink-primary">Category Demand</h2>
@@ -171,7 +171,7 @@ export function DashboardBottomRow({
         )}
       </div>
 
-      <div className="dashboard-panel flex h-[430px] flex-col p-6 xl:col-span-3">
+      <div className="dashboard-panel flex h-[380px] flex-col p-4 sm:h-[430px] sm:p-6 md:col-span-1 xl:col-span-3">
         <div className="mb-4 flex shrink-0 items-center justify-between border-b border-border pb-3.5">
           <div>
             <h2 className="text-sm font-bold text-ink-primary">Recent Activity</h2>

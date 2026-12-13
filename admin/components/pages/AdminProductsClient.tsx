@@ -103,7 +103,7 @@ export default function AdminProductsPage() {
               setOwnership(val);
               setPage(1);
             }}
-            className="w-44"
+            className="w-full sm:w-44"
             buttonClassName="min-h-[38px] bg-background text-xs font-medium"
             options={[
               { value: '', label: 'All Owners' },
@@ -117,7 +117,7 @@ export default function AdminProductsPage() {
               setStatus(val);
               setPage(1);
             }}
-            className="w-44"
+            className="w-full sm:w-44"
             buttonClassName="min-h-[38px] bg-background text-xs font-medium"
             options={[
               { value: '', label: 'All Status' },
@@ -128,9 +128,9 @@ export default function AdminProductsPage() {
         </div>
 
         <div className="portal-table-wrap rounded border border-border bg-surface shadow-sm">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[860px] text-left text-xs">
             <thead>
-              <tr className="border-b border-border text-ink-secondary">
+              <tr className="whitespace-nowrap border-b border-border text-ink-secondary">
                 <th scope="col" className="p-3">Product</th>
                 <th scope="col" className="p-3">Seller / Type</th>
                 <th scope="col" className="p-3">Category</th>

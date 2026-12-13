@@ -54,12 +54,12 @@ export function CategoryTreeRow({
   return (
     <div className="space-y-2">
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-surface px-4 py-3 transition-colors hover:border-brand-primary/50 ${
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-surface px-3 py-2.5 transition-colors hover:border-brand-primary/50 sm:px-4 sm:py-3 ${
           depth === 0
             ? 'border-border shadow-sm'
             : depth === 1
-            ? 'ml-6 border-border/80 bg-background/70'
-            : 'ml-12 border-dashed border-border bg-surface-warm/50'
+            ? 'ml-3 border-border/80 bg-background/70 sm:ml-6'
+            : 'ml-6 border-dashed border-border bg-surface-warm/50 sm:ml-12'
         }`}
       >
         <div className="flex min-w-0 items-center gap-3">

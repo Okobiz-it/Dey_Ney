@@ -90,7 +90,7 @@ export function ProductFormMainSections(props: {
 
   return (
     <div className="space-y-6 xl:col-span-8">
-      <section className="rounded-xl border border-border bg-surface p-6 shadow-sm">
+      <section className="rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center gap-2 border-b border-border pb-3">
           <FileText className="h-4 w-4 text-brand-primary" />
           <h2 className="text-sm font-bold text-ink-primary">Basic Product Information</h2>
@@ -340,7 +340,7 @@ export function ProductFormMainSections(props: {
 
         <div className="space-y-2.5">
           {specs.map((row, idx) => (
-            <div key={idx} className="grid grid-cols-12 gap-2.5">
+            <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:gap-2.5">
               <input
                 type="text"
                 placeholder="Attribute (e.g. Material)"
@@ -350,7 +350,7 @@ export function ProductFormMainSections(props: {
                     prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
                   )
                 }
-                className="col-span-5 min-h-[40px] rounded-lg border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
+                className="min-h-[40px] rounded-lg border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none sm:col-span-5"
               />
               <input
                 type="text"
@@ -361,13 +361,13 @@ export function ProductFormMainSections(props: {
                     prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
                   )
                 }
-                className="col-span-6 min-h-[40px] rounded-lg border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
+                className="min-h-[40px] rounded-lg border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none sm:col-span-6"
               />
               <button
                 type="button"
                 aria-label="Remove specification"
                 onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
-                className="col-span-1 flex items-center justify-center rounded-lg border border-border text-danger hover:bg-rose-50"
+                className="flex min-h-[38px] items-center justify-center rounded-lg border border-border text-danger hover:bg-rose-50 sm:col-span-1"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>

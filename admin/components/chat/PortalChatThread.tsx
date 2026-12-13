@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, CheckCheck, MessageSquare, RefreshCw, Send } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, MessageSquare, RefreshCw, Send } from 'lucide-react';
 import {
   CHAT_DOODLE_BG_STYLE,
   formatShortTime,
@@ -18,6 +18,8 @@ export function PortalChatThread({
   onBlur,
   onSend,
   onRetry,
+  hiddenOnMobile = false,
+  onBackToList,
 }: {
   activeConv?: PortalConversation;
   messages: PortalMessage[];
@@ -28,9 +30,15 @@ export function PortalChatThread({
   onBlur: () => void;
   onSend: (e?: React.FormEvent) => void;
   onRetry: (body: string, clientMessageId: string) => void;
+  hiddenOnMobile?: boolean;
+  onBackToList?: () => void;
 }) {
   return (
-    <div className="flex flex-col overflow-hidden md:col-span-8">
+    <div
+      className={`${
+        hiddenOnMobile ? 'hidden md:flex' : 'flex'
+      } flex-col overflow-hidden md:col-span-7 lg:col-span-8`}
+    >
       {!activeConv ? (
         <div
           style={CHAT_DOODLE_BG_STYLE}
@@ -46,8 +54,18 @@ export function PortalChatThread({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-warm px-4 py-3">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-warm px-3 py-3 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              {onBackToList && (
+                <button
+                  type="button"
+                  onClick={onBackToList}
+                  aria-label="Back to conversations"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border bg-surface text-ink-primary md:hidden"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+              )}
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-brand-primary text-xs font-bold text-white">
                 {activeConv.guestDisplayName.slice(0, 2).toUpperCase()}
               </span>

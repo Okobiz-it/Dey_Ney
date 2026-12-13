@@ -22,6 +22,7 @@ export function PortalChatView({ heading }: { heading: string }) {
   const isTypingRef = useRef(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileShowThread, setMobileShowThread] = useState(false);
   const [messages, setMessages] = useState<PortalMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -306,14 +307,18 @@ export function PortalChatView({ heading }: { heading: string }) {
         </div>
       </div>
 
-      <div className="grid h-[calc(100vh-10.5rem)] min-h-[32rem] overflow-hidden rounded border border-border bg-surface shadow-sm md:grid-cols-12">
+      <div className="grid h-[calc(100dvh-11rem)] min-h-[26rem] overflow-hidden rounded border border-border bg-surface shadow-sm md:h-[calc(100vh-10.5rem)] md:min-h-[32rem] md:grid-cols-12">
         <PortalChatSidebar
           convsCount={convs.length}
           filteredConvs={filteredConvs}
           selectedId={selectedId}
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
-          onSelect={setSelectedId}
+          hiddenOnMobile={mobileShowThread}
+          onSelect={(id) => {
+            setSelectedId(id);
+            setMobileShowThread(true);
+          }}
         />
 
         <PortalChatThread
@@ -322,6 +327,8 @@ export function PortalChatView({ heading }: { heading: string }) {
           guestTyping={guestTyping}
           draft={draft}
           endRef={endRef}
+          hiddenOnMobile={!mobileShowThread}
+          onBackToList={() => setMobileShowThread(false)}
           onDraftChange={handleDraftChange}
           onBlur={() => emitTypingStop(selectedId)}
           onSend={(e) => void sendReply(e)}
