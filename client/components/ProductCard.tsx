@@ -135,11 +135,11 @@ export function ProductCard({
       <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4">
         <div>
           {categoryObj && (
-            <p className="mb-0.5 truncate text-[9px] font-semibold uppercase tracking-wide text-ink-secondary sm:mb-1 sm:text-[11px] sm:tracking-wider sm:text-brand-secondary">
+            <p className="mb-0.5 truncate text-[8.5px] font-medium uppercase tracking-wide text-ink-secondary sm:mb-1 sm:text-[10px] sm:tracking-wider sm:text-brand-secondary">
               {lang === 'bn' && categoryObj.nameBn ? categoryObj.nameBn : categoryObj.name}
             </p>
           )}
-          <h3 className="truncate text-[13px] font-bold leading-snug text-ink-primary transition-colors group-hover:text-brand-primary sm:text-sm sm:font-semibold">
+          <h3 className="truncate text-[13px] font-bold leading-snug text-ink-primary transition-colors group-hover:text-brand-primary sm:text-[15px] sm:font-semibold">
             <Link href={`/products/${product.slug}`} onClick={handleClick} title={displayTitle}>
               {displayTitle}
             </Link>

@@ -142,7 +142,8 @@ export const bn = {
     detail: {
       back: 'ফিরে যান',
       description: 'পণ্যের বিবরণ',
-      showContact: 'মোবাইল নম্বর দেখুন',
+      showContact: 'যোগাযোগের তথ্য দেখুন',
+      hideContact: 'যোগাযোগের তথ্য লুকান',
       sendInquiry: 'বার্তা পাঠান',
       requestCallback: 'ফোন কলের অনুরোধ পাঠান',
       chatAdmin: 'দেইনেই-এর সাথে কথা বলুন',
@@ -227,7 +228,7 @@ export const bn = {
       step3: '৩. পণ্যের ছবি * (সর্বোচ্চ ৩টি - ১০২৪*৭৬৮ পিক্সেল)',
       addPhotos: 'ছবি যোগ করুন',
       uploading: 'আপলোড হচ্ছে...',
-      photoHint: 'পরিষ্কার JPEG, PNG বা WebP ছবি আপলোড করুন (সর্বোচ্চ ৩টি · ৫ এমবি)।',
+      photoHint: 'পরিষ্কার JPEG, PNG বা WebP ছবি আপলোড করুন (সর্বোচ্চ ৫ এমবি)।',
       submitBtn: 'অ্যাডমিনের যাচাইয়ের জন্য জমা দিন',
       submitting: 'জমা দেওয়া হচ্ছে...',
       successTitle: 'বিজ্ঞাপনটি সফলভাবে জমা হয়েছে!',

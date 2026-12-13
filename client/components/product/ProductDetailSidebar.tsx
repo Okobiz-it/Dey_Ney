@@ -118,22 +118,25 @@ export function ProductDetailSidebar({
         </div>
 
         <div className="space-y-2.5 border-t border-border pt-4">
-          {sellerPhone && (
+          {(sellerPhone || sellerEmail) && (
             <button
               type="button"
               onClick={() => {
-                setShowContact(true);
-                trackEvent({
-                  eventType: 'contact_click',
-                  productId: product._id,
-                  vendorId: vendorObj?._id,
-                  metadata: { channel: 'show_contact' },
-                });
+                const next = !showContact;
+                setShowContact(next);
+                if (next) {
+                  trackEvent({
+                    eventType: 'contact_click',
+                    productId: product._id,
+                    vendorId: vendorObj?._id,
+                    metadata: { channel: 'show_contact' },
+                  });
+                }
               }}
               className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary"
             >
               <Phone className="h-4 w-4" aria-hidden="true" />
-              {showContact ? sellerPhone : t.detail.showContact}
+              {showContact ? t.detail.hideContact : t.detail.showContact}
             </button>
           )}
 

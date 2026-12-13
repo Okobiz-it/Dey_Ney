@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Calendar,
   ShieldCheck,
+  Tag,
   Truck,
 } from 'lucide-react';
 import { apiFetch, getDiscountedPrice } from '@/lib/api';
@@ -258,6 +259,20 @@ export function ProductDetailClient({
                   <span className="inline-flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
                     {t.detail.listedOn}: {formattedPublishedDate}
+                  </span>
+                )}
+                {product.condition && (
+                  <span className="inline-flex items-center gap-1.5 rounded border border-border bg-surface-warm px-2 py-0.5 text-[11px] font-semibold text-ink-primary">
+                    <Tag className="h-3 w-3 text-brand-primary" aria-hidden="true" />
+                    {(
+                      {
+                        new: t.catalog.condNew,
+                        like_new: t.catalog.condLikeNew,
+                        good: t.catalog.condGood,
+                        fair: t.catalog.condFair,
+                        used: t.catalog.condUsed,
+                      } as Record<string, string>
+                    )[product.condition] || product.condition}
                   </span>
                 )}
               </div>

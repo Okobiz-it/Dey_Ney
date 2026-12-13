@@ -142,7 +142,8 @@ export const en = {
     detail: {
       back: 'Back',
       description: 'Description',
-      showContact: 'Show Mobile Number',
+      showContact: 'Show Contact Details',
+      hideContact: 'Hide Contact Details',
       sendInquiry: 'Send Inquiry',
       requestCallback: 'Request call back',
       chatAdmin: 'Chat with DeyNey',
@@ -227,7 +228,7 @@ export const en = {
       step3: '3. Product Photos * (Up to 3 - 1024×768px)',
       addPhotos: 'Add Photos',
       uploading: 'Uploading...',
-      photoHint: 'Upload clear JPEG, PNG, or WebP photos (max 3 · 5MB).',
+      photoHint: 'Upload clear JPEG, PNG, or WebP photos (max 5MB).',
       submitBtn: 'Submit Listing for Admin Review',
       submitting: 'Submitting Listing...',
       successTitle: 'Listing Submitted for Review!',
