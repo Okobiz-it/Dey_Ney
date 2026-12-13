@@ -1,10 +1,17 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-
-export const SOCKET_BASE_URL =
-  process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000';
+export const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1'
+)
+  .trim()
+  .replace(/\/+$/, '');
 
 export const SERVER_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+
+export const SOCKET_BASE_URL = (
+  process.env.NEXT_PUBLIC_SOCKET_URL ||
+  (process.env.NEXT_PUBLIC_API_URL ? SERVER_ORIGIN : 'http://localhost:5000')
+)
+  .trim()
+  .replace(/\/+$/, '');
 
 export function resolveAssetUrl(pathOrUrl?: string | null): string {
   if (!pathOrUrl) return '/images/product-placeholder.svg';

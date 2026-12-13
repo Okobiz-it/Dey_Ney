@@ -9,6 +9,12 @@ import { LiveChatWidget } from '@/components/LiveChatWidget';
 import { API_BASE_URL } from '@/lib/api';
 import { CategoryItem } from '@/types/marketplace';
 
+const SITE_ORIGIN = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : process.env.VERCEL_URL
+  ? `https://${process.env.VERCEL_URL}`
+  : 'http://localhost:3000';
+
 export const metadata: Metadata = {
   title: {
     default: 'DeyNey | Buy. Sell. Share. Care.',
@@ -16,7 +22,7 @@ export const metadata: Metadata = {
   },
   description:
     'DeyNey — কিনুন, বেচুন, শেয়ার করুন, যত্ন নিন। A Bangladeshi community marketplace to buy, sell, discover great deals, and donate freely across 64 districts.',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+  metadataBase: new URL(SITE_ORIGIN),
   icons: {
     icon: '/images/deyney-icon.png',
     apple: '/images/deyney-icon.png',
