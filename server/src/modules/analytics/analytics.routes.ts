@@ -89,10 +89,11 @@ router.get(
   requireRole('admin', 'super_admin', 'support_staff'),
   asyncHandler(async (req, res) => {
     const rawDays = Number(req.query.days);
-    const days = [7, 15, 30, 90].includes(rawDays) ? rawDays : 30;
+    const days = [7, 15, 30, 90].includes(rawDays) ? rawDays : 15;
     const trendStart = new Date();
     trendStart.setHours(0, 0, 0, 0);
     trendStart.setDate(trendStart.getDate() - (days - 1));
+    const dateRangeFilter = { $gte: trendStart };
 
     const [
       totalProducts,
@@ -114,25 +115,27 @@ router.get(
       recentAuditLogs,
       rawDailyEvents,
     ] = await Promise.all([
-      ProductModel.countDocuments({ status: { $ne: 'archived' } }),
-      ProductModel.countDocuments({ status: 'approved' }),
+      ProductModel.countDocuments({ status: { $ne: 'archived' }, createdAt: dateRangeFilter }),
+      ProductModel.countDocuments({ status: 'approved', createdAt: dateRangeFilter }),
       ProductModel.countDocuments({
         $or: [{ status: 'pending_review' }, { status: 'approved', hasPendingRevision: true }],
+        updatedAt: dateRangeFilter,
       }),
-      ProductModel.countDocuments({ status: 'rejected' }),
-      ProductModel.countDocuments({ ownershipType: 'admin', status: { $ne: 'archived' } }),
-      ProductModel.countDocuments({ ownershipType: 'vendor', status: { $ne: 'archived' } }),
+      ProductModel.countDocuments({ status: 'rejected', createdAt: dateRangeFilter }),
+      ProductModel.countDocuments({ ownershipType: 'admin', status: { $ne: 'archived' }, createdAt: dateRangeFilter }),
+      ProductModel.countDocuments({ ownershipType: 'vendor', status: { $ne: 'archived' }, createdAt: dateRangeFilter }),
       VendorProfileModel.countDocuments({ status: 'active' }),
       VendorProfileModel.countDocuments({ status: 'pending' }),
-      InquiryModel.countDocuments(),
-      ConversationModel.countDocuments({ status: 'open' }),
-      AnonymousVisitorModel.countDocuments(),
-      SellerContactModel.countDocuments(),
+      InquiryModel.countDocuments({ createdAt: dateRangeFilter }),
+      ConversationModel.countDocuments({ status: 'open', lastMessageAt: dateRangeFilter }),
+      AnonymousVisitorModel.countDocuments({ lastSeenAt: dateRangeFilter }),
+      SellerContactModel.countDocuments({ createdAt: dateRangeFilter }),
       ProductModel.aggregate([
-        { $match: { status: { $ne: 'archived' } } },
+        { $match: { status: { $ne: 'archived' }, createdAt: dateRangeFilter } },
         { $group: { _id: null, totalViews: { $sum: '$viewCount' }, totalClicks: { $sum: '$clickCount' } } },
       ]),
       OrderModel.aggregate([
+        { $match: { createdAt: dateRangeFilter } },
         {
           $group: {
             _id: null,
@@ -148,7 +151,7 @@ router.get(
           },
         },
       ]),
-      ProductModel.find({ status: 'approved' })
+      ProductModel.find({ status: 'approved', createdAt: dateRangeFilter })
         .select('title slug viewCount inquiryCount clickCount popularityScore ownershipType price priceType locationDistrict images categoryId sellerInfo')
         .populate('categoryId', 'name')
         .populate('vendorId', 'businessName')
@@ -156,10 +159,10 @@ router.get(
         .limit(5)
         .lean(),
       ProductModel.aggregate([
-        { $match: { status: 'approved' } },
+        { $match: { status: 'approved', createdAt: dateRangeFilter } },
         { $group: { _id: '$categoryId', productCount: { $sum: 1 }, totalViews: { $sum: '$viewCount' } } },
         { $sort: { totalViews: -1, productCount: -1 } },
-        { $limit: 8 },
+        { $limit: 5 },
         {
           $lookup: {
             from: 'categories',

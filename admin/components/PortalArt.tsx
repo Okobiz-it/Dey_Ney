@@ -352,7 +352,7 @@ export function ActivityAreaChart({
             </>
           ) : (
             <>
-              <span>14d Total:</span>
+              <span>{points.length}d Total:</span>
               <span style={{ color: meta.color }} className="font-extrabold">
                 {totalInWindow}
               </span>
@@ -366,7 +366,7 @@ export function ActivityAreaChart({
           viewBox={`0 0 ${chartW} ${chartH}`}
           className={`block ${heightClass} w-full overflow-visible`}
           role="img"
-          aria-label={`14-day ${meta.label} trend chart`}
+          aria-label={`${points.length}-day ${meta.label} trend chart`}
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">

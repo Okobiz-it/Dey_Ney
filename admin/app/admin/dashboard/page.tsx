@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowUpRight,
+  Banknote,
   Calendar,
   CheckCircle2,
   Clock,
   Eye,
   FolderTree,
   MessageSquare,
-  MessagesSquare,
   Package,
   Plus,
   ShoppingBag,
@@ -75,7 +75,7 @@ function getActionDotColor(action: string): string {
 }
 
 export default function AdminDashboardPage() {
-  const [activityDays, setActivityDays] = useState('30');
+  const [activityDays, setActivityDays] = useState('15');
   const { data, isLoading } = useQuery({
     queryKey: ['admin-dashboard', activityDays],
     queryFn: () =>
@@ -126,9 +126,8 @@ export default function AdminDashboardPage() {
       alert: (s?.pendingApprovals ?? 0) > 0,
     },
     {
-      label: 'Orders & Revenue',
+      label: 'Orders',
       value: orders.total,
-      badge: formatBdt(orders.revenue, 'fixed'),
       sub: `${orders.dispatched} dispatched · ${orders.pending} active`,
       href: '/admin/orders',
       icon: ShoppingBag,
@@ -137,13 +136,12 @@ export default function AdminDashboardPage() {
       sparkValues: impressionsSeries,
     },
     {
-      label: 'Active Live Chats',
-      value: s?.activeConversations ?? 0,
-      badge: `${s?.totalProductViews ?? 0} views`,
-      sub: `${s?.totalInquiries ?? 0} direct inquiries`,
-      href: '/admin/chats',
-      icon: MessagesSquare,
-      iconBg: 'bg-violet-50 text-violet-700',
+      label: 'Revenue',
+      value: formatBdt(orders.revenue, 'fixed'),
+      sub: `${orders.delivered} delivered · Last ${activityDays}d`,
+      href: '/admin/orders',
+      icon: Banknote,
+      iconBg: 'bg-emerald-50 text-[#135D4F]',
       sparkColor: '#7C3AED',
       sparkValues: inquiriesSeries,
     },
@@ -175,10 +173,6 @@ export default function AdminDashboardPage() {
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-5">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-semibold">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-emerald-100 backdrop-blur-sm">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
-                  Marketplace Live
-                </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-3 py-1 text-emerald-100/90">
                   <Calendar className="h-3 w-3 text-amber-300" />
                   {todayFormatted}
@@ -244,11 +238,6 @@ export default function AdminDashboardPage() {
                       <span className="text-3xl font-extrabold tracking-tight tabular-nums text-ink-primary">
                         {isLoading ? '—' : k.value}
                       </span>
-                      {k.badge && (
-                        <span className="rounded-full bg-surface-warm px-2 py-0.5 text-[11px] font-bold text-brand-primary">
-                          {k.badge}
-                        </span>
-                      )}
                     </div>
                   </div>
                   <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${k.iconBg}`}>
@@ -505,7 +494,7 @@ export default function AdminDashboardPage() {
               <p className="py-10 text-center text-xs text-ink-secondary">No category metrics yet.</p>
             ) : (
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-                {categories.slice(0, 8).map((cat) => {
+                {categories.slice(0, 5).map((cat) => {
                   const barPct = Math.max(
                     6,
                     Math.min(100, Math.round(((cat.totalViews || cat.productCount) / maxCatViews) * 100))
