@@ -43,14 +43,14 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
-  const allowedOrigins = new Set(
-    [env.CLIENT_URL, env.ADMIN_URL]
-      .flatMap((v) => v.split(','))
-      .map((v) => v.trim().replace(/\/+$/, ''))
-      .filter(Boolean)
-  );
-
   // Temporary disable cors
+  // const allowedOrigins = new Set(
+  //   [env.CLIENT_URL, env.ADMIN_URL]
+  //     .flatMap((v) => v.split(','))
+  //     .map((v) => v.trim().replace(/\/+$/, ''))
+  //     .filter(Boolean)
+  // );
+  //
   // app.use(
   //   cors({
   //     origin: (origin, callback) => {
