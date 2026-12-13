@@ -51,7 +51,7 @@ export function CatalogTopBar(props: {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <button
             type="button"
             onClick={() => setMobileFiltersOpen(true)}
@@ -78,7 +78,7 @@ export function CatalogTopBar(props: {
               trackEvent({ eventType: 'sort_changed', metadata: { sort: val } });
               applyFiltersToUrl({ sort: val });
             }}
-            className="w-40 sm:w-52"
+            className="min-w-0 flex-1 sm:w-52 sm:flex-none"
             buttonClassName="min-h-[34px] bg-background text-[11px] font-semibold sm:min-h-[38px] sm:text-sm"
             options={[
               { value: 'popularity', label: t.catalog.sortPopular },

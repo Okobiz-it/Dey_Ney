@@ -119,7 +119,7 @@ export function ReportSellerCard({
               if (e.target === e.currentTarget) setOpen(false);
             }}
           >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-border bg-surface p-6 shadow-2xl">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-lg border border-border bg-surface p-4 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
               <div>
                 <h2
@@ -246,7 +246,7 @@ export function ReportSellerCard({
                 />
               </div>
 
-              <div className="flex gap-2 pt-1">
+              <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row">
                 <button
                   type="button"
                   onClick={() => setOpen(false)}

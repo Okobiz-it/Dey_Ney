@@ -254,7 +254,7 @@ export function ContactPageClient() {
 
         {/* Right Info Sidebar */}
         <aside className="space-y-4 lg:col-span-5">
-          <div className="rounded-lg border border-border bg-surface p-6 shadow-sm">
+          <div className="rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-6">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-ink-primary">
               {t.contact.infoHeading}
             </h2>

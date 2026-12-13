@@ -55,16 +55,16 @@ export default async function VendorProfilePage({
     <div className="space-y-10">
       <section className="overflow-hidden rounded-3xl border border-border bg-surface shadow-sm">
         <div className="hero-canvas h-24 w-full" />
-        <div className="px-6 pb-7 sm:px-8">
-          <div className="-mt-10 flex flex-col gap-5 sm:flex-row sm:items-end">
+        <div className="px-4 pb-5 sm:px-8 sm:pb-7">
+          <div className="-mt-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-5">
             <img
               src={resolveAssetUrl(vendor.logoUrl)}
               alt={vendor.businessName}
-              className="h-24 w-24 shrink-0 rounded-2xl border-4 border-surface bg-surface-warm object-cover shadow-md"
+              className="h-20 w-20 shrink-0 rounded-2xl border-4 border-surface bg-surface-warm object-cover shadow-md sm:h-24 sm:w-24"
             />
             <div className="flex-1 space-y-2 pt-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-extrabold text-ink-primary sm:text-3xl">
+                <h1 className="text-xl font-extrabold text-ink-primary sm:text-3xl">
                   {vendor.businessName}
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-warm px-3 py-0.5 text-xs font-semibold text-ink-primary">
@@ -130,7 +130,7 @@ export default async function VendorProfilePage({
             This vendor currently has no published listings.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {products.map((p, idx) => (
               <ProductCard key={p._id} product={p} index={idx} sourceSection="vendor_profile" />
             ))}

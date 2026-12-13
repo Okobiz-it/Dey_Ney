@@ -109,7 +109,7 @@ export function HomePageClient({
                   hidden: { opacity: 0, y: 18 },
                   visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: MOTION_EASE } },
                 }}
-                className="text-2xl font-extrabold leading-[1.15] tracking-tight text-[#F8F9FA] sm:text-5xl sm:leading-[1.12]"
+                className="text-2xl font-extrabold leading-[1.15] tracking-tight text-[#F8F9FA] sm:text-4xl lg:text-[44px] xl:text-5xl sm:leading-[1.12]"
               >
                 {t.hero.title}{' '}
                 <span className="text-[#ADB5BD]">{t.hero.titleAccent}</span>
@@ -162,7 +162,7 @@ export function HomePageClient({
               initial={{ opacity: 0, scale: 0.96, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.15, ease: MOTION_EASE }}
-              className="relative lg:col-span-5"
+              className="relative mx-auto w-full max-w-xl lg:col-span-5 lg:max-w-none"
             >
               <motion.svg
                 width="140"
@@ -248,7 +248,7 @@ export function HomePageClient({
       <FadeInSection ariaLabelledBy="latest-heading">
         <div className="mb-4 flex items-center gap-2.5 sm:mb-5 sm:gap-3">
           <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm sm:h-9 sm:w-9">
-            <Clock className="h-4 w-4 sm:h-4.5 sm:w-4.5" aria-hidden="true" />
+            <Clock className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </span>
           <div>
             <h2 id="latest-heading" className="text-lg font-extrabold tracking-tight text-ink-primary sm:text-xl">
@@ -260,7 +260,7 @@ export function HomePageClient({
 
         {latestProducts.length > 0 ? (
           <>
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
               {latestProducts.slice(0, 8).map((product, idx) => (
                 <ProductCard key={product._id} product={product} index={idx} sourceSection="latest" />
               ))}
@@ -279,7 +279,7 @@ export function HomePageClient({
         <FadeInSection ariaLabelledBy="featured-heading">
           <div className="mb-4 flex items-center gap-2.5 sm:mb-5 sm:gap-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink-primary shadow-sm sm:h-9 sm:w-9">
-              <Award className="h-4 w-4 sm:h-4.5 sm:w-4.5" aria-hidden="true" />
+              <Award className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
             </span>
             <div>
               <h2
@@ -292,7 +292,7 @@ export function HomePageClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {featuredProducts.slice(0, 8).map((product, idx) => (
               <ProductCard key={product._id} product={product} index={idx} sourceSection="featured" />
             ))}
@@ -316,7 +316,7 @@ export function HomePageClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {greatDealsProducts.slice(0, 8).map((product, idx) => (
               <ProductCard
                 key={product._id}

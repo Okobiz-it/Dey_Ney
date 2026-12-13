@@ -63,7 +63,7 @@ function NavLinksList({
   }
 
   return (
-    <nav aria-label="Primary navigation" className="hidden items-center gap-6 lg:flex">
+    <nav aria-label="Primary navigation" className="hidden items-center gap-4 lg:flex xl:gap-6">
       {navLinks.map((item) => {
         const active = isNavActive(item.href);
         return (
@@ -129,7 +129,7 @@ export function Header({ categories: _categories }: { categories: CategoryItem[]
             aria-expanded={mobileMenuOpen}
             className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded border border-border bg-background text-ink-primary transition-colors hover:border-brand-primary sm:min-h-[38px] sm:min-w-[38px] lg:hidden"
           >
-            <Menu className="h-4.5 w-4.5 sm:h-5 sm:w-5" aria-hidden="true" />
+            <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
           <Link href="/" className="group flex items-center">

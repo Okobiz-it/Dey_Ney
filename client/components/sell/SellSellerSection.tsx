@@ -41,7 +41,7 @@ export function SellSellerSection(props: {
   const { lang, t } = useLanguage();
 
   return (
-          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+          <section className="space-y-4 rounded border border-border bg-surface p-4 shadow-sm sm:p-6">
             <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
               {t.sell.step1}
             </h2>

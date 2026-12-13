@@ -370,7 +370,7 @@ export function CatalogBrowser({
 
         <section className="lg:col-span-9" aria-label="Filtered products">
           {productsQuery.isLoading ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <ProductCardSkeleton key={i} />
               ))}
@@ -390,7 +390,7 @@ export function CatalogBrowser({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
                 {products.map((product, idx) => (
                   <ProductCard
                     key={product._id}

@@ -55,9 +55,9 @@ export function Footer() {
       </div>
 
       {/* Main Footer Content */}
-      <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-10 sm:gap-8 sm:py-11 lg:grid-cols-12">
+      <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-9 sm:grid-cols-3 sm:gap-8 sm:py-11 lg:grid-cols-12">
         {/* Brand Column */}
-        <div className="col-span-2 space-y-4 lg:col-span-4">
+        <div className="col-span-2 space-y-4 sm:col-span-3 lg:col-span-4">
           <Link href="/" className="inline-block rounded-md bg-[#F8F9FA] px-3 py-1.5 shadow-md">
             <img
               src="/images/deyney-logo.png"

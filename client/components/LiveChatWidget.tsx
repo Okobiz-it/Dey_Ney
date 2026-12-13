@@ -431,7 +431,7 @@ export function LiveChatWidget() {
   return (
     <aside
       aria-label="Live vendor chat"
-      className="fixed bottom-0 right-0 z-50 flex h-[min(86vh,40rem)] w-full flex-col overflow-hidden rounded border border-border bg-surface shadow-2xl sm:bottom-5 sm:right-5 sm:w-[27rem]"
+      className="fixed bottom-0 right-0 z-50 flex h-[min(86dvh,40rem)] w-full flex-col overflow-hidden rounded-t-xl border border-border bg-surface shadow-2xl sm:bottom-5 sm:right-5 sm:w-[27rem] sm:rounded-lg"
     >
       <LiveChatHeader connected={connected} vendorOnline={vendorOnline} onClose={closeChat} />
 

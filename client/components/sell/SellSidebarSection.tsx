@@ -66,7 +66,7 @@ export function SellSidebarSection(props: {
 
   return (
         <div className="space-y-6 lg:col-span-4">
-          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+          <section className="space-y-4 rounded border border-border bg-surface p-4 shadow-sm sm:p-6">
             <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
               {t.sell.pricingHeading}
             </h2>
@@ -156,7 +156,7 @@ export function SellSidebarSection(props: {
                         ariaLabel="Discount type"
                         value={discountType}
                         onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
-                        className="w-32 shrink-0"
+                        className="w-28 shrink-0 sm:w-32"
                         buttonClassName="min-h-[40px] bg-background text-xs font-semibold"
                         options={[
                           { value: 'percent', label: lang === 'bn' ? '% শতাংশ' : '% Percent' },
@@ -217,7 +217,7 @@ export function SellSidebarSection(props: {
           </section>
 
           {/* Section 3: Product Images */}
-          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+          <section className="space-y-4 rounded border border-border bg-surface p-4 shadow-sm sm:p-6">
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <h2 className="text-sm font-bold text-ink-primary">{t.sell.step3}</h2>
               <span className="text-xs font-semibold text-ink-secondary">{images.length}/3</span>

@@ -186,18 +186,18 @@ export default function PrivacyPage() {
       </div>
 
       {/* Personalization Controls & Contact Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-5 shadow-sm">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
         <button
           type="button"
           onClick={openPrivacy}
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-brand-primary px-4 text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary"
+          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-4 text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary sm:w-auto"
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           {copy.controlsBtn}
         </button>
         <Link
           href="/contact"
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-border bg-surface-warm px-4 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary"
+          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md border border-border bg-surface-warm px-4 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary sm:w-auto"
         >
           <Mail className="h-4 w-4" aria-hidden="true" />
           {copy.contactCta}

@@ -30,7 +30,7 @@ export function HomeClientSections() {
     <FadeInSection ariaLabelledBy="recently-viewed-heading">
       <div className="mb-4 flex items-center gap-2.5 sm:mb-5 sm:gap-3">
         <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-brand-primary shadow-sm sm:h-9 sm:w-9">
-          <History className="h-4 w-4 sm:h-4.5 sm:w-4.5" aria-hidden="true" />
+          <History className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
         </span>
         <div>
           <h2
@@ -43,7 +43,7 @@ export function HomeClientSections() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
         {recentlyViewed.data.map((p, idx) => (
           <ProductCard key={p._id} product={p} index={idx} sourceSection="recently_viewed" />
         ))}

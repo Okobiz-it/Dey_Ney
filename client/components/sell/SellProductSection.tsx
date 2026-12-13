@@ -59,7 +59,7 @@ export function SellProductSection(props: {
   const { lang, t } = useLanguage();
 
   return (
-          <section className="rounded border border-border bg-surface p-6 shadow-sm space-y-4">
+          <section className="space-y-4 rounded border border-border bg-surface p-4 shadow-sm sm:p-6">
             <h2 className="border-b border-border pb-2.5 text-base font-bold text-ink-primary">
               {t.sell.step2}
             </h2>
@@ -254,7 +254,7 @@ export function SellProductSection(props: {
                   </button>
                 </div>
                 {specs.map((row, idx) => (
-                  <div key={idx} className="grid grid-cols-12 gap-2">
+                  <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                     <input
                       type="text"
                       placeholder={t.sell.attrKeyPlaceholder}
@@ -264,7 +264,7 @@ export function SellProductSection(props: {
                           prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
                         )
                       }
-                      className="col-span-5 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
+                      className="min-h-[38px] rounded border border-border bg-background px-2.5 text-xs sm:col-span-5"
                     />
                     <input
                       type="text"
@@ -275,13 +275,13 @@ export function SellProductSection(props: {
                           prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
                         )
                       }
-                      className="col-span-6 min-h-[38px] rounded border border-border bg-background px-2.5 text-xs"
+                      className="min-h-[38px] rounded border border-border bg-background px-2.5 text-xs sm:col-span-6"
                     />
                     <button
                       type="button"
                       aria-label="Remove specification"
                       onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
-                      className="col-span-1 flex items-center justify-center rounded border border-border text-danger hover:bg-rose-50"
+                      className="flex min-h-[38px] items-center justify-center rounded border border-border text-danger hover:bg-rose-50 sm:col-span-1"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

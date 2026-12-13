@@ -401,7 +401,7 @@ export function ProductDetailClient({
               {t.detail.similarProducts}
             </h2>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {similarQuery.data.map((p, idx) => (
               <ProductCard
                 key={p._id}
