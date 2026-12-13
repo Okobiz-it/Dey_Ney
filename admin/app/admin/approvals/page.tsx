@@ -1,21 +1,36 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Clock, MapPin, Search, User, X } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PaginationBar } from '@/components/PaginationBar';
 import { formatBdt, portalFetch, resolveAssetUrl } from '@/lib/api';
+
+type PendingConfirm =
+  | {
+      kind: 'single';
+      decision: 'approve' | 'reject';
+      productId: string;
+      title: string;
+      isRevision: boolean;
+    }
+  | {
+      kind: 'bulk';
+      decision: 'approve' | 'reject';
+      items: { productId: string; approveRevision: boolean }[];
+    };
 
 export default function AdminApprovalsPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [rejectTarget, setRejectTarget] = useState<{ id: string; title: string; isRevision: boolean } | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const queueQuery = useQuery({
     queryKey: ['admin-moderation-queue', q, page],
@@ -26,42 +41,119 @@ export default function AdminApprovalsPage() {
     },
   });
 
-  const decide = async (
-    productId: string,
-    decision: 'approve' | 'reject',
-    approveRevision = false,
-    reason?: string
-  ) => {
-    setFeedback(null);
-    setBusyId(productId);
-    try {
-      await portalFetch(`/moderation/${productId}/decision`, {
-        method: 'POST',
-        body: JSON.stringify({
-          decision,
-          reason: reason || undefined,
-          approveRevision,
-        }),
-      });
-      setFeedback({
-        type: 'ok',
-        text:
-          decision === 'approve'
-            ? 'Listing approved and published (active for 2 months).'
-            : 'Listing rejected.',
-      });
-      setRejectTarget(null);
-      setRejectReason('');
-      void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
-    } catch (err) {
-      setFeedback({ type: 'err', text: (err as Error).message });
-    } finally {
-      setBusyId(null);
+  const items = queueQuery.data?.data || [];
+  const meta = queueQuery.data?.meta || { page: 1, limit: 20, total: items.length, totalPages: 1 };
+
+  // Clear stale selections when page or search changes
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [page, q]);
+
+  const allOnPageSelected = items.length > 0 && items.every((item) => selectedIds.has(item._id));
+
+  const toggleSelectAll = () => {
+    if (allOnPageSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(items.map((item) => item._id)));
     }
   };
 
-  const items = queueQuery.data?.data || [];
-  const meta = queueQuery.data?.meta || { page: 1, limit: 20, total: items.length, totalPages: 1 };
+  const toggleRow = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const executeConfirm = async () => {
+    if (!confirmState) return;
+    setFeedback(null);
+    setBusy(true);
+    try {
+      if (confirmState.kind === 'single') {
+        await portalFetch(`/moderation/${confirmState.productId}/decision`, {
+          method: 'POST',
+          body: JSON.stringify({
+            decision: confirmState.decision,
+            approveRevision: confirmState.isRevision,
+          }),
+        });
+        setFeedback({
+          type: 'ok',
+          text:
+            confirmState.decision === 'approve'
+              ? 'Listing approved and published.'
+              : 'Listing rejected and permanently removed.',
+        });
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(confirmState.productId);
+          return next;
+        });
+      } else {
+        const res = await portalFetch<{ processed: number; failed: any[] }>('/moderation/bulk-decision', {
+          method: 'POST',
+          body: JSON.stringify({
+            decision: confirmState.decision,
+            items: confirmState.items,
+          }),
+        });
+        const count = res.data?.processed ?? confirmState.items.length;
+        setFeedback({
+          type: 'ok',
+          text:
+            confirmState.decision === 'approve'
+              ? `${count} listing(s) approved and published.`
+              : `${count} listing(s) rejected and permanently removed.`,
+        });
+        setSelectedIds(new Set());
+      }
+      setConfirmState(null);
+      void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
+      void qc.invalidateQueries({ queryKey: ['admin-products'] });
+    } catch (err) {
+      setFeedback({ type: 'err', text: (err as Error).message });
+      setConfirmState(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openBulkConfirm = (decision: 'approve' | 'reject') => {
+    const selectedItems = items
+      .filter((item) => selectedIds.has(item._id))
+      .map((item) => ({
+        productId: item._id,
+        approveRevision: Boolean(
+          item.status === 'approved' && item.hasPendingRevision && item.pendingRevision
+        ),
+      }));
+    if (selectedItems.length === 0) return;
+    setConfirmState({ kind: 'bulk', decision, items: selectedItems });
+  };
+
+  const confirmTitle = confirmState
+    ? confirmState.kind === 'single'
+      ? confirmState.decision === 'approve'
+        ? 'Approve this listing?'
+        : 'Reject this listing?'
+      : confirmState.decision === 'approve'
+      ? `Approve ${confirmState.items.length} selected listings?`
+      : `Reject ${confirmState.items.length} selected listings?`
+    : '';
+
+  const confirmDescription = confirmState
+    ? confirmState.kind === 'single'
+      ? confirmState.decision === 'approve'
+        ? `"${confirmState.title}" will be published live on the marketplace.`
+        : `"${confirmState.title}" and its uploaded images will be permanently deleted.`
+      : confirmState.decision === 'approve'
+      ? `All ${confirmState.items.length} selected listings will be published live on the marketplace.`
+      : `All ${confirmState.items.length} selected listings and their images will be permanently deleted.`
+    : '';
 
   return (
     <PortalShell portalKind="admin">
@@ -70,7 +162,7 @@ export default function AdminApprovalsPage() {
           <div>
             <h1 className="text-xl font-bold text-ink-primary">Listing Approval Queue</h1>
             <p className="text-xs text-ink-secondary">
-              Click any row to inspect full product &amp; seller details, or approve/reject directly.
+              Select listings to bulk approve or reject, or click any row to inspect full details.
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink-secondary">
@@ -79,7 +171,7 @@ export default function AdminApprovalsPage() {
           </span>
         </div>
 
-        <div className="rounded-xl border border-border bg-surface p-3.5 shadow-sm">
+        <div className="rounded border border-border bg-surface p-3.5 shadow-sm">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-secondary" />
             <input
@@ -90,7 +182,7 @@ export default function AdminApprovalsPage() {
                 setQ(e.target.value);
                 setPage(1);
               }}
-              className="min-h-[38px] w-full rounded-lg border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
+              className="min-h-[38px] w-full rounded border border-border bg-background pl-8 pr-3 text-xs focus:border-brand-primary focus:outline-none"
             />
           </div>
         </div>
@@ -113,99 +205,163 @@ export default function AdminApprovalsPage() {
             Moderation queue is clear. All submitted listings have been reviewed.
           </div>
         ) : (
-          <div className="divide-y divide-border overflow-hidden rounded border border-border bg-surface shadow-sm">
-            {items.map((item) => {
-              const isRevision =
-                item.status === 'approved' && item.hasPendingRevision && item.pendingRevision;
-              const display = isRevision ? item.pendingRevision : item;
-              const sellerName =
-                item.sellerInfo?.name || item.vendorId?.businessName || 'Community Seller';
-              const sellerDistrict = item.locationDistrict || item.vendorId?.district || 'Dhaka';
-              const thumbUrl = display.images?.[0]?.variants?.thumb || display.images?.[0]?.url;
-              const priceLabel =
-                item.listingType === 'donate' || display.price === 0
-                  ? 'Give for Free'
-                  : formatBdt(display.price, display.priceType);
+          <div className="overflow-hidden rounded border border-border bg-surface shadow-sm">
+            {/* Bulk Selection & Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-warm px-4 py-2.5">
+              <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-ink-primary">
+                <input
+                  type="checkbox"
+                  checked={allOnPageSelected}
+                  onChange={toggleSelectAll}
+                  className="h-4 w-4 rounded border-border accent-brand-primary"
+                />
+                <span>
+                  {selectedIds.size > 0
+                    ? `${selectedIds.size} selected`
+                    : `Select all (${items.length})`}
+                </span>
+              </label>
 
-              return (
-                <div
-                  key={item._id}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-surface-warm"
-                >
-                  <Link
-                    href={`/admin/approvals/${item._id}`}
-                    className="flex min-w-0 flex-1 items-center gap-3.5"
+              {selectedIds.size > 0 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => openBulkConfirm('approve')}
+                    className="inline-flex items-center gap-1.5 rounded bg-brand-primary px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-brand-secondary disabled:opacity-50"
                   >
-                    <img
-                      src={resolveAssetUrl(thumbUrl)}
-                      alt={display.title}
-                      className="h-12 w-12 shrink-0 rounded border border-border bg-background object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-bold text-ink-primary hover:text-brand-primary">
-                          {display.title}
-                        </span>
-                        <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                            isRevision ? 'bg-blue-50 text-blue-800' : 'bg-amber-50 text-amber-800'
-                          }`}
-                        >
-                          {isRevision ? 'Revision' : 'New'}
-                        </span>
-                        {item.condition && (
-                          <span className="hidden shrink-0 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium capitalize text-ink-secondary sm:inline-block">
-                            {String(item.condition).replace('_', ' ')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-secondary">
-                        <span className="inline-flex items-center gap-1">
-                          <User className="h-3 w-3 text-brand-primary" />
-                          {sellerName}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3 w-3 text-accent" />
-                          {sellerDistrict}
-                        </span>
-                        <span className="font-bold tabular-nums text-brand-primary">{priceLabel}</span>
-                      </div>
-                    </div>
-                  </Link>
-
-                  {/* Right-side Tick & Cross action buttons */}
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busyId === item._id}
-                      onClick={() => void decide(item._id, 'approve', Boolean(isRevision))}
-                      title="Approve & Publish"
-                      aria-label={`Approve ${display.title}`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded border border-emerald-200 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white disabled:opacity-40"
-                    >
-                      <Check className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === item._id}
-                      onClick={() => {
-                        setRejectTarget({
-                          id: item._id,
-                          title: display.title,
-                          isRevision: Boolean(isRevision),
-                        });
-                        setRejectReason('');
-                      }}
-                      title="Reject Listing"
-                      aria-label={`Reject ${display.title}`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded border border-rose-200 bg-rose-50 text-rose-700 transition-colors hover:bg-rose-600 hover:text-white disabled:opacity-40"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
+                    <Check className="h-3.5 w-3.5" />
+                    Approve Selected ({selectedIds.size})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => openBulkConfirm('reject')}
+                    className="inline-flex items-center gap-1.5 rounded border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-danger transition-colors hover:bg-rose-600 hover:text-white disabled:opacity-50"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Reject Selected ({selectedIds.size})
+                  </button>
                 </div>
-              );
-            })}
+              )}
+            </div>
+
+            <div className="divide-y divide-border">
+              {items.map((item) => {
+                const isRevision =
+                  item.status === 'approved' && item.hasPendingRevision && item.pendingRevision;
+                const display = isRevision ? item.pendingRevision : item;
+                const sellerName =
+                  item.sellerInfo?.name || item.vendorId?.businessName || 'Community Seller';
+                const sellerDistrict = item.locationDistrict || item.vendorId?.district || 'Dhaka';
+                const thumbUrl = display.images?.[0]?.variants?.thumb || display.images?.[0]?.url;
+                const priceLabel =
+                  item.listingType === 'donate' || display.price === 0
+                    ? 'Give for Free'
+                    : formatBdt(display.price, display.priceType);
+                const checked = selectedIds.has(item._id);
+
+                return (
+                  <div
+                    key={item._id}
+                    className={`flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-surface-warm ${
+                      checked ? 'bg-emerald-50/40' : ''
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleRow(item._id)}
+                        aria-label={`Select ${display.title}`}
+                        className="h-4 w-4 shrink-0 cursor-pointer rounded border-border accent-brand-primary"
+                      />
+
+                      <Link
+                        href={`/admin/approvals/${item._id}`}
+                        className="flex min-w-0 flex-1 items-center gap-3.5"
+                      >
+                        <img
+                          src={resolveAssetUrl(thumbUrl)}
+                          alt={display.title}
+                          className="h-12 w-12 shrink-0 rounded border border-border bg-background object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate text-sm font-bold text-ink-primary hover:text-brand-primary">
+                              {display.title}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                isRevision ? 'bg-blue-50 text-blue-800' : 'bg-amber-50 text-amber-800'
+                              }`}
+                            >
+                              {isRevision ? 'Revision' : 'New'}
+                            </span>
+                            {item.condition && (
+                              <span className="hidden shrink-0 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium capitalize text-ink-secondary sm:inline-block">
+                                {String(item.condition).replace('_', ' ')}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-secondary">
+                            <span className="inline-flex items-center gap-1">
+                              <User className="h-3 w-3 text-brand-primary" />
+                              {sellerName}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3 w-3 text-accent" />
+                              {sellerDistrict}
+                            </span>
+                            <span className="font-bold tabular-nums text-brand-primary">{priceLabel}</span>
+                          </div>
+                        </div>
+                      </Link>
+                    </div>
+
+                    {/* Right-side Tick & Cross action buttons */}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setConfirmState({
+                            kind: 'single',
+                            decision: 'approve',
+                            productId: item._id,
+                            title: display.title,
+                            isRevision: Boolean(isRevision),
+                          })
+                        }
+                        title="Approve & Publish"
+                        aria-label={`Approve ${display.title}`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded border border-emerald-200 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white disabled:opacity-40"
+                      >
+                        <Check className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setConfirmState({
+                            kind: 'single',
+                            decision: 'reject',
+                            productId: item._id,
+                            title: display.title,
+                            isRevision: Boolean(isRevision),
+                          })
+                        }
+                        title="Reject Listing"
+                        aria-label={`Reject ${display.title}`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded border border-rose-200 bg-rose-50 text-rose-700 transition-colors hover:bg-rose-600 hover:text-white disabled:opacity-40"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -217,59 +373,19 @@ export default function AdminApprovalsPage() {
           onPageChange={setPage}
         />
 
-        {/* Lightweight Rejection Reason Modal */}
-        {rejectTarget && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Reject listing"
-          >
-            <div className="w-full max-w-md rounded border border-border bg-surface p-5 shadow-xl space-y-3">
-              <div className="flex items-center justify-between border-b border-border pb-2.5">
-                <h2 className="text-sm font-bold text-ink-primary">Reject Listing</h2>
-                <button type="button" onClick={() => setRejectTarget(null)} aria-label="Close">
-                  <X className="h-4 w-4 text-ink-secondary" />
-                </button>
-              </div>
-              <p className="text-xs text-ink-secondary">
-                Provide a brief rejection reason for <strong>{rejectTarget.title}</strong>:
-              </p>
-              <textarea
-                rows={3}
-                required
-                placeholder="e.g. Blurry photos, incomplete details, or prohibited item..."
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                className="w-full rounded border border-border bg-background p-2.5 text-xs focus:border-brand-primary focus:outline-none"
-              />
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setRejectTarget(null)}
-                  className="rounded border border-border px-4 py-2 text-xs font-semibold text-ink-secondary hover:bg-surface-warm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={rejectReason.trim().length < 5 || busyId === rejectTarget.id}
-                  onClick={() =>
-                    void decide(
-                      rejectTarget.id,
-                      'reject',
-                      rejectTarget.isRevision,
-                      rejectReason.trim()
-                    )
-                  }
-                  className="rounded bg-danger px-4 py-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-40"
-                >
-                  Confirm Reject
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <ConfirmDialog
+          open={Boolean(confirmState)}
+          title={confirmTitle}
+          description={confirmDescription}
+          confirmLabel="Yes"
+          cancelLabel="No"
+          tone={confirmState?.decision === 'approve' ? 'primary' : 'danger'}
+          busy={busy}
+          onCancel={() => {
+            if (!busy) setConfirmState(null);
+          }}
+          onConfirm={() => void executeConfirm()}
+        />
       </div>
     </PortalShell>
   );

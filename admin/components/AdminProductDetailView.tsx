@@ -129,10 +129,10 @@ export function AdminProductDetailView({
   const qc = useQueryClient();
 
   const [selectedIdx, setSelectedIdx] = useState(0);
-  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmDecision, setConfirmDecision] = useState<'approve' | 'reject' | null>(null);
 
   const detailQuery = useQuery({
     queryKey: ['admin-moderation-detail', productId],
@@ -154,7 +154,6 @@ export function AdminProductDetailView({
         method: 'POST',
         body: JSON.stringify({
           decision,
-          reason: reason || undefined,
           ...(isPendingRevision ? { approveRevision: true } : {}),
         }),
       });
@@ -504,35 +503,26 @@ export function AdminProductDetailView({
                   )}
 
                   {needsApprovalDecision ? (
-                    <>
-                      <textarea
-                        rows={3}
-                        placeholder="Rejection reason (required if rejecting)..."
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        className="w-full rounded border border-border bg-background p-2.5 text-xs focus:border-brand-primary focus:outline-none"
-                      />
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void decide('approve')}
-                          className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded bg-success px-3 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
-                        >
-                          <Check className="h-4 w-4" />
-                          {isPendingRevision ? 'Approve Revision' : 'Approve'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void decide('reject')}
-                          className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded bg-danger px-3 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
-                        >
-                          <X className="h-4 w-4" />
-                          {isPendingRevision ? 'Reject Revision' : 'Reject'}
-                        </button>
-                      </div>
-                    </>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmDecision('approve')}
+                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded bg-success px-3 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
+                      >
+                        <Check className="h-4 w-4" />
+                        {isPendingRevision ? 'Approve Revision' : 'Approve'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmDecision('reject')}
+                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded bg-danger px-3 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
+                      >
+                        <X className="h-4 w-4" />
+                        {isPendingRevision ? 'Reject Revision' : 'Reject'}
+                      </button>
+                    </div>
                   ) : (
                     <div className="space-y-2">
                       {product.status !== 'suspended' ? (
@@ -572,6 +562,28 @@ export function AdminProductDetailView({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmDecision)}
+        title={confirmDecision === 'approve' ? 'Approve this listing?' : 'Reject this listing?'}
+        description={
+          confirmDecision === 'approve'
+            ? `"${product?.title || 'This listing'}" will be published live on the marketplace.`
+            : `"${product?.title || 'This listing'}" and its uploaded images will be permanently deleted.`
+        }
+        confirmLabel="Yes"
+        cancelLabel="No"
+        tone={confirmDecision === 'approve' ? 'primary' : 'danger'}
+        busy={busy}
+        onCancel={() => {
+          if (!busy) setConfirmDecision(null);
+        }}
+        onConfirm={() => {
+          const decision = confirmDecision;
+          setConfirmDecision(null);
+          if (decision) void decide(decision);
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOpen}

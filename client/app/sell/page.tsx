@@ -32,6 +32,37 @@ interface FlatCategory extends CategoryItem {
   attributeSchema?: string[];
 }
 
+const MAX_DEVICE_UPLOADS = 10;
+const DEVICE_UPLOAD_WINDOW_MS = 24 * 60 * 60 * 1000;
+const DEVICE_UPLOAD_KEY = 'bh_sell_uploads_v1';
+
+function readRecentDeviceUploads(): number[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(DEVICE_UPLOAD_KEY);
+    const parsed = raw ? (JSON.parse(raw) as number[]) : [];
+    const cutoff = Date.now() - DEVICE_UPLOAD_WINDOW_MS;
+    const active = Array.isArray(parsed)
+      ? parsed.filter((ts) => typeof ts === 'number' && ts > cutoff)
+      : [];
+    window.localStorage.setItem(DEVICE_UPLOAD_KEY, JSON.stringify(active));
+    return active;
+  } catch {
+    return [];
+  }
+}
+
+function recordDeviceUpload(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const next = [...readRecentDeviceUploads(), Date.now()];
+    window.localStorage.setItem(DEVICE_UPLOAD_KEY, JSON.stringify(next));
+    return next.length;
+  } catch {
+    return 0;
+  }
+}
+
 function PublicSellContent() {
   const { lang, t } = useLanguage();
   const searchParams = useSearchParams();
@@ -88,6 +119,13 @@ function PublicSellContent() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
+  const [deviceUploadCount, setDeviceUploadCount] = useState(0);
+
+  useEffect(() => {
+    setDeviceUploadCount(readRecentDeviceUploads().length);
+  }, []);
+
+  const deviceLimitReached = deviceUploadCount >= MAX_DEVICE_UPLOADS;
   const [draggedImgIdx, setDraggedImgIdx] = useState<number | null>(null);
   const [dragOverImgIdx, setDragOverImgIdx] = useState<number | null>(null);
 
@@ -140,6 +178,15 @@ function PublicSellContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (readRecentDeviceUploads().length >= MAX_DEVICE_UPLOADS) {
+      setDeviceUploadCount(MAX_DEVICE_UPLOADS);
+      setErrorMsg(
+        lang === 'bn'
+          ? 'এই ডিভাইস থেকে সর্বোচ্চ ১০টি পণ্য আপলোডের সীমা পূর্ণ হয়েছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'
+          : 'Upload limit reached: maximum 10 product uploads are allowed per device.'
+      );
+      return;
+    }
 
     if (images.length === 0) {
       setErrorMsg('Please upload at least one product photo.');
@@ -210,6 +257,7 @@ function PublicSellContent() {
           images,
         }),
       });
+      setDeviceUploadCount(recordDeviceUpload());
       setSubmittedTitle(title);
     } catch (err) {
       setErrorMsg((err as Error).message);
@@ -291,6 +339,20 @@ function PublicSellContent() {
           </div>
         </div>
       </div>
+
+      {deviceLimitReached && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            {lang === 'bn'
+              ? 'সতর্কতা: এই ডিভাইস থেকে সর্বোচ্চ ১০টি পণ্য আপলোডের সীমা পূর্ণ হয়েছে।'
+              : 'Rate limit reached: This device has reached the maximum limit of 10 product uploads.'}
+          </span>
+        </div>
+      )}
 
       {errorMsg && (
         <div role="alert" className="flex items-center gap-2 rounded border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
@@ -985,7 +1047,7 @@ function PublicSellContent() {
 
             <button
               type="submit"
-              disabled={submitting || uploading}
+              disabled={submitting || uploading || deviceLimitReached}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-brand-primary px-6 text-sm font-bold text-white shadow hover:bg-brand-secondary disabled:opacity-50"
             >
               {submitting ? t.sell.submitting : t.sell.submitBtn}

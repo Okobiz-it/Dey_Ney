@@ -126,6 +126,24 @@ export interface ApiEnvelope<T> {
 }
 
 const VISITOR_TOKEN_STORAGE_KEY = 'bh_vid_token';
+const DEVICE_ID_STORAGE_KEY = 'bh_device_id';
+
+export function getDeviceId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    let id = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (!id) {
+      id =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
 
 export function getStoredVisitorToken(): string | null {
   if (typeof window === 'undefined') return null;
@@ -155,12 +173,14 @@ export async function apiFetch<T>(
 ): Promise<ApiEnvelope<T>> {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
   const visitorToken = getStoredVisitorToken();
+  const deviceId = getDeviceId();
   const res = await fetch(url, {
     ...options,
     credentials: 'include',
     headers: {
       ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(visitorToken ? { 'X-Visitor-Token': visitorToken } : {}),
+      ...(deviceId ? { 'X-Device-Id': deviceId } : {}),
       ...(options.headers || {}),
     },
   });

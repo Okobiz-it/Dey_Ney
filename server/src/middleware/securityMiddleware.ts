@@ -80,13 +80,27 @@ export const publicUploadRateLimiter = rateLimit({
 });
 
 export const publicSubmitRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: isTest ? 1000 : 12,
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: isTest ? 1000 : 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  keyGenerator: (req: Request) => {
+    const deviceId =
+      typeof req.headers['x-device-id'] === 'string'
+        ? req.headers['x-device-id'].trim().slice(0, 64)
+        : '';
+    const visitorHeader =
+      typeof req.headers['x-visitor-token'] === 'string'
+        ? req.headers['x-visitor-token'].trim().slice(0, 40)
+        : '';
+    const visitorCookie =
+      typeof req.cookies?.bh_vid === 'string' ? req.cookies.bh_vid.trim().slice(0, 40) : '';
+    const deviceKey = deviceId || visitorHeader || visitorCookie || 'anon';
+    return `${req.ip || 'unknown'}:${deviceKey}`;
+  },
   message: {
     success: false,
-    message: 'Too many product submissions. Please try again later.',
+    message: 'Upload limit reached: a maximum of 10 product listings per device is allowed.',
     code: 'RATE_LIMITED',
   },
 });

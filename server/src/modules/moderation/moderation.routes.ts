@@ -1,10 +1,11 @@
-import { Router } from 'express';
+import { Request, Router } from 'express';
 import { z } from 'zod';
 import { Types } from 'mongoose';
 import { addTwoMonths, ProductModel } from '../../database/models/Product';
 import { SellerContactModel } from '../../database/models/SellerContact';
 import { VendorProfileModel } from '../../database/models/VendorProfile';
 import { ProductModerationLogModel } from '../../database/models/ModerationLog';
+import { InventoryLogModel } from '../../database/models/InventoryLog';
 import { NotificationModel } from '../../database/models/Notification';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
@@ -20,6 +21,240 @@ const moderationDecisionSchema = z.object({
   reason: z.string().max(1000).optional(),
   approveRevision: z.boolean().optional(),
 });
+
+const bulkDecisionSchema = z.object({
+  decision: z.enum(['approve', 'reject']),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        approveRevision: z.boolean().optional(),
+      })
+    )
+    .min(1)
+    .max(100),
+});
+
+async function applyModerationDecision(params: {
+  productId: string;
+  decision: 'approve' | 'reject' | 'suspend';
+  reason?: string;
+  approveRevision?: boolean;
+  actorId: string;
+  actorRole: string;
+  req: Request;
+}) {
+  const { productId, decision, reason, approveRevision, actorId, actorRole, req } = params;
+  const product = await ProductModel.findById(productId);
+  if (!product) throw new AppError(404, 'Product not found', 'NOT_FOUND');
+
+  const prevStatus = product.status;
+  const cleanReason = reason ? sanitizePlainText(reason, 1000) : '';
+
+  // Rejecting a newly submitted listing permanently deletes it from MongoDB and Cloudinary
+  if (decision === 'reject' && !(approveRevision && product.hasPendingRevision && product.pendingRevision)) {
+    const allImages = [
+      ...(Array.isArray(product.images) ? product.images : []),
+      ...(Array.isArray(product.pendingRevision?.images) ? product.pendingRevision.images : []),
+    ];
+
+    await Promise.all([
+      deleteProductImages(allImages, String(product._id)),
+      ProductModel.findByIdAndDelete(product._id),
+      ProductModerationLogModel.deleteMany({ productId: product._id }),
+      InventoryLogModel.deleteMany({ productId: product._id }),
+    ]);
+
+    if (product.vendorId) {
+      const approvedCount = await ProductModel.countDocuments({
+        vendorId: product.vendorId,
+        status: 'approved',
+      });
+      const vendor = await VendorProfileModel.findByIdAndUpdate(
+        product.vendorId,
+        { $set: { approvedProductCount: approvedCount } },
+        { new: true }
+      ).lean();
+
+      if (vendor) {
+        await NotificationModel.create({
+          recipientUserId: vendor.userId,
+          recipientRole: 'vendor',
+          type: 'product_rejected',
+          title: 'Listing Rejected',
+          message: `Your product "${product.title}" was rejected and removed.`,
+          link: '/vendor/products',
+        });
+      }
+    }
+
+    await recordAuditLog({
+      actorId,
+      actorRole,
+      action: 'product_rejected_deleted',
+      targetType: 'Product',
+      targetId: String(product._id),
+      details: { title: product.title, prevStatus, reason: cleanReason || undefined },
+      req,
+    });
+
+    return {
+      deleted: true,
+      id: String(product._id),
+      logAction: 'rejected' as const,
+      result: { deleted: true, _id: String(product._id), status: 'deleted' },
+    };
+  }
+
+  let logAction:
+    | 'approved'
+    | 'rejected'
+    | 'revision_approved'
+    | 'revision_rejected'
+    | 'suspended' = 'approved';
+
+  let replacedImages: typeof product.images = [];
+
+  if (approveRevision && product.hasPendingRevision && product.pendingRevision && decision !== 'suspend') {
+    if (decision === 'approve') {
+      const rev = product.pendingRevision;
+      const prevImages = Array.isArray(product.images) ? [...product.images] : [];
+      product.title = rev.title;
+      product.titleBn = rev.titleBn;
+      product.shortDescription = rev.shortDescription;
+      product.description = rev.description;
+      product.categoryId = rev.categoryId;
+      product.subcategoryId = rev.subcategoryId ?? null;
+      product.priceType = rev.priceType;
+      product.price = rev.price ?? null;
+      if (rev.listingType) product.listingType = rev.listingType;
+      if (rev.condition) product.condition = rev.condition;
+      if (rev.discountType) product.discountType = rev.discountType;
+      if (rev.discountValue !== undefined) product.discountValue = rev.discountValue;
+      if (rev.discountPercent !== undefined) product.discountPercent = rev.discountPercent;
+      if (rev.deliveryAvailable !== undefined) product.deliveryAvailable = rev.deliveryAvailable;
+      if (rev.hasWarranty !== undefined) product.hasWarranty = rev.hasWarranty;
+      if (rev.warrantyDays !== undefined) product.warrantyDays = rev.warrantyDays;
+      if (rev.locationDivision !== undefined) product.locationDivision = rev.locationDivision;
+      if (rev.locationDistrict !== undefined) product.locationDistrict = rev.locationDistrict;
+      if (rev.streetAddress !== undefined) product.streetAddress = rev.streetAddress;
+      product.specifications = new Map(Object.entries(rev.specifications || {}));
+      product.images = rev.images;
+      product.searchKeywords = rev.searchKeywords;
+      product.seoTitle = rev.seoTitle;
+      product.seoDescription = rev.seoDescription;
+      product.pendingRevision = null;
+      product.hasPendingRevision = false;
+      product.approvedBy = new Types.ObjectId(actorId);
+      product.approvedAt = new Date();
+      logAction = 'revision_approved';
+
+      const nextKeys = new Set((rev.images || []).map((img) => img.key || img.url));
+      replacedImages = prevImages.filter((img) => !nextKeys.has(img.key || img.url));
+    } else if (decision === 'reject') {
+      const revImages = Array.isArray(product.pendingRevision.images) ? product.pendingRevision.images : [];
+      const liveKeys = new Set((product.images || []).map((img) => img.key || img.url));
+      replacedImages = revImages.filter((img) => !liveKeys.has(img.key || img.url));
+      product.pendingRevision = null;
+      product.hasPendingRevision = false;
+      product.rejectionReason = cleanReason || undefined;
+      logAction = 'revision_rejected';
+    }
+  } else {
+    if (decision === 'approve') {
+      if (product.vendorId) {
+        const vendor = await VendorProfileModel.findById(product.vendorId).select('status').lean();
+        if (!vendor || vendor.status !== 'active') {
+          throw new AppError(
+            400,
+            'Cannot approve product belonging to an inactive or suspended vendor',
+            'VENDOR_INACTIVE'
+          );
+        }
+      }
+      product.status = 'approved';
+      product.rejectionReason = undefined;
+      product.approvedBy = new Types.ObjectId(actorId);
+      product.approvedAt = new Date();
+      if (!product.publishedAt) product.publishedAt = new Date();
+      if (product.ownershipType === 'vendor') {
+        product.expiresAt = addTwoMonths(new Date());
+        if (prevStatus !== 'approved' && product.sellerInfo?.mobile) {
+          await SellerContactModel.updateOne(
+            { mobile: product.sellerInfo.mobile },
+            { $inc: { approvedListings: 1 } }
+          );
+        }
+      }
+      logAction = 'approved';
+    } else if (decision === 'suspend') {
+      product.status = 'suspended';
+      product.pendingRevision = null;
+      product.hasPendingRevision = false;
+      product.rejectionReason = cleanReason || undefined;
+      logAction = 'suspended';
+    }
+  }
+
+  await product.save();
+  if (replacedImages.length > 0) {
+    await deleteProductImages(replacedImages, String(product._id));
+  }
+
+  if (product.vendorId) {
+    const approvedCount = await ProductModel.countDocuments({
+      vendorId: product.vendorId,
+      status: 'approved',
+    });
+    const vendor = await VendorProfileModel.findByIdAndUpdate(
+      product.vendorId,
+      { $set: { approvedProductCount: approvedCount } },
+      { new: true }
+    ).lean();
+
+    if (vendor) {
+      await NotificationModel.create({
+        recipientUserId: vendor.userId,
+        recipientRole: 'vendor',
+        type: `product_${logAction}`,
+        title: `Listing ${decision === 'approve' ? 'Approved' : decision === 'reject' ? 'Rejected' : 'Suspended'}`,
+        message:
+          decision === 'approve'
+            ? `Your product "${product.title}" is now approved and live on DeyNey.`
+            : `Your product "${product.title}" was ${decision}ed${cleanReason ? `: ${cleanReason}` : '.'}`,
+        link: `/vendor/products/${product._id}/edit`,
+      });
+    }
+  }
+
+  await ProductModerationLogModel.create({
+    productId: product._id,
+    vendorId: product.vendorId,
+    action: logAction,
+    actorId,
+    actorRole,
+    reason: cleanReason || undefined,
+    previousStatus: prevStatus,
+    newStatus: product.status,
+  });
+
+  await recordAuditLog({
+    actorId,
+    actorRole,
+    action: `product_${logAction}`,
+    targetType: 'Product',
+    targetId: String(product._id),
+    details: { prevStatus, newStatus: product.status, reason: cleanReason || undefined },
+    req,
+  });
+
+  return {
+    deleted: false,
+    id: String(product._id),
+    logAction,
+    result: product,
+  };
+}
 
 // Admin: Moderation queue (pending_review + approved listings with pendingRevision)
 router.get(
@@ -83,6 +318,43 @@ router.get(
   })
 );
 
+router.post(
+  '/bulk-decision',
+  requireAuth,
+  requireRole('admin', 'super_admin'),
+  validateBody(bulkDecisionSchema),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const { decision, items } = req.body as z.infer<typeof bulkDecisionSchema>;
+    let processed = 0;
+    const failed: { productId: string; error: string }[] = [];
+
+    for (const item of items) {
+      try {
+        await applyModerationDecision({
+          productId: item.productId,
+          decision,
+          approveRevision: item.approveRevision,
+          actorId: req.auth!.sub,
+          actorRole: req.auth!.role,
+          req,
+        });
+        processed += 1;
+      } catch (err) {
+        failed.push({
+          productId: item.productId,
+          error: (err as Error).message || 'Failed',
+        });
+      }
+    }
+
+    return sendSuccess(
+      res,
+      { processed, failed, decision },
+      `Bulk ${decision} completed (${processed}/${items.length})`
+    );
+  })
+);
+
 router.get(
   '/:productId',
   requireAuth,
@@ -116,159 +388,17 @@ router.post(
   validateBody(moderationDecisionSchema),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { decision, reason, approveRevision } = req.body as z.infer<typeof moderationDecisionSchema>;
-    const product = await ProductModel.findById(req.params.productId);
-    if (!product) throw new AppError(404, 'Product not found', 'NOT_FOUND');
-
-    if ((decision === 'reject' || decision === 'suspend') && (!reason || reason.trim().length < 5)) {
-      throw new AppError(400, 'Please provide a clear reason for rejection or suspension', 'REASON_REQUIRED');
-    }
-
-    const prevStatus = product.status;
-    let logAction:
-      | 'approved'
-      | 'rejected'
-      | 'revision_approved'
-      | 'revision_rejected'
-      | 'suspended' = 'approved';
-
-    let replacedImages: typeof product.images = [];
-
-    if (approveRevision && product.hasPendingRevision && product.pendingRevision && decision !== 'suspend') {
-      if (decision === 'approve') {
-        const rev = product.pendingRevision;
-        const prevImages = Array.isArray(product.images) ? [...product.images] : [];
-        product.title = rev.title;
-        product.titleBn = rev.titleBn;
-        product.shortDescription = rev.shortDescription;
-        product.description = rev.description;
-        product.categoryId = rev.categoryId;
-        product.subcategoryId = rev.subcategoryId ?? null;
-        product.priceType = rev.priceType;
-        product.price = rev.price ?? null;
-        if (rev.listingType) product.listingType = rev.listingType;
-        if (rev.condition) product.condition = rev.condition;
-        if (rev.discountType) product.discountType = rev.discountType;
-        if (rev.discountValue !== undefined) product.discountValue = rev.discountValue;
-        if (rev.discountPercent !== undefined) product.discountPercent = rev.discountPercent;
-        if (rev.deliveryAvailable !== undefined) product.deliveryAvailable = rev.deliveryAvailable;
-        if (rev.hasWarranty !== undefined) product.hasWarranty = rev.hasWarranty;
-        if (rev.warrantyDays !== undefined) product.warrantyDays = rev.warrantyDays;
-        if (rev.locationDivision !== undefined) product.locationDivision = rev.locationDivision;
-        if (rev.locationDistrict !== undefined) product.locationDistrict = rev.locationDistrict;
-        if (rev.streetAddress !== undefined) product.streetAddress = rev.streetAddress;
-        product.specifications = new Map(Object.entries(rev.specifications || {}));
-        product.images = rev.images;
-        product.searchKeywords = rev.searchKeywords;
-        product.seoTitle = rev.seoTitle;
-        product.seoDescription = rev.seoDescription;
-        product.pendingRevision = null;
-        product.hasPendingRevision = false;
-        product.approvedBy = new Types.ObjectId(req.auth!.sub);
-        product.approvedAt = new Date();
-        logAction = 'revision_approved';
-
-        const nextKeys = new Set((rev.images || []).map((img) => img.key || img.url));
-        replacedImages = prevImages.filter((img) => !nextKeys.has(img.key || img.url));
-      } else if (decision === 'reject') {
-        const revImages = Array.isArray(product.pendingRevision.images) ? product.pendingRevision.images : [];
-        const liveKeys = new Set((product.images || []).map((img) => img.key || img.url));
-        replacedImages = revImages.filter((img) => !liveKeys.has(img.key || img.url));
-        product.pendingRevision = null;
-        product.hasPendingRevision = false;
-        product.rejectionReason = sanitizePlainText(reason || '', 1000);
-        logAction = 'revision_rejected';
-      }
-    } else {
-      if (decision === 'approve') {
-        if (product.vendorId) {
-          const vendor = await VendorProfileModel.findById(product.vendorId).select('status').lean();
-          if (!vendor || vendor.status !== 'active') {
-            throw new AppError(400, 'Cannot approve product belonging to an inactive or suspended vendor', 'VENDOR_INACTIVE');
-          }
-        }
-        product.status = 'approved';
-        product.rejectionReason = undefined;
-        product.approvedBy = new Types.ObjectId(req.auth!.sub);
-        product.approvedAt = new Date();
-        if (!product.publishedAt) product.publishedAt = new Date();
-        // Public seller listings automatically expire 2 months after approval
-        if (product.ownershipType === 'vendor') {
-          product.expiresAt = addTwoMonths(new Date());
-          if (prevStatus !== 'approved' && product.sellerInfo?.mobile) {
-            await SellerContactModel.updateOne(
-              { mobile: product.sellerInfo.mobile },
-              { $inc: { approvedListings: 1 } }
-            );
-          }
-        }
-        logAction = 'approved';
-      } else if (decision === 'reject') {
-        product.status = 'rejected';
-        product.rejectionReason = sanitizePlainText(reason || '', 1000);
-        logAction = 'rejected';
-      } else if (decision === 'suspend') {
-        product.status = 'suspended';
-        product.pendingRevision = null;
-        product.hasPendingRevision = false;
-        product.rejectionReason = sanitizePlainText(reason || '', 1000);
-        logAction = 'suspended';
-      }
-    }
-
-    await product.save();
-    if (replacedImages.length > 0) {
-      await deleteProductImages(replacedImages, String(product._id));
-    }
-
-    // Update vendor approved product count
-    if (product.vendorId) {
-      const approvedCount = await ProductModel.countDocuments({
-        vendorId: product.vendorId,
-        status: 'approved',
-      });
-      const vendor = await VendorProfileModel.findByIdAndUpdate(
-        product.vendorId,
-        { $set: { approvedProductCount: approvedCount } },
-        { new: true }
-      ).lean();
-
-      if (vendor) {
-        await NotificationModel.create({
-          recipientUserId: vendor.userId,
-          recipientRole: 'vendor',
-          type: `product_${logAction}`,
-          title: `Listing ${decision === 'approve' ? 'Approved' : decision === 'reject' ? 'Rejected' : 'Suspended'}`,
-          message:
-            decision === 'approve'
-              ? `Your product "${product.title}" is now approved and live on DeyNey.`
-              : `Your product "${product.title}" was ${decision}ed: ${product.rejectionReason}`,
-          link: `/vendor/products/${product._id}/edit`,
-        });
-      }
-    }
-
-    await ProductModerationLogModel.create({
-      productId: product._id,
-      vendorId: product.vendorId,
-      action: logAction,
+    const outcome = await applyModerationDecision({
+      productId: String(req.params.productId),
+      decision,
+      reason,
+      approveRevision,
       actorId: req.auth!.sub,
       actorRole: req.auth!.role,
-      reason: reason ? sanitizePlainText(reason, 1000) : undefined,
-      previousStatus: prevStatus,
-      newStatus: product.status,
-    });
-
-    await recordAuditLog({
-      actorId: req.auth!.sub,
-      actorRole: req.auth!.role,
-      action: `product_${logAction}`,
-      targetType: 'Product',
-      targetId: String(product._id),
-      details: { prevStatus, newStatus: product.status, reason },
       req,
     });
 
-    return sendSuccess(res, product, `Moderation decision (${logAction}) applied`);
+    return sendSuccess(res, outcome.result, `Moderation decision (${outcome.logAction}) applied`);
   })
 );
 
