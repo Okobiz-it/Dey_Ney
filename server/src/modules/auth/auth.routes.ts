@@ -54,27 +54,26 @@ const verifyEmailSchema = z.object({
   token: z.string().min(16),
 });
 
-function setAuthCookies(res: Response, accessToken: string, refreshToken: string): void {
+function authCookieOptions(maxAge?: number) {
   const isProd = env.NODE_ENV === 'production';
-  res.cookie('bh_access_token', accessToken, {
+  return {
     httpOnly: true,
     secure: isProd,
-    sameSite: 'lax',
-    maxAge: 15 * 60 * 1000,
+    sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
     path: '/',
-  });
-  res.cookie('bh_refresh_token', refreshToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: '/',
-  });
+    ...(typeof maxAge === 'number' ? { maxAge } : {}),
+  };
+}
+
+function setAuthCookies(res: Response, accessToken: string, refreshToken: string): void {
+  res.cookie('bh_access_token', accessToken, authCookieOptions(15 * 60 * 1000));
+  res.cookie('bh_refresh_token', refreshToken, authCookieOptions(7 * 24 * 60 * 60 * 1000));
 }
 
 function clearAuthCookies(res: Response): void {
-  res.clearCookie('bh_access_token', { path: '/' });
-  res.clearCookie('bh_refresh_token', { path: '/' });
+  const opts = authCookieOptions();
+  res.clearCookie('bh_access_token', opts);
+  res.clearCookie('bh_refresh_token', opts);
 }
 
 router.post(

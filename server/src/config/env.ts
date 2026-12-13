@@ -25,7 +25,9 @@ const envSchema = z.object({
   SMTP_FROM: z.string().default('DeyNey Marketplace <no-reply@deyney.local>'),
   STORAGE_PROVIDER: z.enum(['local', 'cloudinary', 's3']).default('local'),
   CLOUDINARY_URL: z.string().optional(),
-  UPLOAD_DIR: z.string().default(path.resolve(process.cwd(), 'uploads')),
+  UPLOAD_DIR: z
+    .string()
+    .default(process.env.VERCEL ? '/tmp/uploads' : path.resolve(process.cwd(), 'uploads')),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(5),
 
   // Generic / default courier selection

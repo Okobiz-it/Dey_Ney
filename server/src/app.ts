@@ -43,13 +43,28 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
-  app.use(
-    cors({
-      origin: [env.CLIENT_URL, env.ADMIN_URL],
-      credentials: true,
-      exposedHeaders: ['X-Visitor-Token', 'X-Request-Id'],
-    })
+  const allowedOrigins = new Set(
+    [env.CLIENT_URL, env.ADMIN_URL]
+      .flatMap((v) => v.split(','))
+      .map((v) => v.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
   );
+
+  // Temporary disable cors
+  // app.use(
+  //   cors({
+  //     origin: (origin, callback) => {
+  //       if (!origin) return callback(null, true);
+  //       const normalized = origin.trim().replace(/\/+$/, '');
+  //       if (allowedOrigins.has(normalized)) {
+  //         return callback(null, true);
+  //       }
+  //       return callback(null, false);
+  //     },
+  //     credentials: true,
+  //     exposedHeaders: ['X-Visitor-Token', 'X-Request-Id'],
+  //   })
+  // );
   app.use(compression());
   app.use(
     express.json({
