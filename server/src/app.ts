@@ -7,7 +7,7 @@ import path from 'path';
 import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env';
 import { openApiSpec } from './config/swagger';
-import { isDatabaseConnected } from './database/connection';
+import { connectDatabase, isDatabaseConnected } from './database/connection';
 import { errorHandler } from './middleware/errorMiddleware';
 import {
   apiRateLimiter,
@@ -67,6 +67,25 @@ export function createApp() {
   // Serve local uploaded images safely when using local storage adapter
   app.use('/uploads', express.static(path.resolve(env.UPLOAD_DIR), { maxAge: '7d' }));
 
+  app.get('/', (_req, res) => {
+    return sendSuccess(res, { service: 'DeyNey API', status: 'ok' });
+  });
+  app.get('/favicon.ico', (_req, res) => {
+    res.status(204).end();
+  });
+
+  // Ensure MongoDB connection is established in serverless environments (e.g. Vercel)
+  app.use(async (_req, _res, next) => {
+    try {
+      if (!isDatabaseConnected()) {
+        await connectDatabase();
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.get('/api/v1/health', (_req, res) => {
     return sendSuccess(res, {
       status: 'ok',
@@ -108,3 +127,6 @@ export function createApp() {
 
   return app;
 }
+
+const app = createApp();
+export default app;
