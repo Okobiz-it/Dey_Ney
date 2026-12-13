@@ -274,13 +274,6 @@ export default function AdminDashboardPage() {
                   Daily trend across product views, recommendation impressions, clicks, and buyer inquiries
                 </p>
               </div>
-              <Link
-                href="/admin/analytics"
-                className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-brand-primary transition-colors hover:border-brand-primary"
-              >
-                Deep Analytics
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
             </div>
 
             <ActivityAreaChart data={trend} defaultSeries="views" heightClass="h-56" />

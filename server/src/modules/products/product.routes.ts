@@ -1297,7 +1297,14 @@ router.get(
     const filter: Record<string, unknown> = {};
 
     if (typeof req.query.status === 'string' && req.query.status.trim()) {
-      filter.status = req.query.status.trim();
+      const statuses = req.query.status
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      filter.status = statuses.length > 1 ? { $in: statuses } : statuses[0];
+    } else {
+      // All Status in /admin/products shows published + unlisted items (approvals stay in /admin/approvals)
+      filter.status = { $in: ['approved', 'suspended'] };
     }
     if (typeof req.query.ownershipType === 'string' && req.query.ownershipType.trim()) {
       filter.ownershipType = req.query.ownershipType.trim();
@@ -1309,7 +1316,45 @@ router.get(
       filter.categoryId = new Types.ObjectId(req.query.categoryId);
     }
     if (typeof req.query.q === 'string' && req.query.q.trim()) {
-      filter.title = new RegExp(escapeRegex(req.query.q.trim()), 'i');
+      const trimmedQ = req.query.q.trim();
+      const rx = new RegExp(escapeRegex(trimmedQ), 'i');
+
+      const [matchedCategories, matchedVendors] = await Promise.all([
+        CategoryModel.find({ $or: [{ name: rx }, { nameBn: rx }] }).select('_id').lean(),
+        VendorProfileModel.find({ businessName: rx }).select('_id').lean(),
+      ]);
+
+      const orConditions: Record<string, unknown>[] = [
+        { title: rx },
+        { titleBn: rx },
+        { slug: rx },
+        { locationDistrict: rx },
+        { locationDivision: rx },
+        { 'sellerInfo.name': rx },
+      ];
+
+      if (matchedCategories.length > 0) {
+        const catIds = matchedCategories.map((c) => c._id);
+        orConditions.push(
+          { categoryId: { $in: catIds } },
+          { subcategoryId: { $in: catIds } },
+          { childCategoryId: { $in: catIds } }
+        );
+      }
+
+      if (matchedVendors.length > 0) {
+        orConditions.push({ vendorId: { $in: matchedVendors.map((v) => v._id) } });
+      }
+
+      const lowerQ = trimmedQ.toLowerCase();
+      if ('deyney official'.includes(lowerQ) || 'official'.includes(lowerQ) || 'admin'.includes(lowerQ)) {
+        orConditions.push({ ownershipType: 'admin' });
+      }
+      if ('community seller'.includes(lowerQ) || 'seller'.includes(lowerQ) || 'vendor'.includes(lowerQ)) {
+        orConditions.push({ ownershipType: 'vendor' });
+      }
+
+      filter.$or = orConditions;
     }
 
     const [products, total] = await Promise.all([

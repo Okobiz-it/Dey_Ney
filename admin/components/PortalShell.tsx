@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
-  BarChart3,
   CheckSquare,
   FolderTree,
   LayoutDashboard,
@@ -46,7 +45,6 @@ const ADMIN_NAV: NavItem[] = [
   { href: '/admin/sellers', label: 'Sellers', icon: Users },
   { href: '/admin/inquiries', label: 'Inquiry & Reports', icon: MessageSquare },
   { href: '/admin/chats', label: 'Live Chats', icon: MessagesSquare },
-  { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 

@@ -22,7 +22,7 @@ const STATUS_BADGE: Record<string, string> = {
 export default function AdminProductsPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState('approved');
+  const [status, setStatus] = useState('');
   const [ownership, setOwnership] = useState('');
   const [page, setPage] = useState(1);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
@@ -88,7 +88,7 @@ export default function AdminProductsPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-secondary" />
             <input
               type="search"
-              placeholder="Search products..."
+              placeholder="Search by product, seller / type, or category..."
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -120,13 +120,9 @@ export default function AdminProductsPage() {
             className="w-44"
             buttonClassName="min-h-[38px] bg-background text-xs font-medium"
             options={[
+              { value: '', label: 'All Status' },
               { value: 'approved', label: 'Approved' },
-              { value: '', label: 'All Statuses' },
-              { value: 'draft', label: 'Draft' },
-              { value: 'pending_review', label: 'Pending Review' },
-              { value: 'rejected', label: 'Rejected' },
               { value: 'suspended', label: 'Unlisted' },
-              { value: 'archived', label: 'Archived' },
             ]}
           />
         </div>
