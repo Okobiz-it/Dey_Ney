@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -17,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
 import {
   ActivityAreaChart,
   DailyTrendPoint,
@@ -73,9 +75,11 @@ function getActionDotColor(action: string): string {
 }
 
 export default function AdminDashboardPage() {
+  const [activityDays, setActivityDays] = useState('30');
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-dashboard'],
-    queryFn: () => portalFetch<AdminDashboardData>('/analytics/admin').then((r) => r.data),
+    queryKey: ['admin-dashboard', activityDays],
+    queryFn: () =>
+      portalFetch<AdminDashboardData>(`/analytics/admin?days=${activityDays}`).then((r) => r.data),
   });
 
   const s = data?.stats;
@@ -269,14 +273,33 @@ export default function AdminDashboardPage() {
           <div className="dashboard-panel flex flex-col justify-between p-6 xl:col-span-8">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
               <div>
-                <h2 className="text-base font-bold text-ink-primary">14-Day Marketplace Activity</h2>
+                <h2 className="text-base font-bold text-ink-primary">
+                  {activityDays}-Day Marketplace Activity
+                </h2>
                 <p className="text-xs text-ink-secondary">
-                  Daily trend across product views, recommendation impressions, clicks, and buyer inquiries
+                  Daily trend of product views across the marketplace
                 </p>
               </div>
+              <ScrollableSelect
+                value={activityDays}
+                onValueChange={setActivityDays}
+                className="w-36"
+                buttonClassName="min-h-[34px] bg-background text-xs font-semibold"
+                options={[
+                  { value: '7', label: 'Last 7 Days' },
+                  { value: '15', label: 'Last 15 Days' },
+                  { value: '30', label: 'Last 30 Days' },
+                  { value: '90', label: 'Last 90 Days' },
+                ]}
+              />
             </div>
 
-            <ActivityAreaChart data={trend} defaultSeries="views" heightClass="h-56" />
+            <ActivityAreaChart
+              data={trend}
+              defaultSeries="views"
+              heightClass="h-56"
+              showSeriesControls={false}
+            />
 
             <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border pt-4">
               <Link
@@ -383,8 +406,8 @@ export default function AdminDashboardPage() {
 
         {/* Bottom Intelligence Row: Top Listings (5) + Category Demand (4) + Recent Timeline (3) */}
         <section className="grid gap-6 xl:grid-cols-12">
-          <div className="dashboard-panel p-6 xl:col-span-5">
-            <div className="mb-4 flex items-center justify-between border-b border-border pb-3.5">
+          <div className="dashboard-panel flex h-[430px] flex-col p-6 xl:col-span-5">
+            <div className="mb-4 flex shrink-0 items-center justify-between border-b border-border pb-3.5">
               <div>
                 <h2 className="text-sm font-bold text-ink-primary">Top Performing Products</h2>
                 <p className="text-[11px] text-ink-secondary">Highest traffic listings across DeyNey</p>
@@ -397,7 +420,7 @@ export default function AdminDashboardPage() {
             {topProducts.length === 0 ? (
               <p className="py-10 text-center text-xs text-ink-secondary">No product view metrics yet.</p>
             ) : (
-              <div className="space-y-3">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                 {topProducts.slice(0, 5).map((p, idx) => {
                   const pct = Math.max(6, Math.round(((p.viewCount || 0) / maxTopViews) * 100));
                   const thumb = p.images?.[0]?.variants?.thumb || p.images?.[0]?.url;
@@ -463,8 +486,8 @@ export default function AdminDashboardPage() {
             )}
           </div>
 
-          <div className="dashboard-panel p-6 xl:col-span-4">
-            <div className="mb-4 flex items-center justify-between border-b border-border pb-3.5">
+          <div className="dashboard-panel flex h-[430px] flex-col p-6 xl:col-span-4">
+            <div className="mb-4 flex shrink-0 items-center justify-between border-b border-border pb-3.5">
               <div>
                 <h2 className="text-sm font-bold text-ink-primary">Category Demand</h2>
                 <p className="text-[11px] text-ink-secondary">View share &amp; active catalog supply</p>
@@ -481,8 +504,8 @@ export default function AdminDashboardPage() {
             {categories.length === 0 ? (
               <p className="py-10 text-center text-xs text-ink-secondary">No category metrics yet.</p>
             ) : (
-              <div className="space-y-4">
-                {categories.slice(0, 6).map((cat) => {
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+                {categories.slice(0, 8).map((cat) => {
                   const barPct = Math.max(
                     6,
                     Math.min(100, Math.round(((cat.totalViews || cat.productCount) / maxCatViews) * 100))
@@ -512,40 +535,44 @@ export default function AdminDashboardPage() {
             )}
           </div>
 
-          <div className="dashboard-panel p-6 xl:col-span-3">
-            <div className="mb-4 flex items-center justify-between border-b border-border pb-3.5">
+          <div className="dashboard-panel flex h-[430px] flex-col p-6 xl:col-span-3">
+            <div className="mb-4 flex shrink-0 items-center justify-between border-b border-border pb-3.5">
               <div>
                 <h2 className="text-sm font-bold text-ink-primary">Recent Activity</h2>
-                <p className="text-[11px] text-ink-secondary">Latest admin events</p>
+                <p className="text-[11px] text-ink-secondary">Recent login history</p>
               </div>
             </div>
 
             {!data?.recentAuditLogs?.length ? (
-              <p className="py-10 text-center text-xs text-ink-secondary">No actions recorded yet.</p>
+              <p className="py-10 text-center text-xs text-ink-secondary">No login history recorded yet.</p>
             ) : (
-              <ol className="relative ml-2 space-y-4 border-l border-border pl-4 text-xs">
-                {data.recentAuditLogs.slice(0, 6).map((log) => (
-                  <li key={log._id} className="relative">
-                    <span
-                      className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full ring-4 ${getActionDotColor(
-                        log.action
-                      )}`}
-                    />
-                    <p className="truncate font-bold text-ink-primary">
-                      {formatActionLabel(log.action)}
-                    </p>
-                    <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-ink-secondary">
-                      <span className="truncate">{log.actorId?.name || log.actorRole}</span>
-                      <span className="shrink-0 tabular-nums">
-                        {new Date(log.createdAt).toLocaleDateString('en-BD', {
-                          month: 'short',
-                          day: 'numeric',
-                        })}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                <ol className="relative ml-2 space-y-4 border-l border-border pl-4 text-xs">
+                  {data.recentAuditLogs.slice(0, 15).map((log) => (
+                    <li key={log._id} className="relative">
+                      <span
+                        className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full ring-4 ${getActionDotColor(
+                          log.action
+                        )}`}
+                      />
+                      <p className="truncate font-bold text-ink-primary">
+                        {formatActionLabel(log.action)}
+                      </p>
+                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-ink-secondary">
+                        <span className="truncate">{log.actorId?.name || log.actorRole}</span>
+                        <span className="shrink-0 tabular-nums">
+                          {new Date(log.createdAt).toLocaleDateString('en-BD', {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             )}
           </div>
         </section>

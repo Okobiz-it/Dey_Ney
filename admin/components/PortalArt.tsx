@@ -241,10 +241,12 @@ export function ActivityAreaChart({
   data,
   defaultSeries = 'views',
   heightClass = 'h-60',
+  showSeriesControls = true,
 }: {
   data: DailyTrendPoint[];
   defaultSeries?: TrendSeriesKey;
   heightClass?: string;
+  showSeriesControls?: boolean;
 }) {
   const gradId = useId();
   const [series, setSeries] = useState<TrendSeriesKey>(defaultSeries);
@@ -302,35 +304,43 @@ export function ActivityAreaChart({
 
   const ticks = [0, 0.25, 0.5, 0.75, 1];
   const active = hoveredIdx !== null ? coords[hoveredIdx] : null;
-  const labelStride = points.length > 10 ? 2 : 1;
+  const labelStride =
+    points.length > 45 ? 10 : points.length > 20 ? 4 : points.length > 10 ? 2 : 1;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(Object.keys(SERIES_META) as TrendSeriesKey[]).map((key) => {
-            const item = SERIES_META[key];
-            const isSelected = series === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSeries(key)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-all ${
-                  isSelected
-                    ? `${item.pillBg} ${item.pillText} shadow-sm`
-                    : 'border-border bg-background text-ink-secondary hover:text-ink-primary'
-                }`}
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: item.color }}
-                />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
+        {showSeriesControls ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(Object.keys(SERIES_META) as TrendSeriesKey[]).map((key) => {
+              const item = SERIES_META[key];
+              const isSelected = series === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSeries(key)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-all ${
+                    isSelected
+                      ? `${item.pillBg} ${item.pillText} shadow-sm`
+                      : 'border-border bg-background text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} />
+            {meta.label}
+          </span>
+        )}
 
         <div className="flex items-center gap-2 rounded-full bg-background px-3 py-1 text-[11px] font-semibold text-ink-secondary tabular-nums">
           {active ? (

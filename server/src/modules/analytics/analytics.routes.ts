@@ -87,8 +87,9 @@ router.get(
   '/admin',
   requireAuth,
   requireRole('admin', 'super_admin', 'support_staff'),
-  asyncHandler(async (_req, res) => {
-    const days = 14;
+  asyncHandler(async (req, res) => {
+    const rawDays = Number(req.query.days);
+    const days = [7, 15, 30, 90].includes(rawDays) ? rawDays : 30;
     const trendStart = new Date();
     trendStart.setHours(0, 0, 0, 0);
     trendStart.setDate(trendStart.getDate() - (days - 1));
@@ -152,7 +153,7 @@ router.get(
         .populate('categoryId', 'name')
         .populate('vendorId', 'businessName')
         .sort({ popularityScore: -1, viewCount: -1 })
-        .limit(8)
+        .limit(5)
         .lean(),
       ProductModel.aggregate([
         { $match: { status: 'approved' } },
@@ -177,10 +178,10 @@ router.get(
           },
         },
       ]),
-      AuditLogModel.find()
+      AuditLogModel.find({ action: /login/i })
         .populate('actorId', 'name email role')
         .sort({ createdAt: -1 })
-        .limit(10)
+        .limit(15)
         .lean(),
       BehaviorEventModel.aggregate([
         {
