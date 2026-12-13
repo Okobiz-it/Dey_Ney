@@ -1,6 +1,18 @@
-import webpush from 'web-push';
+import type WebPushType from 'web-push';
 import { PushSubscriptionModel, WebPushConfigModel } from '../../database/models/PushSubscription';
 import { logger } from '../../utils/logger';
+
+let webpushInstance: typeof WebPushType | null = null;
+const dynamicImport = new Function('specifier', 'return import(specifier)') as <T>(
+  specifier: string
+) => Promise<T>;
+
+async function getWebPush(): Promise<typeof WebPushType> {
+  if (webpushInstance) return webpushInstance;
+  const mod = await dynamicImport<{ default?: typeof WebPushType } & typeof WebPushType>('web-push');
+  webpushInstance = mod.default ?? mod;
+  return webpushInstance;
+}
 
 let cachedKeys: { publicKey: string; privateKey: string } | null = null;
 let keysInitPromise: Promise<{ publicKey: string; privateKey: string }> | null = null;
@@ -10,6 +22,7 @@ async function ensureVapidKeys(): Promise<{ publicKey: string; privateKey: strin
   if (keysInitPromise) return keysInitPromise;
 
   keysInitPromise = (async () => {
+    const webpush = await getWebPush();
     const envPub = process.env.VAPID_PUBLIC_KEY?.trim();
     const envPriv = process.env.VAPID_PRIVATE_KEY?.trim();
     if (envPub && envPriv) {
@@ -60,6 +73,7 @@ export async function sendAdminWebPush(payload: {
   tag: string;
 }): Promise<void> {
   try {
+    const webpush = await getWebPush();
     await ensureVapidKeys();
     const subscriptions = await PushSubscriptionModel.find().lean();
     if (subscriptions.length === 0) return;
