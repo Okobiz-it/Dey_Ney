@@ -6,17 +6,20 @@ import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  Calendar,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Mail,
   MapPin,
   MessageCircle,
   Pencil,
   Phone,
+  ShieldCheck,
   Trash2,
   Truck,
-  User,
   X,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
@@ -31,6 +34,44 @@ const STATUS_BADGE: Record<string, string> = {
   draft: 'border-border bg-surface-warm text-ink-secondary',
   archived: 'border-border bg-surface-warm text-ink-secondary',
 };
+
+function computeDiscount(product: any): {
+  hasDiscount: boolean;
+  finalPrice: number | null;
+  originalPrice: number | null;
+  badgeLabel: string;
+} {
+  const price = product?.price;
+  if (price === null || price === undefined || price <= 0) {
+    return { hasDiscount: false, finalPrice: price ?? null, originalPrice: null, badgeLabel: '' };
+  }
+  if (product.discountType === 'fixed' && Number(product.discountValue) > 0) {
+    const off = Number(product.discountValue);
+    const finalPrice = Math.max(0, Math.round(price - off));
+    return {
+      hasDiscount: finalPrice < price,
+      finalPrice,
+      originalPrice: price,
+      badgeLabel: `-৳${new Intl.NumberFormat('en-BD', { maximumFractionDigits: 0 }).format(off)}`,
+    };
+  }
+  const pct =
+    Number(product.discountPercent) > 0
+      ? Number(product.discountPercent)
+      : product.discountType !== 'fixed' && Number(product.discountValue) > 0
+      ? Number(product.discountValue)
+      : 0;
+  if (pct > 0) {
+    const finalPrice = Math.max(0, Math.round(price - (price * pct) / 100));
+    return {
+      hasDiscount: finalPrice < price,
+      finalPrice,
+      originalPrice: price,
+      badgeLabel: `-${pct}%`,
+    };
+  }
+  return { hasDiscount: false, finalPrice: price, originalPrice: null, badgeLabel: '' };
+}
 
 function computeTargetExpiry(product: any): Date | null {
   if (product.expiresAt) {
@@ -81,9 +122,7 @@ function SellerExpiryTimer({ product }: { product: any }) {
         <Clock className="h-4 w-4 shrink-0" />
         <div>
           <p className="font-bold">Expired</p>
-          <p className="text-[11px]">
-            Expired on {targetDate.toLocaleDateString('en-BD')}
-          </p>
+          <p className="text-[11px]">Expired on {targetDate.toLocaleDateString('en-BD')}</p>
         </div>
       </div>
     );
@@ -142,8 +181,17 @@ export function AdminProductDetailView({
   });
 
   const product = detailQuery.data?.product;
-  const isPendingRevision = Boolean(product?.status === 'approved' && product?.hasPendingRevision && product?.pendingRevision);
+  const isPendingRevision = Boolean(
+    product?.status === 'approved' && product?.hasPendingRevision && product?.pendingRevision
+  );
   const needsApprovalDecision = Boolean(product?.status === 'pending_review' || isPendingRevision);
+
+  // Sync sidebar unread count & remove "New" badge once the admin opens this listing
+  useEffect(() => {
+    if (!product?._id) return;
+    void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
+    void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
+  }, [product?._id, qc]);
 
   const decide = async (decision: 'approve' | 'reject' | 'suspend') => {
     if (!productId) return;
@@ -160,6 +208,7 @@ export function AdminProductDetailView({
       void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
       void qc.invalidateQueries({ queryKey: ['admin-moderation-detail', productId] });
       void qc.invalidateQueries({ queryKey: ['admin-products'] });
+      void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
       router.push(backHref);
     } catch (err) {
       setFeedback((err as Error).message);
@@ -192,6 +241,7 @@ export function AdminProductDetailView({
       await portalFetch(`/products/admin/${productId}`, { method: 'DELETE' });
       void qc.invalidateQueries({ queryKey: ['admin-products'] });
       void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
+      void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
       router.push(backHref);
     } catch (err) {
       setFeedback((err as Error).message);
@@ -205,13 +255,37 @@ export function AdminProductDetailView({
     }
   }, [mode, product, needsApprovalDecision, router]);
 
-  const images = product?.images || [];
+  const display = isPendingRevision && product?.pendingRevision ? product.pendingRevision : product;
+  const images = display?.images || product?.images || [];
   const activeImg = images[selectedIdx] || images[0];
-  const specs = product?.specifications ? Object.entries(product.specifications) : [];
+  const specs = display?.specifications ? Object.entries(display.specifications) : [];
+
+  const isOfficialProduct = product?.ownershipType === 'admin';
+  const isFree = display?.listingType === 'donate' || display?.price === 0;
+  const discountInfo = computeDiscount(display);
+  const sellerName = isOfficialProduct
+    ? 'DeyNey Official'
+    : product?.sellerInfo?.name || product?.vendorId?.businessName || 'Community Seller';
+  const fullLocationText = [
+    display?.streetAddress || product?.streetAddress,
+    display?.locationDistrict || product?.locationDistrict || 'Dhaka',
+    display?.locationDivision || product?.locationDivision,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const listedDate = product?.publishedAt || product?.createdAt;
+  const formattedListedDate = listedDate
+    ? new Date(listedDate).toLocaleDateString('en-BD', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : null;
 
   return (
     <PortalShell portalKind="admin">
-      <div className="space-y-5">
+      <div className="space-y-4">
         {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -224,7 +298,7 @@ export function AdminProductDetailView({
 
           {product && (
             <div className="flex flex-wrap items-center gap-2">
-              {product.ownershipType === 'admin' && (
+              {isOfficialProduct && (
                 <Link
                   href={`/admin/products/${product._id}/edit`}
                   className="inline-flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-brand-primary hover:bg-emerald-100"
@@ -240,12 +314,6 @@ export function AdminProductDetailView({
               >
                 {product.status === 'suspended' ? 'Unlisted' : String(product.status).replace('_', ' ')}
               </span>
-              {product.ownershipType === 'admin' && (
-                <span className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2.5 py-1 text-xs font-bold text-ink-primary">
-                  <img src="/images/dnm-badge.png" alt="DeyNey Official" className="h-4 w-auto" />
-                  DeyNey Official
-                </span>
-              )}
             </div>
           )}
         </div>
@@ -259,24 +327,56 @@ export function AdminProductDetailView({
             Product not found.
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Left Column: Gallery + Structured Product Details */}
+          /* Main 2-Column Client-Style Showcase (Left: Gallery + Details, Right: Sticky Price/Store/Actions) */
+          <div className="grid items-start gap-6 lg:grid-cols-12">
+            {/* LEFT COLUMN (8 cols) */}
             <div className="space-y-5 lg:col-span-8">
-              <div className="rounded border border-border bg-surface p-4 shadow-sm">
-                <div className="relative aspect-[16/10] overflow-hidden rounded bg-surface-warm">
+              {/* Gallery Card (Matches Client ProductDetailClient) */}
+              <div className="rounded border border-border bg-surface p-3 shadow-sm">
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded bg-surface-warm">
                   {activeImg ? (
-                    <img
-                      src={resolveAssetUrl(activeImg.url)}
-                      alt={product.title}
-                      className="h-full w-full object-contain"
-                    />
+                    <>
+                      <img
+                        src={resolveAssetUrl(activeImg.url)}
+                        alt=""
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl"
+                      />
+                      <img
+                        src={resolveAssetUrl(activeImg.url)}
+                        alt={activeImg.alt || display.title}
+                        className="relative z-10 h-full w-full object-contain"
+                      />
+                    </>
                   ) : (
                     <div className="flex h-full items-center justify-center text-xs text-ink-secondary">
                       No image uploaded
                     </div>
                   )}
+
+                  {images.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Previous image"
+                        onClick={() => setSelectedIdx((i) => (i - 1 + images.length) % images.length)}
+                        className="absolute left-3 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/75"
+                      >
+                        <ChevronLeft className="h-5 w-5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next image"
+                        onClick={() => setSelectedIdx((i) => (i + 1) % images.length)}
+                        className="absolute right-3 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/75"
+                      >
+                        <ChevronRight className="h-5 w-5" />
+                      </button>
+                    </>
+                  )}
+
                   {images.length > 0 && (
-                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded bg-black/65 px-2.5 py-1 text-xs font-medium text-white">
+                    <span className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 rounded bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
                       <Camera className="h-3.5 w-3.5" />
                       {selectedIdx + 1}/{images.length}
                     </span>
@@ -291,7 +391,9 @@ export function AdminProductDetailView({
                         type="button"
                         onClick={() => setSelectedIdx(idx)}
                         className={`h-16 w-20 shrink-0 overflow-hidden rounded border-2 transition-opacity ${
-                          idx === selectedIdx ? 'border-brand-primary' : 'border-border opacity-75 hover:opacity-100'
+                          idx === selectedIdx
+                            ? 'border-brand-primary opacity-100'
+                            : 'border-border opacity-70 hover:opacity-100'
                         }`}
                       >
                         <img
@@ -305,106 +407,203 @@ export function AdminProductDetailView({
                 )}
               </div>
 
+              {/* Product Details, Specs & Description Card (Matches Client ProductDetailClient) */}
               <div className="space-y-5 rounded border border-border bg-surface p-6 shadow-sm">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {product.categoryId?.name && (
-                        <span className="font-bold uppercase tracking-wider text-brand-primary">
-                          {product.categoryId.name}
+                <div>
+                  {(isFree || isOfficialProduct) && (
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                      {isFree && (
+                        <span
+                          title="CSR · Give for Free"
+                          className="inline-flex items-center rounded border border-border bg-surface px-2 py-1 shadow-sm"
+                        >
+                          <img
+                            src="/images/csr-badge.webp"
+                            alt="CSR Give for Free"
+                            className="h-5 w-auto object-contain"
+                          />
                         </span>
                       )}
-                      {product.condition && (
-                        <span className="rounded border border-border bg-surface-warm px-2 py-0.5 font-semibold capitalize text-ink-primary">
-                          {String(product.condition).replace('_', ' ')}
-                        </span>
-                      )}
-                      <span className="rounded border border-border bg-surface-warm px-2 py-0.5 font-semibold capitalize text-ink-secondary">
-                        {product.listingType || 'sell'}
-                      </span>
-                      {product.deliveryAvailable && (
-                        <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
-                          <Truck className="h-3 w-3" />
-                          Delivery Available
+                      {isOfficialProduct && display?.priceType !== 'on_request' && (
+                        <span
+                          title="DeyNey Official Product"
+                          className="inline-flex items-center rounded border border-border bg-surface px-2 py-1 shadow-sm"
+                        >
+                          <img
+                            src="/images/dnm-badge.png"
+                            alt="DeyNey Official"
+                            className="h-5 w-auto object-contain"
+                          />
                         </span>
                       )}
                     </div>
-                    <h1 className="text-2xl font-bold text-ink-primary">{product.title}</h1>
-                  </div>
+                  )}
 
-                  <div className="text-right">
-                    <p className="text-2xl font-extrabold tabular-nums text-brand-primary">
-                      {product.listingType === 'donate' || product.price === 0
-                        ? 'Give for Free'
-                        : formatBdt(product.price, 'fixed')}
-                    </p>
-                    <p className="text-[11px] text-ink-secondary">
-                      Submitted {new Date(product.createdAt).toLocaleDateString('en-BD')}
-                    </p>
-                  </div>
+                  {(product.categoryId?.name || product.subcategoryId?.name) && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-brand-primary">
+                      {product.categoryId?.name && <span>{product.categoryId.name}</span>}
+                      {product.subcategoryId?.name && (
+                        <>
+                          <span className="text-ink-secondary">/</span>
+                          <span>{product.subcategoryId.name}</span>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  <h1 className="mt-1.5 text-xl font-extrabold tracking-tight text-ink-primary sm:text-2xl">
+                    {display.title}
+                  </h1>
+
+                  {formattedListedDate && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+                        Listed on: {formattedListedDate}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
+                {display.shortDescription &&
+                  display.shortDescription.trim() !== String(display.description || '').trim() && (
+                    <p className="rounded border border-border bg-surface-warm/60 px-4 py-3 text-sm font-medium text-ink-primary">
+                      {display.shortDescription}
+                    </p>
+                  )}
+
                 {specs.length > 0 && (
-                  <dl className="grid gap-4 border-b border-border pb-4 text-sm sm:grid-cols-2">
-                    {specs.map(([k, v]) => (
-                      <div key={k} className="rounded bg-surface-warm px-3 py-2">
-                        <dt className="text-[10px] font-bold uppercase tracking-wider text-ink-secondary">
-                          {k}
-                        </dt>
-                        <dd className="mt-0.5 font-semibold text-ink-primary">{String(v)}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  <div className="border-t border-border pt-5">
+                    <h2 className="mb-3 text-sm font-bold text-ink-primary">Specifications</h2>
+                    <dl className="grid gap-3 sm:grid-cols-2">
+                      {specs.map(([k, v]) => (
+                        <div
+                          key={k}
+                          className="rounded border border-border/80 bg-background/70 px-3.5 py-2.5"
+                        >
+                          <dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+                            {k}
+                          </dt>
+                          <dd className="mt-0.5 text-sm font-semibold text-ink-primary">
+                            {String(v)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
                 )}
 
-                <div>
-                  <h2 className="text-sm font-bold text-ink-primary">Full Description</h2>
-                  <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
-                    {product.description}
-                  </p>
+                <div className="space-y-4 border-t border-border pt-5">
+                  <div>
+                    <h2 className="text-sm font-bold text-ink-primary">Full Description</h2>
+                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
+                      {display.description}
+                    </p>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="flex items-center gap-2.5 rounded border border-border bg-surface-warm/60 px-3.5 py-2.5">
+                      <Truck className="h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-ink-secondary">
+                          Delivery
+                        </p>
+                        <p className="text-xs font-semibold text-ink-primary">
+                          {display.deliveryAvailable !== false
+                            ? 'Courier / Delivery Available Across Bangladesh'
+                            : 'Direct Pickup Only'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 rounded border border-border bg-surface-warm/60 px-3.5 py-2.5">
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-ink-secondary">
+                          Warranty
+                        </p>
+                        <p className="text-xs font-semibold text-ink-primary">
+                          {display.hasWarranty && display.warrantyDays
+                            ? `${display.warrantyDays} Days Warranty`
+                            : 'No Warranty'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Right Column: Seller Info & Moderation/Lifecycle Controls */}
-            <div className="lg:col-span-4">
-              <div className="space-y-5 lg:sticky lg:top-20">
-                {/* Seller Profile Card */}
-                <div className="space-y-3.5 rounded border border-border bg-surface p-5 shadow-sm">
-                  <h2 className="border-b border-border pb-2 text-sm font-bold text-ink-primary">
-                    {product.ownershipType === 'admin' ? 'Official Listing Owner' : 'Seller Contact Profile'}
-                  </h2>
+            {/* RIGHT SIDEBAR (4 cols, sticky — Matches Client Price + Store Card with Approve/Reject replacing Contact/Chat) */}
+            <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
+              <div className="space-y-4 rounded border border-border bg-surface p-5 shadow-sm">
+                {/* Price */}
+                <div>
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <p
+                      className={`text-xl font-extrabold tabular-nums sm:text-2xl ${
+                        isFree ? 'text-[#343A40]' : 'text-ink-primary'
+                      }`}
+                    >
+                      {isFree
+                        ? 'Give for Free'
+                        : display.priceType === 'on_request'
+                        ? 'Price: Price on request'
+                        : `Price: ${formatBdt(discountInfo.finalPrice, 'fixed')}`}
+                    </p>
+                    {discountInfo.hasDiscount && discountInfo.originalPrice !== null && (
+                      <span className="text-sm font-semibold tabular-nums text-ink-secondary/75 line-through">
+                        {formatBdt(discountInfo.originalPrice, 'fixed')}
+                      </span>
+                    )}
+                    {discountInfo.hasDiscount && (
+                      <span className="self-center rounded bg-[#212529] px-2 py-0.5 text-xs font-extrabold text-[#F8F9FA]">
+                        {discountInfo.badgeLabel}
+                      </span>
+                    )}
+                  </div>
+                  {isFree && (
+                    <p className="mt-1 text-xs text-ink-secondary">Free community giveaway</p>
+                  )}
+                </div>
 
+                {/* Store Information */}
+                <div className="border-t border-border pt-4">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-primary text-xs font-bold text-white">
-                      {(product.ownershipType === 'admin'
-                        ? 'DN'
-                        : product.sellerInfo?.name || product.vendorId?.businessName || 'CS'
-                      )
-                        .slice(0, 2)
-                        .toUpperCase()}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-ink-primary">
-                        {product.ownershipType === 'admin'
-                          ? 'DeyNey Official'
-                          : product.sellerInfo?.name || product.vendorId?.businessName || 'Community Seller'}
-                      </p>
-                      <p className="flex items-center gap-1 text-xs text-ink-secondary">
-                        <MapPin className="h-3.5 w-3.5 text-accent" />
-                        {[product.streetAddress, product.locationDistrict || 'Dhaka', product.locationDivision]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </p>
+                    {isOfficialProduct ? (
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-border bg-surface-warm p-1">
+                        <img
+                          src="/images/deyney-icon.png"
+                          alt="DeyNey"
+                          className="h-8 w-8 object-contain"
+                        />
+                      </span>
+                    ) : (
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-surface-warm p-1">
+                        <img
+                          src="/images/seller-store-default.webp"
+                          alt={sellerName}
+                          className="h-8 w-8 object-contain"
+                        />
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-ink-primary">{sellerName}</p>
+                      {fullLocationText && (
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+                          <span className="truncate">{fullLocationText}</span>
+                        </p>
+                      )}
                     </div>
                   </div>
 
                   {product.sellerInfo && (
-                    <div className="space-y-2 border-t border-border pt-3 text-xs">
+                    <div className="mt-3 space-y-1.5 text-xs">
                       {product.sellerInfo.mobile && (
                         <a
                           href={`tel:${product.sellerInfo.mobile}`}
-                          className="flex items-center gap-2 rounded border border-border bg-surface-warm px-3 py-2 font-semibold text-ink-primary hover:border-brand-primary"
+                          className="flex items-center gap-2 rounded border border-border bg-surface-warm px-3 py-1.5 font-semibold text-ink-primary hover:border-brand-primary"
                         >
                           <Phone className="h-3.5 w-3.5 text-brand-primary" />
                           {product.sellerInfo.mobile}
@@ -415,31 +614,16 @@ export function AdminProductDetailView({
                           href={`https://wa.me/${formatWaMeNumber(product.sellerInfo.whatsapp)}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 font-semibold text-emerald-800 hover:bg-emerald-100"
+                          className="flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100"
                         >
                           <MessageCircle className="h-3.5 w-3.5" />
                           WhatsApp: {product.sellerInfo.whatsapp}
                         </a>
                       )}
-                      {product.sellerInfo.messenger && (
-                        <a
-                          href={
-                            String(product.sellerInfo.messenger).startsWith('http')
-                              ? product.sellerInfo.messenger
-                              : `https://m.me/${String(product.sellerInfo.messenger).replace(/^@/, '')}`
-                          }
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-2 truncate rounded border border-blue-200 bg-blue-50 px-3 py-2 font-semibold text-blue-800 hover:bg-blue-100"
-                        >
-                          <User className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">Messenger: {product.sellerInfo.messenger}</span>
-                        </a>
-                      )}
                       {product.sellerInfo.email && (
                         <a
                           href={`mailto:${product.sellerInfo.email}`}
-                          className="flex items-center gap-2 rounded border border-border bg-background px-3 py-2 text-ink-secondary hover:text-ink-primary"
+                          className="flex items-center gap-2 rounded border border-border bg-background px-3 py-1.5 text-ink-secondary hover:text-ink-primary"
                         >
                           <Mail className="h-3.5 w-3.5" />
                           {product.sellerInfo.email}
@@ -449,88 +633,64 @@ export function AdminProductDetailView({
                   )}
                 </div>
 
-                {/* Admin Action Panel */}
-                <div className="space-y-3.5 rounded border border-border bg-surface p-5 shadow-sm">
-                  <h2 className="border-b border-border pb-2 text-sm font-bold text-ink-primary">
-                    {mode === 'approval' ? 'Approval Decision' : 'Product Management'}
-                  </h2>
+                {feedback && (
+                  <div className="rounded bg-rose-50 p-2.5 text-xs text-rose-800">{feedback}</div>
+                )}
 
-                  {mode === 'product' && (
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded border border-border bg-background px-2 py-2">
-                        <p className="text-[10px] font-semibold uppercase text-ink-secondary">Views</p>
-                        <p className="mt-0.5 text-sm font-extrabold tabular-nums text-ink-primary">
-                          {product.viewCount ?? 0}
-                        </p>
-                      </div>
-                      <div className="rounded border border-border bg-background px-2 py-2">
-                        <p className="text-[10px] font-semibold uppercase text-ink-secondary">Inquiries</p>
-                        <p className="mt-0.5 text-sm font-extrabold tabular-nums text-ink-primary">
-                          {product.inquiryCount ?? 0}
-                        </p>
-                      </div>
-                      <div className="rounded border border-border bg-background px-2 py-2">
-                        <p className="text-[10px] font-semibold uppercase text-ink-secondary">Chats</p>
-                        <p className="mt-0.5 text-sm font-extrabold tabular-nums text-ink-primary">
-                          {product.chatCount ?? 0}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <SellerExpiryTimer product={product} />
-
-                  {isPendingRevision && product.pendingRevision && (
-                    <div className="space-y-1.5 rounded border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950">
-                      <p className="font-bold">Pending Revision Submitted</p>
-                      <p>
-                        <span className="font-semibold">Proposed Title:</span> {product.pendingRevision.title}
-                      </p>
-                      <p>
-                        <span className="font-semibold">Proposed Price:</span>{' '}
-                        {formatBdt(product.pendingRevision.price, product.pendingRevision.priceType)}
-                      </p>
-                      {product.pendingRevision.shortDescription && (
-                        <p className="line-clamp-3 text-[11px] text-amber-900">
-                          {product.pendingRevision.shortDescription}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {feedback && (
-                    <div className="rounded bg-rose-50 p-2.5 text-xs text-rose-800">{feedback}</div>
-                  )}
-
+                {/* Primary Actions: Approve & Reject (for Approvals) or Lifecycle Controls (for Products) */}
+                <div className="space-y-3 border-t border-border pt-4">
                   {needsApprovalDecision ? (
-                    <div className="flex gap-2">
+                    <div className="space-y-2.5">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => setConfirmDecision('approve')}
-                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded bg-success px-3 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
+                        className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-brand-primary text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary disabled:opacity-50"
                       >
                         <Check className="h-4 w-4" />
-                        {isPendingRevision ? 'Approve Revision' : 'Approve'}
+                        {isPendingRevision ? 'Approve Revision' : 'Approve Listing'}
                       </button>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => setConfirmDecision('reject')}
-                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded bg-danger px-3 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
+                        className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded border border-rose-200 bg-rose-50 text-xs font-bold text-danger transition-colors hover:bg-rose-600 hover:text-white disabled:opacity-50"
                       >
                         <X className="h-4 w-4" />
-                        {isPendingRevision ? 'Reject Revision' : 'Reject'}
+                        {isPendingRevision ? 'Reject Revision' : 'Reject Listing'}
                       </button>
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
+                      {mode === 'product' && (
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                          <div className="rounded border border-border bg-background px-2 py-2">
+                            <p className="text-[10px] font-semibold uppercase text-ink-secondary">Views</p>
+                            <p className="mt-0.5 text-sm font-extrabold tabular-nums text-ink-primary">
+                              {product.viewCount ?? 0}
+                            </p>
+                          </div>
+                          <div className="rounded border border-border bg-background px-2 py-2">
+                            <p className="text-[10px] font-semibold uppercase text-ink-secondary">Inquiries</p>
+                            <p className="mt-0.5 text-sm font-extrabold tabular-nums text-ink-primary">
+                              {product.inquiryCount ?? 0}
+                            </p>
+                          </div>
+                          <div className="rounded border border-border bg-background px-2 py-2">
+                            <p className="text-[10px] font-semibold uppercase text-ink-secondary">Chats</p>
+                            <p className="mt-0.5 text-sm font-extrabold tabular-nums text-ink-primary">
+                              {product.chatCount ?? 0}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
                       {product.status !== 'suspended' ? (
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => void toggleUnlist('suspended')}
-                          className="flex min-h-[38px] w-full items-center justify-center rounded border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                          className="flex min-h-[40px] w-full items-center justify-center rounded border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100"
                         >
                           Unlist Product
                         </button>
@@ -539,7 +699,7 @@ export function AdminProductDetailView({
                           type="button"
                           disabled={busy}
                           onClick={() => void toggleUnlist('approved')}
-                          className="flex min-h-[38px] w-full items-center justify-center rounded bg-success text-xs font-bold text-white hover:opacity-90"
+                          className="flex min-h-[40px] w-full items-center justify-center rounded bg-brand-primary text-xs font-bold text-white hover:bg-brand-secondary"
                         >
                           Restore &amp; Publish
                         </button>
@@ -549,16 +709,18 @@ export function AdminProductDetailView({
                         type="button"
                         disabled={busy}
                         onClick={() => setConfirmDeleteOpen(true)}
-                        className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded border border-rose-200 bg-rose-50 text-xs font-bold text-danger hover:bg-rose-600 hover:text-white"
+                        className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded border border-rose-200 bg-rose-50 text-xs font-bold text-danger hover:bg-rose-600 hover:text-white"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Delete Product Permanently
                       </button>
                     </div>
                   )}
+
+                  <SellerExpiryTimer product={product} />
                 </div>
               </div>
-            </div>
+            </aside>
           </div>
         )}
       </div>
@@ -568,8 +730,8 @@ export function AdminProductDetailView({
         title={confirmDecision === 'approve' ? 'Approve this listing?' : 'Reject this listing?'}
         description={
           confirmDecision === 'approve'
-            ? `"${product?.title || 'This listing'}" will be published live on the marketplace.`
-            : `"${product?.title || 'This listing'}" and its uploaded images will be permanently deleted.`
+            ? `"${display?.title || 'This listing'}" will be published live on the marketplace.`
+            : `"${display?.title || 'This listing'}" and its uploaded images will be permanently deleted.`
         }
         confirmLabel="Yes"
         cancelLabel="No"

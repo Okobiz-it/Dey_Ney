@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import { z } from 'zod';
 import { NotificationModel } from '../../database/models/Notification';
 import { InquiryModel } from '../../database/models/Inquiry';
+import { ProductModel } from '../../database/models/Product';
 import { ConversationModel, CHAT_TTL_MS } from '../../database/models/Conversation';
 import { PushSubscriptionModel } from '../../database/models/PushSubscription';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
@@ -32,7 +33,7 @@ router.get(
     const now = new Date();
     const cutoff = new Date(Date.now() - CHAT_TTL_MS);
 
-    const [unreadInquiries, unreadChatAgg] = await Promise.all([
+    const [unreadInquiries, unreadChatAgg, unreadApprovals] = await Promise.all([
       InquiryModel.countDocuments({
         seenByAdmin: { $ne: true },
         status: 'new',
@@ -55,6 +56,10 @@ router.get(
           },
         },
       ]),
+      ProductModel.countDocuments({
+        $or: [{ status: 'pending_review' }, { status: 'approved', hasPendingRevision: true }],
+        seenByAdmin: { $ne: true },
+      }),
     ]);
 
     return sendSuccess(
@@ -62,6 +67,7 @@ router.get(
       {
         unreadInquiries,
         unreadChats: unreadChatAgg[0]?.total ?? 0,
+        unreadApprovals,
       },
       'Admin unread summary retrieved'
     );

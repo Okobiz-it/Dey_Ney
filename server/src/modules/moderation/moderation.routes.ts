@@ -13,6 +13,7 @@ import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse'
 import { escapeRegex, sanitizePlainText } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 import { deleteProductImages } from '../uploads/storageAdapter';
+import { getIO } from '../../sockets/chatSocket';
 
 const router = Router();
 
@@ -97,6 +98,8 @@ async function applyModerationDecision(params: {
       details: { title: product.title, prevStatus, reason: cleanReason || undefined },
       req,
     });
+
+    getIO()?.to('admin:support').emit('admin:counts_changed');
 
     return {
       deleted: true,
@@ -196,10 +199,12 @@ async function applyModerationDecision(params: {
     }
   }
 
+  product.seenByAdmin = true;
   await product.save();
   if (replacedImages.length > 0) {
     await deleteProductImages(replacedImages, String(product._id));
   }
+  getIO()?.to('admin:support').emit('admin:counts_changed');
 
   if (product.vendorId) {
     const approvedCount = await ProductModel.countDocuments({
@@ -377,6 +382,11 @@ router.get(
         .lean(),
     ]);
     if (!product) throw new AppError(404, 'Product not found', 'NOT_FOUND');
+    if (!product.seenByAdmin) {
+      await ProductModel.updateOne({ _id: product._id }, { $set: { seenByAdmin: true } });
+      product.seenByAdmin = true;
+      getIO()?.to('admin:support').emit('admin:counts_changed');
+    }
     return sendSuccess(res, { product, logs }, 'Moderation product details retrieved');
   })
 );

@@ -115,6 +115,7 @@ export interface IProduct extends Document {
   listingType: ListingType;
   sellerInfo?: SellerInfo | null;
   submittedByVisitorId?: string | null;
+  seenByAdmin?: boolean;
   expiresAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -218,6 +219,7 @@ const productSchema = new Schema<IProduct>(
     discountPercent: { type: Number, default: 0, min: 0, max: 99, index: true },
     sellerInfo: { type: sellerInfoSchema, default: null },
     submittedByVisitorId: { type: String, default: null, index: true },
+    seenByAdmin: { type: Boolean, default: false, index: true },
     expiresAt: { type: Date, default: null },
   },
   { timestamps: true, collection: 'products' }

@@ -64,7 +64,7 @@ export function PortalShell({
     queryKey: ['admin-unread-counts'],
     enabled: Boolean(user && portalKind === 'admin'),
     queryFn: () =>
-      portalFetch<{ unreadInquiries: number; unreadChats: number }>(
+      portalFetch<{ unreadInquiries: number; unreadChats: number; unreadApprovals: number }>(
         '/notifications/unread-summary'
       ).then((r) => r.data),
     refetchInterval: 30_000,
@@ -72,6 +72,7 @@ export function PortalShell({
 
   const unreadInquiries = unreadSummaryQuery.data?.unreadInquiries ?? 0;
   const unreadChats = unreadSummaryQuery.data?.unreadChats ?? 0;
+  const unreadApprovals = unreadSummaryQuery.data?.unreadApprovals ?? 0;
 
   useEffect(() => {
     if (loading) return;
@@ -131,7 +132,9 @@ export function PortalShell({
           const Icon = item.icon;
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const badgeCount =
-            portalKind === 'admin' && item.href === '/admin/inquiries'
+            portalKind === 'admin' && item.href === '/admin/approvals'
+              ? unreadApprovals
+              : portalKind === 'admin' && item.href === '/admin/inquiries'
               ? unreadInquiries
               : portalKind === 'admin' && item.href === '/admin/chats'
               ? unreadChats

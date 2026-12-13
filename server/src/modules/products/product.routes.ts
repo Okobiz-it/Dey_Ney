@@ -31,6 +31,7 @@ import {
 } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 import { deleteProductImages, isOwnedStorageKey } from '../uploads/storageAdapter';
+import { getIO } from '../../sockets/chatSocket';
 import { rankCatalogProductsWithRecommendations } from '../recommendations/recommendation.service';
 import { BD_DIVISIONS, BD_DIVISION_NAMES, getDivisionForDistrict } from '../../utils/bdLocations';
 
@@ -780,8 +781,15 @@ router.post(
         messenger: body.sellerMessenger ? sanitizePlainText(body.sellerMessenger, 200) : undefined,
       },
       submittedByVisitorId: req.visitor?.visitorId || null,
+      seenByAdmin: false,
       status: 'pending_review',
     });
+
+    getIO()?.to('admin:support').emit('approval:new', {
+      id: String(product._id),
+      title: product.title,
+    });
+    getIO()?.to('admin:support').emit('admin:counts_changed');
 
     const normalizedMobile = normalizeBdPhone(body.sellerMobile);
     await SellerContactModel.findOneAndUpdate(
@@ -937,6 +945,7 @@ router.post(
       title: sanitizePlainText(body.title, 200),
       titleBn: body.titleBn ? sanitizePlainText(body.titleBn, 220) : undefined,
       slug,
+      seenByAdmin: true,
       shortDescription: sanitizePlainText(body.shortDescription || '', 400),
       description: sanitizePlainText(body.description, 10000),
       categoryId: body.categoryId,
@@ -1429,6 +1438,7 @@ router.post(
       title: sanitizePlainText(body.title, 200),
       titleBn: body.titleBn ? sanitizePlainText(body.titleBn, 220) : undefined,
       slug,
+      seenByAdmin: true,
       shortDescription: sanitizePlainText(body.shortDescription || '', 400),
       description: sanitizePlainText(body.description, 10000),
       categoryId: body.categoryId,

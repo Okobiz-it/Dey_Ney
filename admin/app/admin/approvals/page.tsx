@@ -261,6 +261,7 @@ export default function AdminApprovalsPage() {
                     : formatBdt(display.price, display.priceType);
                 const checked = selectedIds.has(item._id);
 
+                const isUnseen = item.seenByAdmin !== true;
                 return (
                   <div
                     key={item._id}
@@ -291,13 +292,15 @@ export default function AdminApprovalsPage() {
                             <span className="truncate text-sm font-bold text-ink-primary hover:text-brand-primary">
                               {display.title}
                             </span>
-                            <span
-                              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                                isRevision ? 'bg-blue-50 text-blue-800' : 'bg-amber-50 text-amber-800'
-                              }`}
-                            >
-                              {isRevision ? 'Revision' : 'New'}
-                            </span>
+                            {isUnseen && (
+                              <span
+                                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                  isRevision ? 'bg-blue-50 text-blue-800' : 'bg-amber-50 text-amber-800'
+                                }`}
+                              >
+                                {isRevision ? 'Revision' : 'New'}
+                              </span>
+                            )}
                             {item.condition && (
                               <span className="hidden shrink-0 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium capitalize text-ink-secondary sm:inline-block">
                                 {String(item.condition).replace('_', ' ')}

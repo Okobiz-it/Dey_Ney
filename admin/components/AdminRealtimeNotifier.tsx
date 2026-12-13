@@ -283,10 +283,16 @@ export function AdminRealtimeNotifier() {
       }
     );
 
+    socket.on('approval:new', () => {
+      void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
+      void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
+    });
+
     socket.on('admin:counts_changed', () => {
       void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
       void qc.invalidateQueries({ queryKey: ['admin-inquiries'] });
       void qc.invalidateQueries({ queryKey: ['portal-conversations'] });
+      void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
     });
 
     return () => {
