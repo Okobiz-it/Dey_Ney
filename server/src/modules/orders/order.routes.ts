@@ -3,59 +3,31 @@ import { z } from 'zod';
 import { Types } from 'mongoose';
 import { OrderModel } from '../../database/models/Order';
 import { ProductModel } from '../../database/models/Product';
-import { CourierShipmentModel } from '../../database/models/CourierShipment';
 import { NotificationModel } from '../../database/models/Notification';
 import { UserModel } from '../../database/models/User';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { inquiryRateLimiter } from '../../middleware/securityMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
-import { isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
-import { getCourierProvider } from '../couriers/courierProvider';
+import { normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 import { activePublicFilter } from '../products/product.routes';
+import { getIO, isAdminOnline } from '../../sockets/chatSocket';
+import { sendAdminWebPush } from '../notifications/push.service';
+import {
+  bulkDeleteSchema,
+  bulkDispatchSchema,
+  createOrderSchema,
+  dispatchOrderWithCourier,
+  dispatchSchema,
+  generateOrderNumber,
+  isOrderDispatchedOrLocked,
+  publicOrderSchema,
+  restoreOrderInventoryIfTracked,
+  updateOrderSchema,
+} from './order.helpers';
 
 const router = Router();
-
-const createOrderSchema = z.object({
-  productId: z.string().optional(),
-  productTitle: z.string().min(2).max(200),
-  quantity: z.number().int().min(1).max(1000).default(1),
-  unitPrice: z.number().min(0).default(0),
-  customerName: z.string().min(2).max(120),
-  customerPhone: z.string().refine(isValidBdPhone, 'Invalid Bangladeshi phone number'),
-  customerAddress: z.string().min(5).max(400),
-  customerDistrict: z.string().min(2).max(80).default('Dhaka'),
-  paymentMethod: z.enum(['cod', 'paid']).default('cod'),
-  codAmount: z.number().min(0).optional(),
-  weightKg: z.number().min(0.1).max(100).default(0.5),
-  notes: z.string().max(500).optional(),
-});
-
-const updateOrderSchema = z.object({
-  status: z.enum(['pending', 'confirmed', 'packed', 'dispatched', 'delivered', 'cancelled']).optional(),
-  notes: z.string().max(500).optional(),
-});
-
-const dispatchSchema = z.object({
-  provider: z.enum(['auto', 'steadfast', 'pathao']).default('auto'),
-});
-
-const publicOrderSchema = z.object({
-  productSlug: z.string().min(1).max(200).optional(),
-  productId: z.string().optional(),
-  quantity: z.number().int().min(1).max(50).default(1),
-  customerName: z.string().min(2).max(120),
-  customerPhone: z.string().refine(isValidBdPhone, 'Please enter a valid Bangladeshi mobile number (e.g. 017XXXXXXXX)'),
-  customerEmail: z.string().email().max(160).optional().or(z.literal('')),
-  customerDivision: z.string().min(2).max(60),
-  customerArea: z.string().min(2).max(120),
-  customerAddress: z.string().min(5).max(400),
-  deliveryZone: z.enum(['inside_dhaka', 'outside_dhaka']),
-  paymentMethod: z.enum(['cod']).default('cod'),
-  notes: z.string().max(500).optional(),
-  website: z.string().max(100).optional(),
-});
 
 router.post(
   '/public',
@@ -98,7 +70,6 @@ router.post(
       throw new AppError(400, 'Delivery is not enabled for this listing', 'DELIVERY_UNAVAILABLE');
     }
 
-    // Atomically check and decrement tracked inventory before creating order
     let decrementedStock = false;
     if (typeof product.inventoryQuantity === 'number') {
       const updatedProd = await ProductModel.findOneAndUpdate(
@@ -125,7 +96,6 @@ router.post(
       }
     }
 
-    // Derive delivery zone server-side from division & district so buyers cannot spoof inside-Dhaka rates
     const isDhakaCity =
       body.customerDivision.trim().toLowerCase() === 'dhaka' &&
       body.customerArea.trim().toLowerCase() === 'dhaka';
@@ -135,7 +105,7 @@ router.post(
     const deliveryRate = effectiveDeliveryZone === 'inside_dhaka' ? 60 : 120;
     const deliveryFee = deliveryRate * body.quantity;
     const totalAmount = Math.max(0, unitPrice * body.quantity + deliveryFee);
-    const orderNumber = `DN-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+    const orderNumber = generateOrderNumber();
 
     let order;
     try {
@@ -159,6 +129,7 @@ router.post(
         codAmount: totalAmount,
         weightKg: 0.5,
         notes: body.notes ? sanitizePlainText(body.notes, 500) : undefined,
+        seenByAdmin: false,
         createdBy: null,
       });
     } catch (err) {
@@ -182,9 +153,29 @@ router.post(
           type: 'new_order',
           title: 'New Customer Order Placed',
           message: `${order.orderNumber}: ${order.customerName} ordered ${order.quantity}x ${order.productTitle} (৳${order.totalAmount})`,
-          link: '/admin/orders',
+          link: `/admin/orders/${String(order._id)}`,
         }))
       );
+    }
+
+    getIO()?.to('admin:support').emit('order:new', {
+      id: String(order._id),
+      orderNumber: order.orderNumber,
+      customerName: order.customerName,
+      productTitle: order.productTitle,
+      quantity: order.quantity,
+      totalAmount: order.totalAmount,
+      createdAt: order.createdAt,
+    });
+    getIO()?.to('admin:support').emit('admin:counts_changed');
+
+    if (!isAdminOnline()) {
+      void sendAdminWebPush({
+        title: `New Order · ${order.orderNumber}`,
+        body: `${order.customerName} · ${order.productTitle} × ${order.quantity} (৳${order.totalAmount})`,
+        url: `/admin/orders/${String(order._id)}`,
+        tag: `order-${String(order._id)}`,
+      });
     }
 
     return sendSuccess(
@@ -213,7 +204,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 20, 100);
     const status = typeof req.query.status === 'string' ? req.query.status : '';
-    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
 
     const filter: Record<string, unknown> = {};
     if (status) filter.status = status;
@@ -262,6 +253,141 @@ router.get(
 );
 
 router.post(
+  '/bulk-dispatch',
+  requireAuth,
+  requireRole('admin', 'super_admin'),
+  validateBody(bulkDispatchSchema),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const { orderIds, provider } = req.body as z.infer<typeof bulkDispatchSchema>;
+    const validIds = orderIds.filter((id) => Types.ObjectId.isValid(id));
+    if (validIds.length === 0) {
+      throw new AppError(400, 'No valid order IDs provided', 'INVALID_IDS');
+    }
+
+    const orders = await OrderModel.find({ _id: { $in: validIds } });
+    let dispatchedCount = 0;
+    const skipped: { orderId: string; orderNumber: string; reason: string }[] = [];
+    const failed: { orderId: string; orderNumber: string; error: string }[] = [];
+
+    for (const order of orders) {
+      if (isOrderDispatchedOrLocked(order)) {
+        skipped.push({
+          orderId: String(order._id),
+          orderNumber: order.orderNumber,
+          reason: `Already ${order.status} or dispatched`,
+        });
+        continue;
+      }
+
+      try {
+        await dispatchOrderWithCourier({
+          order,
+          providerChoice: provider,
+          actorId: req.auth!.sub,
+          actorRole: req.auth!.role,
+          req,
+        });
+        dispatchedCount += 1;
+      } catch (err) {
+        failed.push({
+          orderId: String(order._id),
+          orderNumber: order.orderNumber,
+          error: (err as Error).message || 'Dispatch failed',
+        });
+      }
+    }
+
+    getIO()?.to('admin:support').emit('admin:counts_changed');
+
+    return sendSuccess(
+      res,
+      { dispatchedCount, skipped, failed },
+      `Dispatched ${dispatchedCount} of ${orders.length} selected order(s)`
+    );
+  })
+);
+
+router.post(
+  '/bulk-delete',
+  requireAuth,
+  requireRole('admin', 'super_admin'),
+  validateBody(bulkDeleteSchema),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const { orderIds } = req.body as z.infer<typeof bulkDeleteSchema>;
+    const validIds = orderIds.filter((id) => Types.ObjectId.isValid(id));
+    if (validIds.length === 0) {
+      throw new AppError(400, 'No valid order IDs provided', 'INVALID_IDS');
+    }
+
+    const orders = await OrderModel.find({ _id: { $in: validIds } }).lean();
+    if (orders.length === 0) {
+      return sendSuccess(res, { deletedCount: 0 }, 'No matching orders found');
+    }
+
+    await OrderModel.deleteMany({ _id: { $in: orders.map((o) => o._id) } });
+
+    await Promise.all(
+      orders
+        .filter((o) => o.createdBy === null && !['cancelled', 'delivered'].includes(o.status))
+        .map((o) => restoreOrderInventoryIfTracked(o.productId, o.quantity))
+    );
+
+    await recordAuditLog({
+      actorId: req.auth!.sub,
+      actorRole: req.auth!.role,
+      action: 'admin_orders_bulk_deleted',
+      targetType: 'Order',
+      targetId: orders.map((o) => String(o._id)).join(',').slice(0, 180),
+      details: { count: orders.length, orderNumbers: orders.map((o) => o.orderNumber) },
+      req,
+    });
+
+    getIO()?.to('admin:support').emit('admin:counts_changed');
+
+    return sendSuccess(
+      res,
+      { deletedCount: orders.length },
+      `Deleted ${orders.length} selected order(s)`
+    );
+  })
+);
+
+router.get(
+  '/:id',
+  requireAuth,
+  requireRole('admin', 'super_admin', 'support_staff'),
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    if (!Types.ObjectId.isValid(id)) {
+      throw new AppError(400, 'Invalid order ID', 'INVALID_ID');
+    }
+
+    const order = await OrderModel.findById(id)
+      .populate(
+        'productId',
+        'title titleBn slug images price priceType discountType discountValue discountPercent locationDistrict'
+      )
+      .populate(
+        'courierShipmentId',
+        'provider consignmentId trackingCode status statusHistory codAmount weightKg lastError createdAt updatedAt'
+      )
+      .lean();
+
+    if (!order) {
+      throw new AppError(404, 'Order not found', 'NOT_FOUND');
+    }
+
+    if (!order.seenByAdmin) {
+      await OrderModel.updateOne({ _id: order._id }, { $set: { seenByAdmin: true } });
+      order.seenByAdmin = true;
+      getIO()?.to('admin:support').emit('admin:counts_changed');
+    }
+
+    return sendSuccess(res, order, 'Order details retrieved');
+  })
+);
+
+router.post(
   '/',
   requireAuth,
   requireRole('admin', 'super_admin'),
@@ -276,7 +402,7 @@ router.post(
 
     const totalAmount = Math.max(0, body.unitPrice * body.quantity);
     const codAmount = body.paymentMethod === 'cod' ? body.codAmount ?? totalAmount : 0;
-    const orderNumber = `DN-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+    const orderNumber = generateOrderNumber();
 
     const order = await OrderModel.create({
       orderNumber,
@@ -293,6 +419,7 @@ router.post(
       codAmount,
       weightKg: body.weightKg,
       notes: body.notes ? sanitizePlainText(body.notes, 500) : undefined,
+      seenByAdmin: true,
       createdBy: req.auth!.sub,
     });
 
@@ -320,17 +447,32 @@ router.patch(
     const order = await OrderModel.findById(req.params.id);
     if (!order) throw new AppError(404, 'Order not found', 'NOT_FOUND');
 
-    if (order.courierShipmentId || ['dispatched', 'delivered', 'cancelled'].includes(order.status)) {
+    if (isOrderDispatchedOrLocked(order)) {
       throw new AppError(
         409,
-        `Order ${order.orderNumber} is already ${order.status} or linked to a courier shipment`,
+        `Order ${order.orderNumber} is already ${order.status} or dispatched via courier. Status updates are synced automatically via courier webhook.`,
         'ALREADY_DISPATCHED'
       );
     }
 
+    const prevStatus = order.status;
     if (body.status) order.status = body.status;
     if (body.notes !== undefined) order.notes = sanitizePlainText(body.notes, 500);
     await order.save();
+
+    if (body.status === 'cancelled' && prevStatus !== 'cancelled' && order.createdBy === null) {
+      await restoreOrderInventoryIfTracked(order.productId, order.quantity);
+    }
+
+    await recordAuditLog({
+      actorId: req.auth!.sub,
+      actorRole: req.auth!.role,
+      action: 'admin_order_updated',
+      targetType: 'Order',
+      targetId: String(order._id),
+      details: { orderNumber: order.orderNumber, prevStatus, newStatus: order.status },
+      req,
+    });
 
     return sendSuccess(res, order, 'Order updated');
   })
@@ -346,92 +488,17 @@ router.post(
     const order = await OrderModel.findById(req.params.id);
     if (!order) throw new AppError(404, 'Order not found', 'NOT_FOUND');
 
-    if (order.courierShipmentId || ['dispatched', 'delivered', 'cancelled'].includes(order.status)) {
-      throw new AppError(
-        409,
-        `Order ${order.orderNumber} is already ${order.status} or linked to a courier shipment`,
-        'ALREADY_DISPATCHED'
-      );
-    }
-
-    const provider = getCourierProvider(body.provider);
-    if (!provider.isConfigured()) {
-      throw new AppError(
-        503,
-        'Selected courier provider credentials are not configured in server/.env. Set STEADFAST_API_KEY/SECRET or PATHAO_* credentials to dispatch.',
-        'COURIER_NOT_CONFIGURED'
-      );
-    }
-
-    const shipment = await CourierShipmentModel.create({
-      provider: provider.providerName as 'steadfast' | 'pathao',
-      idempotencyKey: `order-${String(order._id)}-${Date.now().toString(36)}`,
-      referenceType: 'manual',
-      referenceId: order.orderNumber,
-      productId: order.productId || null,
-      createdBy: req.auth!.sub,
-      recipientName: order.customerName,
-      recipientPhone: order.customerPhone,
-      recipientAddress: order.customerAddress,
-      recipientDistrict: order.customerDistrict,
-      codAmount: order.codAmount,
-      weightKg: order.weightKg,
-      note: order.notes || `Order ${order.orderNumber} (${order.productTitle})`,
-      status: 'created',
-      statusHistory: [{ status: 'created', message: 'Submitting to courier provider', timestamp: new Date() }],
+    const { order: updatedOrder, shipment } = await dispatchOrderWithCourier({
+      order,
+      providerChoice: body.provider,
+      actorId: req.auth!.sub,
+      actorRole: req.auth!.role,
+      req,
     });
 
-    try {
-      const dispatchRes = await provider.createShipment({
-        idempotencyKey: shipment.idempotencyKey,
-        recipientName: order.customerName,
-        recipientPhone: order.customerPhone,
-        recipientAddress: order.customerAddress,
-        recipientDistrict: order.customerDistrict,
-        codAmount: order.codAmount,
-        weightKg: order.weightKg,
-        note: order.notes,
-      });
+    getIO()?.to('admin:support').emit('admin:counts_changed');
 
-      shipment.consignmentId = dispatchRes.consignmentId;
-      shipment.trackingCode = dispatchRes.trackingCode;
-      shipment.status = dispatchRes.status;
-      shipment.statusHistory.push({
-        status: dispatchRes.status,
-        message: `Booked via ${provider.providerName} (${dispatchRes.rawStatus})`,
-        timestamp: new Date(),
-      });
-      await shipment.save();
-
-      order.courierShipmentId = shipment._id as Types.ObjectId;
-      order.courierProvider = provider.providerName as 'steadfast' | 'pathao';
-      order.trackingCode = dispatchRes.trackingCode;
-      order.courierStatus = dispatchRes.status;
-      order.status = 'dispatched';
-      await order.save();
-
-      await recordAuditLog({
-        actorId: req.auth!.sub,
-        actorRole: req.auth!.role,
-        action: 'admin_order_dispatched',
-        targetType: 'Order',
-        targetId: String(order._id),
-        details: { provider: provider.providerName, trackingCode: dispatchRes.trackingCode },
-        req,
-      });
-
-      return sendSuccess(res, { order, shipment }, 'Order dispatched via courier', 201);
-    } catch (err) {
-      shipment.status = 'failed';
-      shipment.lastError = (err as Error).message;
-      shipment.statusHistory.push({
-        status: 'failed',
-        message: (err as Error).message,
-        timestamp: new Date(),
-      });
-      await shipment.save();
-      throw err;
-    }
+    return sendSuccess(res, { order: updatedOrder, shipment }, 'Order dispatched via courier', 201);
   })
 );
 
@@ -442,6 +509,23 @@ router.delete(
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const order = await OrderModel.findByIdAndDelete(req.params.id).lean();
     if (!order) throw new AppError(404, 'Order not found', 'NOT_FOUND');
+
+    if (order.createdBy === null && !['cancelled', 'delivered'].includes(order.status)) {
+      await restoreOrderInventoryIfTracked(order.productId, order.quantity);
+    }
+
+    await recordAuditLog({
+      actorId: req.auth!.sub,
+      actorRole: req.auth!.role,
+      action: 'admin_order_deleted',
+      targetType: 'Order',
+      targetId: String(order._id),
+      details: { orderNumber: order.orderNumber, status: order.status },
+      req,
+    });
+
+    getIO()?.to('admin:support').emit('admin:counts_changed');
+
     return sendSuccess(res, { deleted: true }, 'Order deleted');
   })
 );

@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { ProductModel } from '../../database/models/Product';
 import { VisitorPreferenceProfileModel } from '../../database/models/VisitorPreferenceProfile';
 import { normalizeSearchQuery } from '../../utils/sanitize';
+import { PUBLIC_PRODUCT_PROJECTION } from '../products/product.helpers';
 import {
   activePublicProductFilter,
   getRecommendationConfig,
@@ -34,6 +35,7 @@ export async function getHomeRecommendations(
     ...activePublicProductFilter(),
     availability: { $ne: 'discontinued' },
   })
+    .select(PUBLIC_PRODUCT_PROJECTION)
     .populate('categoryId', 'name nameBn slug')
     .populate('vendorId', 'businessName slug district approvedProductCount inquiryCount')
     .sort({ popularityScore: -1, publishedAt: -1 })
@@ -86,6 +88,7 @@ export async function rankCatalogProductsWithRecommendations(params: {
       ? VisitorPreferenceProfileModel.findOne({ visitorId }).lean()
       : Promise.resolve(null),
     ProductModel.find(filter)
+      .select(PUBLIC_PRODUCT_PROJECTION)
       .populate('categoryId', 'name nameBn slug')
       .populate('subcategoryId', 'name nameBn slug')
       .populate('vendorId', 'businessName slug district approvedProductCount inquiryCount')
@@ -114,7 +117,10 @@ export async function rankCatalogProductsWithRecommendations(params: {
 
 export async function getSimilarProducts(productId: string, limit = 6) {
   if (!Types.ObjectId.isValid(productId)) return [];
-  const target = await ProductModel.findById(productId).lean();
+  const target = await ProductModel.findOne({
+    _id: productId,
+    ...activePublicProductFilter(),
+  }).lean();
   if (!target) return [];
 
   const targetKeywords = new Set((target.searchKeywords || []).map((k) => k.toLowerCase()));
@@ -129,6 +135,7 @@ export async function getSimilarProducts(productId: string, limit = 6) {
     ...activePublicProductFilter(),
     availability: { $ne: 'discontinued' },
   })
+    .select(PUBLIC_PRODUCT_PROJECTION)
     .populate('categoryId', 'name nameBn slug')
     .populate('vendorId', 'businessName slug district')
     .limit(100)
@@ -177,6 +184,7 @@ export async function getTrendingProducts(limit = 10) {
     ...activePublicProductFilter(),
     availability: { $ne: 'discontinued' },
   })
+    .select(PUBLIC_PRODUCT_PROJECTION)
     .populate('categoryId', 'name nameBn slug')
     .populate('vendorId', 'businessName slug district')
     .sort({ popularityScore: -1, viewCount: -1, publishedAt: -1 })
@@ -196,6 +204,7 @@ export async function getRecentlyViewedProducts(visitorId: string, trackingOptOu
   if (objectIds.length === 0) return [];
 
   const products = await ProductModel.find({ _id: { $in: objectIds }, ...activePublicProductFilter() })
+    .select(PUBLIC_PRODUCT_PROJECTION)
     .populate('categoryId', 'name nameBn slug')
     .populate('vendorId', 'businessName slug district')
     .lean();
@@ -218,6 +227,7 @@ export async function getSearchBasedRecommendations(visitorId: string, query: st
     ...activePublicProductFilter(),
     availability: { $ne: 'discontinued' },
   })
+    .select(PUBLIC_PRODUCT_PROJECTION)
     .populate('categoryId', 'name nameBn slug')
     .populate('vendorId', 'businessName slug district')
     .limit(100)

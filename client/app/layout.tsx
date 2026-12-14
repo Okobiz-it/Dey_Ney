@@ -1,9 +1,10 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import './globals.css';
 import { Providers } from '@/components/Providers';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
+import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { PrivacyDialog } from '@/components/PrivacyDialog';
 import { LiveChatWidget } from '@/components/LiveChatWidget';
 import { API_BASE_URL } from '@/lib/api';
@@ -14,6 +15,12 @@ const SITE_ORIGIN = process.env.VERCEL_PROJECT_PRODUCTION_URL
   : process.env.VERCEL_URL
   ? `https://${process.env.VERCEL_URL}`
   : 'http://localhost:3000';
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   title: {
@@ -66,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {children}
           </main>
           <Footer />
+          <MobileBottomNav />
           <PrivacyDialog />
           <LiveChatWidget />
         </Providers>

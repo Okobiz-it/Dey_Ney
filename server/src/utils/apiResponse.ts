@@ -39,7 +39,7 @@ export function sendSuccess<T>(
 export function parsePagination(query: Record<string, unknown>, defaultLimit = 20, maxLimit = 100) {
   const rawPage = Number(query.page);
   const rawLimit = Number(query.limit);
-  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.min(Math.floor(rawPage), 1000) : 1;
   const limit =
     Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.floor(rawLimit), maxLimit) : defaultLimit;
   const skip = (page - 1) * limit;

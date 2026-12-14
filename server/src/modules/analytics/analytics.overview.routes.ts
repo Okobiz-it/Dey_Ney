@@ -44,9 +44,9 @@ router.get(
         { $match: { vendorId: vid } },
         { $group: { _id: null, totalViews: { $sum: '$viewCount' }, totalClicks: { $sum: '$clickCount' } } },
       ]),
-      InquiryModel.countDocuments({ vendorId: vid }),
+      InquiryModel.countDocuments({ vendorId: vid, entryType: 'inquiry' }),
       ConversationModel.countDocuments({ vendorId: vid, status: 'open' }),
-      InquiryModel.find({ vendorId: vid }).sort({ createdAt: -1 }).limit(5).lean(),
+      InquiryModel.find({ vendorId: vid, entryType: 'inquiry' }).sort({ createdAt: -1 }).limit(5).lean(),
       ProductModel.find({ vendorId: vid, status: 'approved' })
         .select('title slug viewCount inquiryCount chatCount availability')
         .sort({ viewCount: -1 })
@@ -252,7 +252,8 @@ router.get(
         dailyTrend: Array.from(dayBuckets.values()),
         topProducts,
         popularCategories,
-        recentAuditLogs,
+        recentAuditLogs:
+          (req as AuthenticatedRequest).auth?.role === 'support_staff' ? [] : recentAuditLogs,
       },
       'Admin analytics retrieved'
     );

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
-import { BellRing, Flag, MessageSquare, MessagesSquare, X } from 'lucide-react';
+import { BellRing, Flag, MessageSquare, MessagesSquare, ShoppingBag, X } from 'lucide-react';
 import {
   getStoredAccessToken,
   portalFetch,
@@ -14,7 +14,7 @@ import {
 
 interface LiveToast {
   id: string;
-  kind: 'inquiry' | 'report' | 'chat';
+  kind: 'inquiry' | 'report' | 'chat' | 'order';
   title: string;
   body: string;
   href: string;
@@ -292,6 +292,58 @@ export function AdminRealtimeNotifier() {
       }
     );
 
+    socket.on(
+      'order:new',
+      (payload: {
+        id: string;
+        orderNumber?: string;
+        customerName?: string;
+        productTitle?: string;
+        quantity?: number;
+        totalAmount?: number;
+      }) => {
+        void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
+        void qc.invalidateQueries({ queryKey: ['admin-orders'] });
+
+        const title = payload.orderNumber ? `New Order · ${payload.orderNumber}` : 'New Customer Order';
+        const summary = [
+          payload.customerName,
+          payload.productTitle
+            ? `${payload.productTitle}${payload.quantity ? ` × ${payload.quantity}` : ''}`
+            : undefined,
+          typeof payload.totalAmount === 'number' ? `৳${payload.totalAmount}` : undefined,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const href = payload.id ? `/admin/orders/${payload.id}` : '/admin/orders';
+        const isTabVisible =
+          typeof document !== 'undefined' && document.visibilityState === 'visible';
+
+        fireBrowserPush(
+          title,
+          summary || 'A new order has arrived.',
+          href,
+          `order-${payload.id}-${Date.now()}`
+        );
+
+        if (isTabVisible) {
+          playSubtleAlertTone();
+          pushToast({
+            id: `order-${payload.id}-${Date.now()}`,
+            kind: 'order',
+            title,
+            body: summary || 'New customer order received.',
+            href,
+          });
+        }
+      }
+    );
+
+    socket.on('order:updated', () => {
+      void qc.invalidateQueries({ queryKey: ['admin-orders'] });
+      void qc.invalidateQueries({ queryKey: ['admin-order-detail'] });
+    });
+
     socket.on('approval:new', () => {
       void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
       void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
@@ -300,6 +352,8 @@ export function AdminRealtimeNotifier() {
     socket.on('admin:counts_changed', () => {
       void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
       void qc.invalidateQueries({ queryKey: ['admin-inquiries'] });
+      void qc.invalidateQueries({ queryKey: ['admin-orders'] });
+      void qc.invalidateQueries({ queryKey: ['admin-order-detail'] });
       void qc.invalidateQueries({ queryKey: ['portal-conversations'] });
       void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
     });
@@ -356,7 +410,7 @@ export function AdminRealtimeNotifier() {
                 </button>
               </div>
               <p className="mt-0.5 text-[11px] leading-snug text-ink-secondary">
-                Allow browser alerts so you don&apos;t miss incoming live chat messages and customer inquiries.
+                Allow browser alerts so you don&apos;t miss incoming orders, live chat messages, and customer inquiries.
               </p>
 
               {permState === 'default' ? (
@@ -392,6 +446,8 @@ export function AdminRealtimeNotifier() {
                 className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded ${
                   toast.kind === 'report'
                     ? 'bg-rose-50 text-danger'
+                    : toast.kind === 'order'
+                    ? 'bg-sky-50 text-sky-700'
                     : toast.kind === 'chat'
                     ? 'bg-amber-50 text-amber-700'
                     : 'bg-emerald-50 text-brand-primary'
@@ -399,6 +455,8 @@ export function AdminRealtimeNotifier() {
               >
                 {toast.kind === 'report' ? (
                   <Flag className="h-4 w-4" />
+                ) : toast.kind === 'order' ? (
+                  <ShoppingBag className="h-4 w-4" />
                 ) : toast.kind === 'chat' ? (
                   <MessagesSquare className="h-4 w-4" />
                 ) : (

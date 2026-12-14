@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, AlertTriangle, CheckCircle2, Tag } from 'lucide-react';
-import { API_BASE_URL, apiFetch, BD_DIVISIONS } from '@/lib/api';
+import { apiFetch, BD_DIVISIONS } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
 import { ProductCondition, ProductImageItem } from '@/types/marketplace';
@@ -105,16 +105,13 @@ function PublicSellContent() {
         .slice(0, remaining)
         .forEach((f) => formData.append('images', f));
 
-      const res = await fetch(`${API_BASE_URL}/uploads/public-images`, {
+      const res = await apiFetch<
+        { key?: string; url: string; variants?: { thumb?: string; medium?: string } }[]
+      >('/uploads/public-images', {
         method: 'POST',
-        credentials: 'include',
         body: formData,
       });
-      const json = await res.json();
-      if (!res.ok || json.success === false) {
-        throw new Error(json.message || 'Image upload failed');
-      }
-      const uploaded = (json.data || []) as { key?: string; url: string; variants?: { thumb?: string; medium?: string } }[];
+      const uploaded = res.data || [];
       setImages((prev) =>
         [
           ...prev,
@@ -147,7 +144,11 @@ function PublicSellContent() {
     }
 
     if (images.length === 0) {
-      setErrorMsg('Please upload at least one product photo.');
+      setErrorMsg(
+        lang === 'bn'
+          ? 'অন্তত একটি পণ্যের ছবি আপলোড করুন।'
+          : 'Please upload at least one product photo.'
+      );
       return;
     }
     if (hasWarranty && (!warrantyDays || Number(warrantyDays) < 1)) {

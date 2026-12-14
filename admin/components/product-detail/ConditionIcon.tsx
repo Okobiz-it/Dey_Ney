@@ -1,6 +1,6 @@
 'use client';
 
-import { BadgeCheck, Package, Sparkles, ThumbsUp } from 'lucide-react';
+import { BadgeCheck, Package, Tag, ThumbsUp } from 'lucide-react';
 
 function UsedHandsBoxIcon({ className }: { className?: string }) {
   return (
@@ -42,7 +42,7 @@ export function ConditionIcon({
 }) {
   switch (condition) {
     case 'new':
-      return <Sparkles className={className} aria-hidden="true" />;
+      return <Tag className={className} aria-hidden="true" />;
     case 'like_new':
       return <BadgeCheck className={className} aria-hidden="true" />;
     case 'good':

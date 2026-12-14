@@ -4,8 +4,9 @@ import { Types } from 'mongoose';
 import { CategoryModel } from '../../database/models/Category';
 import { ProductModel } from '../../database/models/Product';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
-import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
+import { AuthenticatedRequest, isAdminRole, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { AppError, sendSuccess } from '../../utils/apiResponse';
+import { verifyAccessToken } from '../../utils/crypto';
 import { isSafeUrl, sanitizePlainText, slugify } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 import { deleteStoredImage } from '../uploads/storageAdapter';
@@ -32,12 +33,25 @@ const categoryBodySchema = z.object({
   attributeSchema: z.array(z.string().max(60)).max(25).default([]),
 });
 
-// Public: active categories tree & flat list
+// Public: active categories tree & flat list (includeInactive requires valid admin token)
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const includeInactive = req.query.includeInactive === 'true';
-    const filter = includeInactive ? {} : { isActive: true };
+    let canIncludeInactive = false;
+    if (req.query.includeInactive === 'true') {
+      const authHeader = req.headers.authorization;
+      const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+      const token = (req.cookies?.bh_access_token as string | undefined) || bearer;
+      if (token) {
+        try {
+          const decoded = verifyAccessToken(token);
+          canIncludeInactive = isAdminRole(decoded.role);
+        } catch {
+          canIncludeInactive = false;
+        }
+      }
+    }
+    const filter = canIncludeInactive ? {} : { isActive: true };
     const categories = await CategoryModel.find(filter)
       .sort({ displayOrder: 1, name: 1 })
       .lean();

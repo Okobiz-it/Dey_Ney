@@ -15,6 +15,14 @@ export const en = {
       products: 'Products',
       privacySettings: 'Privacy Settings',
     },
+    mobileNav: {
+      home: 'Home',
+      shop: 'Products',
+      deals: 'Deals',
+      sell: 'Sell',
+      donate: 'Give Free',
+      contact: 'Contact',
+    },
     hero: {
       eyebrow: 'Trusted Community Marketplace · 64 Districts',
       title: 'Buy. Sell. Share.',

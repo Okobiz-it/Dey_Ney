@@ -5,47 +5,70 @@ import { ScrollableSelect } from '@/components/ScrollableSelect';
 
 export function OrderDispatchModal({
   order,
+  bulkCount,
   provider,
   setProvider,
   busy,
   onConfirm,
   onClose,
 }: {
-  order: any;
+  order?: any | null;
+  bulkCount?: number;
   provider: 'auto' | 'steadfast' | 'pathao';
   setProvider: (v: 'auto' | 'steadfast' | 'pathao') => void;
   busy: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const isBulk = !order && Boolean(bulkCount && bulkCount > 0);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isBulk ? 'Bulk dispatch orders' : 'Dispatch order'}
+    >
       <div className="w-full max-w-md space-y-4 rounded-xl border border-border bg-surface p-6 shadow-xl">
         <div className="flex items-center justify-between border-b border-border pb-3">
           <h2 className="flex items-center gap-2 text-sm font-bold text-ink-primary">
             <Truck className="h-4 w-4 text-brand-primary" />
-            Dispatch Order {order.orderNumber}
+            {isBulk
+              ? `Bulk Dispatch ${bulkCount} Order${bulkCount === 1 ? '' : 's'}`
+              : `Dispatch Order ${order?.orderNumber || ''}`}
           </h2>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close dispatch modal"
             className="rounded p-1 text-ink-secondary hover:bg-surface-warm"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-1 rounded-lg bg-background p-3 text-xs">
-          <p className="font-bold text-ink-primary">
-            {order.customerName} ({order.customerPhone})
-          </p>
-          <p className="text-ink-secondary">
-            {order.customerAddress}, {order.customerDistrict}
-          </p>
-          <p className="font-semibold text-brand-primary">
-            COD: ৳{order.codAmount} &middot; Weight: {order.weightKg}kg
-          </p>
-        </div>
+        {isBulk ? (
+          <div className="space-y-1 rounded-lg bg-background p-3 text-xs">
+            <p className="font-bold text-ink-primary">
+              {bulkCount} eligible undispatched order{bulkCount === 1 ? '' : 's'} will be booked with the selected courier.
+            </p>
+            <p className="text-ink-secondary">
+              Once dispatched, order status is locked and updated automatically via the courier webhook.
+            </p>
+          </div>
+        ) : order ? (
+          <div className="space-y-1 rounded-lg bg-background p-3 text-xs">
+            <p className="font-bold text-ink-primary">
+              {order.customerName} ({order.customerPhone})
+            </p>
+            <p className="text-ink-secondary">
+              {order.customerAddress}, {order.customerDistrict}
+            </p>
+            <p className="font-semibold text-brand-primary">
+              COD: ৳{order.codAmount}
+            </p>
+          </div>
+        ) : null}
 
         <div>
           <label className="block text-xs font-semibold text-ink-primary">Courier Provider</label>
@@ -66,7 +89,7 @@ export function OrderDispatchModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-border px-4 py-2 text-xs font-semibold text-ink-secondary"
+            className="rounded-lg border border-border px-4 py-2 text-xs font-semibold text-ink-secondary hover:bg-surface-warm"
           >
             Cancel
           </button>
@@ -76,7 +99,11 @@ export function OrderDispatchModal({
             onClick={onConfirm}
             className="rounded-lg bg-brand-primary px-5 py-2 text-xs font-bold text-white hover:bg-brand-secondary disabled:opacity-50"
           >
-            {busy ? 'Dispatching...' : 'Confirm & Dispatch'}
+            {busy
+              ? 'Dispatching...'
+              : isBulk
+              ? `Dispatch ${bulkCount} Order${bulkCount === 1 ? '' : 's'}`
+              : 'Confirm & Dispatch'}
           </button>
         </div>
       </div>

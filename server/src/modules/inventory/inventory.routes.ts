@@ -173,8 +173,9 @@ router.get(
       throw new AppError(403, 'Forbidden', 'FORBIDDEN');
     }
 
+    const actorFields = isAdminRole(req.auth!.role) ? 'name email role' : 'role';
     const logs = await InventoryLogModel.find({ productId: req.params.productId })
-      .populate('actorId', 'name email role')
+      .populate('actorId', actorFields)
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();

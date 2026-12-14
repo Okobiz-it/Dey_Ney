@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, Wifi, WifiOff } from 'lucide-react';
-import { portalFetch, SOCKET_BASE_URL } from '@/lib/api';
+import {
+  getStoredAccessToken,
+  portalFetch,
+  refreshPortalSession,
+  SOCKET_BASE_URL,
+} from '@/lib/api';
 import {
   PortalChatSidebar,
   PortalConversation,
@@ -59,14 +64,19 @@ export function PortalChatView({ heading }: { heading: string }) {
   }, [convsQuery.data, selectedId]);
 
   useEffect(() => {
+    let refreshAttempted = false;
     const socket = io(SOCKET_BASE_URL, {
       withCredentials: true,
-      auth: { clientType: 'portal' },
+      auth: {
+        clientType: 'portal',
+        token: getStoredAccessToken() || undefined,
+      },
       transports: ['websocket', 'polling'],
     });
     socketRef.current = socket;
 
     socket.on('connect', () => {
+      refreshAttempted = false;
       setConnected(true);
       const cid = selectedIdRef.current;
       if (cid) {
@@ -78,6 +88,19 @@ export function PortalChatView({ heading }: { heading: string }) {
             void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
           })
           .catch(() => undefined);
+      }
+    });
+    socket.on('connect_error', async () => {
+      setConnected(false);
+      if (refreshAttempted) return;
+      refreshAttempted = true;
+      const refreshed = await refreshPortalSession().catch(() => false);
+      if (refreshed && socketRef.current) {
+        socketRef.current.auth = {
+          clientType: 'portal',
+          token: getStoredAccessToken() || undefined,
+        };
+        socketRef.current.connect();
       }
     });
     socket.on('disconnect', () => {

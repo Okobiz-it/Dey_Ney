@@ -47,6 +47,7 @@ function NavLinksList({
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? 'page' : undefined}
               onClick={onNavigate}
               className={`block rounded px-3 py-2.5 text-xs font-semibold transition-colors ${
                 active
@@ -70,6 +71,7 @@ function NavLinksList({
           <Link
             key={item.href}
             href={item.href}
+            aria-current={active ? 'page' : undefined}
             className={`whitespace-nowrap text-sm transition-colors ${
               active
                 ? 'font-bold text-brand-primary underline decoration-2 underline-offset-8'

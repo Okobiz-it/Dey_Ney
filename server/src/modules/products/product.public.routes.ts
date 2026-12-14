@@ -11,7 +11,7 @@ import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse'
 import { escapeRegex, sanitizePlainText } from '../../utils/sanitize';
 import { rankCatalogProductsWithRecommendations } from '../recommendations/recommendation.service';
 import { BD_DIVISIONS, BD_DIVISION_NAMES, getDivisionForDistrict } from '../../utils/bdLocations';
-import { activePublicFilter } from './product.helpers';
+import { activePublicFilter, PUBLIC_PRODUCT_PROJECTION } from './product.helpers';
 
 const router = Router();
 
@@ -35,12 +35,14 @@ router.get(
       promotions,
     ] = await Promise.all([
       ProductModel.find({ ...baseFilter, isFeatured: true })
+        .select(PUBLIC_PRODUCT_PROJECTION)
         .populate('categoryId', 'name nameBn slug')
         .populate('vendorId', 'businessName slug district')
         .sort({ publishedAt: -1 })
         .limit(8)
         .lean(),
       ProductModel.find(baseFilter)
+        .select(PUBLIC_PRODUCT_PROJECTION)
         .populate('categoryId', 'name nameBn slug')
         .populate('vendorId', 'businessName slug district')
         .sort({ publishedAt: -1, createdAt: -1 })
@@ -59,12 +61,14 @@ router.get(
           },
         ],
       })
+        .select(PUBLIC_PRODUCT_PROJECTION)
         .populate('categoryId', 'name nameBn slug')
         .populate('vendorId', 'businessName slug district')
         .sort({ discountPercent: -1, discountValue: -1, publishedAt: -1 })
         .limit(8)
         .lean(),
       ProductModel.find(baseFilter)
+        .select(PUBLIC_PRODUCT_PROJECTION)
         .populate('categoryId', 'name nameBn slug')
         .populate('vendorId', 'businessName slug district')
         .sort({ popularityScore: -1, viewCount: -1 })
@@ -337,7 +341,7 @@ router.get(
     }
 
     if (q) {
-      const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
+      const tokens = q.split(/\s+/).filter((t) => t.length >= 2).slice(0, 6);
       const regexConditions = tokens.length > 0
         ? tokens.map((tok) => {
             const rx = new RegExp(escapeRegex(tok), 'i');
@@ -380,6 +384,7 @@ router.get(
 
     const [products, total] = await Promise.all([
       ProductModel.find(filter)
+        .select(PUBLIC_PRODUCT_PROJECTION)
         .populate('categoryId', 'name nameBn slug')
         .populate('subcategoryId', 'name nameBn slug')
         .populate('vendorId', 'businessName slug district')
@@ -406,6 +411,7 @@ router.get(
       slug: String(req.params.slug).toLowerCase(),
       ...activePublicFilter(),
     })
+      .select(PUBLIC_PRODUCT_PROJECTION)
       .populate('categoryId', 'name nameBn slug')
       .populate('subcategoryId', 'name nameBn slug')
       .populate(
@@ -431,6 +437,7 @@ router.get(
       ...activePublicFilter(),
       categoryId: product.categoryId,
     })
+      .select(PUBLIC_PRODUCT_PROJECTION)
       .populate('categoryId', 'name nameBn slug')
       .populate('vendorId', 'businessName slug district')
       .sort({ popularityScore: -1 })

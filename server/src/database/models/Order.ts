@@ -33,6 +33,7 @@ export interface IOrder extends Document {
   customerArea?: string;
   deliveryZone?: 'inside_dhaka' | 'outside_dhaka';
   deliveryFee?: number;
+  seenByAdmin?: boolean;
   createdBy?: Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
@@ -69,6 +70,7 @@ const OrderSchema = new Schema<IOrder>(
     customerArea: { type: String, trim: true, maxlength: 120 },
     deliveryZone: { type: String, enum: ['inside_dhaka', 'outside_dhaka'] },
     deliveryFee: { type: Number, min: 0, default: 0 },
+    seenByAdmin: { type: Boolean, default: false, index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: false, default: null },
   },
   { timestamps: true }

@@ -8,6 +8,7 @@ import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse'
 import { isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { getCourierIntegrationsStatus, getCourierProvider } from './courierProvider';
 import { recordAuditLog } from '../../services/auditService';
+import { getIO } from '../../sockets/chatSocket';
 import { env } from '../../config/env';
 
 const router = Router();
@@ -213,6 +214,12 @@ router.post(
       }
     );
 
+    getIO()?.to('admin:support').emit('order:updated', {
+      shipmentId: String(shipment._id),
+      courierStatus: statusRes.status,
+      status: mappedOrderStatus,
+    });
+
     return sendSuccess(res, shipment, 'Shipment status synced');
   })
 );
@@ -264,15 +271,23 @@ router.post(
         await shipment.save();
       }
 
+      const nextOrderStatus =
+        mapped === 'delivered' ? 'delivered' : mapped === 'cancelled' ? 'cancelled' : 'dispatched';
       await OrderModel.updateOne(
         { courierShipmentId: shipment._id },
         {
           $set: {
             courierStatus: mapped,
-            status: mapped === 'delivered' ? 'delivered' : mapped === 'cancelled' ? 'cancelled' : 'dispatched',
+            status: nextOrderStatus,
           },
         }
       );
+
+      getIO()?.to('admin:support').emit('order:updated', {
+        shipmentId: String(shipment._id),
+        courierStatus: mapped,
+        status: nextOrderStatus,
+      });
     }
 
     return sendSuccess(res, { acknowledged: true }, 'Webhook processed');

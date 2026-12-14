@@ -140,17 +140,17 @@ export async function ingestBehaviorEvents(params: {
     await BehaviorEventModel.insertMany(docsToInsert, { ordered: false }).catch(() => undefined);
   }
 
-  // Update aggregate product view/popularity stats
+  // Update aggregate product view/popularity stats (capped per batch & restricted to approved products)
   const bulkOps = Object.entries(productCounterOps)
     .filter(([, c]) => c.views > 0 || c.clicks > 0 || c.popularity > 0)
     .map(([pid, c]) => ({
       updateOne: {
-        filter: { _id: new Types.ObjectId(pid) },
+        filter: { _id: new Types.ObjectId(pid), status: 'approved' },
         update: {
           $inc: {
-            viewCount: c.views,
-            clickCount: c.clicks,
-            popularityScore: c.popularity,
+            viewCount: Math.min(1, c.views),
+            clickCount: Math.min(1, c.clicks),
+            popularityScore: Math.min(3, c.popularity),
           },
         },
       },
@@ -353,11 +353,12 @@ export async function ingestBehaviorEvents(params: {
 
   await profile.save();
 
-  // Persist session-level search history
+  // Persist session-level search history (scoped to visitorId to prevent cross-visitor collisions)
   const sessionExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
   for (const [sessionId, queries] of Object.entries(sessionSearchUpdates)) {
+    const scopedSessionId = `${visitorId.slice(0, 16)}:${sessionId}`;
     await AnonymousSessionModel.findOneAndUpdate(
-      { sessionId },
+      { sessionId: scopedSessionId },
       {
         $setOnInsert: { visitorId, startedAt: now },
         $set: { lastActivityAt: now, expiresAt: sessionExpires },

@@ -9,7 +9,7 @@ import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
 import { escapeRegex, isSafeUrl, isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
-import { activePublicFilter } from '../products/product.routes';
+import { activePublicFilter, PUBLIC_PRODUCT_PROJECTION } from '../products/product.helpers';
 
 const router = Router();
 
@@ -103,6 +103,7 @@ router.get(
       vendorId: vendor._id,
       ...activePublicFilter(),
     })
+      .select(PUBLIC_PRODUCT_PROJECTION)
       .populate('categoryId', 'name nameBn slug')
       .sort({ publishedAt: -1 })
       .limit(24)

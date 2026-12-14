@@ -10,7 +10,10 @@ import { SellerContactModel } from '../../database/models/SellerContact';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest } from '../../middleware/authMiddleware';
 import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
-import { publicSubmitRateLimiter } from '../../middleware/securityMiddleware';
+import {
+  publicSubmitIpRateLimiter,
+  publicSubmitRateLimiter,
+} from '../../middleware/securityMiddleware';
 import { AppError, sendSuccess } from '../../utils/apiResponse';
 import { isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
 import { getIO } from '../../sockets/chatSocket';
@@ -31,6 +34,7 @@ const router = Router();
 
 router.post(
   '/public-submit',
+  publicSubmitIpRateLimiter,
   publicSubmitRateLimiter,
   resolveAnonymousVisitor,
   validateBody(publicSubmitSchema),
@@ -131,16 +135,20 @@ router.post(
     getIO()?.to('admin:support').emit('admin:counts_changed');
 
     const normalizedMobile = normalizeBdPhone(body.sellerMobile);
+    // Do not overwrite an existing verified seller contact before admin moderation approval
     await SellerContactModel.findOneAndUpdate(
       { mobile: normalizedMobile },
       {
-        $set: {
+        $setOnInsert: {
+          mobile: normalizedMobile,
           name: sanitizePlainText(body.sellerName, 120),
           whatsapp: normalizedWhatsapp,
           ...(body.sellerEmail ? { email: sanitizePlainText(body.sellerEmail, 140) } : {}),
           ...(body.sellerMessenger ? { messenger: sanitizePlainText(body.sellerMessenger, 200) } : {}),
           district: sanitizePlainText(body.locationDistrict, 80),
           lastListingTitle: product.title,
+        },
+        $set: {
           lastSubmittedAt: new Date(),
         },
         $inc: { totalListings: 1 },

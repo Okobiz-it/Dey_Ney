@@ -183,9 +183,20 @@ async function applyModerationDecision(params: {
       if (product.ownershipType === 'vendor') {
         product.expiresAt = addTwoMonths(new Date());
         if (prevStatus !== 'approved' && product.sellerInfo?.mobile) {
-          await SellerContactModel.updateOne(
+          await SellerContactModel.findOneAndUpdate(
             { mobile: product.sellerInfo.mobile },
-            { $inc: { approvedListings: 1 } }
+            {
+              $set: {
+                ...(product.sellerInfo.name ? { name: product.sellerInfo.name } : {}),
+                ...(product.sellerInfo.whatsapp ? { whatsapp: product.sellerInfo.whatsapp } : {}),
+                ...(product.sellerInfo.email ? { email: product.sellerInfo.email } : {}),
+                ...(product.sellerInfo.messenger ? { messenger: product.sellerInfo.messenger } : {}),
+                ...(product.locationDistrict ? { district: product.locationDistrict } : {}),
+                lastListingTitle: product.title,
+              },
+              $inc: { approvedListings: 1 },
+            },
+            { upsert: true }
           );
         }
       }

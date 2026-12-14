@@ -21,7 +21,13 @@ export function stripNoSqlOperators<T>(value: T): T {
   if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
     const clean: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
-      if (key.startsWith('$') || key.includes('.')) {
+      if (
+        key.startsWith('$') ||
+        key.includes('.') ||
+        key === '__proto__' ||
+        key === 'constructor' ||
+        key === 'prototype'
+      ) {
         continue;
       }
       clean[key] = stripNoSqlOperators(val);
@@ -93,6 +99,7 @@ export function escapeRegex(text: string): string {
 export function isSafeUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return false;
+  if (/[<>"'\u0000-\u001F\u007F]/.test(trimmed)) return false;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
   try {
     const parsed = new URL(trimmed);

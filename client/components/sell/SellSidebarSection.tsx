@@ -1,7 +1,7 @@
 'use client';
 
 import { GripVertical, ImagePlus, Loader2, Trash2 } from 'lucide-react';
-import { API_BASE_URL, resolveAssetUrl } from '@/lib/api';
+import { apiFetch, resolveAssetUrl } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { ProductImageItem } from '@/types/marketplace';
@@ -116,7 +116,7 @@ export function SellSidebarSection(props: {
                   {!priceOnRequest && price !== '' && Number(price) === 0 && (
                     <p className="mt-1 text-[11px] font-medium text-ink-secondary">
                       {lang === 'bn'
-                        ? 'দাম ০ দিলে এটি "ফ্রি দিন (ডোনেট)" হিসেবে প্রকাশিত হবে।'
+                        ? 'দাম ০ দিলে পণ্যটি "ফ্রি দিন" তালিকায় যুক্ত হবে।'
                         : 'Setting price to 0 will list this product as Give for free (Donate).'}
                     </p>
                   )}
@@ -139,7 +139,7 @@ export function SellSidebarSection(props: {
                 {!priceOnRequest && (
                   <div>
                     <label htmlFor="sell-discount" className="block text-xs font-semibold text-ink-primary">
-                      {lang === 'bn' ? 'ডিসকাউন্ট (ঐচ্ছিক)' : 'Discount (Optional)'}
+                      {lang === 'bn' ? 'ছাড় / ডিসকাউন্ট (ঐচ্ছিক)' : 'Discount (Optional)'}
                     </label>
                     <div className="mt-1 flex items-center gap-2">
                       <input
@@ -159,8 +159,8 @@ export function SellSidebarSection(props: {
                         className="w-28 shrink-0 sm:w-32"
                         buttonClassName="min-h-[40px] bg-background text-xs font-semibold"
                         options={[
-                          { value: 'percent', label: lang === 'bn' ? '% শতাংশ' : '% Percent' },
-                          { value: 'fixed', label: lang === 'bn' ? '৳ টাকা' : '৳ Fixed Taka' },
+                          { value: 'percent', label: lang === 'bn' ? '% (শতাংশ)' : '% Percent' },
+                          { value: 'fixed', label: lang === 'bn' ? '৳ (টাকা)' : '৳ Fixed Taka' },
                         ]}
                       />
                     </div>
@@ -228,7 +228,7 @@ export function SellSidebarSection(props: {
                 {images.length > 1 && (
                   <p className="text-[11px] font-medium text-ink-secondary">
                     {lang === 'bn'
-                      ? 'ছবি টেনে প্রদর্শনের ক্রম পরিবর্তন করুন'
+                      ? 'ছবি টেনে সামনে-পেছনে সাজাতে পারবেন'
                       : 'Drag images to reorder how they appear on the product page.'}
                   </p>
                 )}
@@ -279,7 +279,7 @@ export function SellSidebarSection(props: {
                       }`}
                     >
                       <span
-                        title={lang === 'bn' ? 'ক্রম বদলাতে টানুন' : 'Drag to reorder'}
+                        title={lang === 'bn' ? 'টেনে সাজান' : 'Drag to reorder'}
                         className="absolute left-2.5 top-2.5 z-10 rounded bg-black/55 p-0.5 text-white backdrop-blur-sm"
                       >
                         <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -306,10 +306,10 @@ export function SellSidebarSection(props: {
                         >
                           {img.isMain
                             ? lang === 'bn'
-                              ? 'প্রধান'
+                              ? 'মূল ছবি'
                               : 'Main'
                             : lang === 'bn'
-                            ? 'প্রধান করুন'
+                            ? 'মূল ছবি করুন'
                             : 'Set Main'}
                         </button>
                         <button
@@ -325,10 +325,8 @@ export function SellSidebarSection(props: {
                             });
                             const deleteKey = removed?.key || removed?.url;
                             if (deleteKey) {
-                              void fetch(`${API_BASE_URL}/uploads/public-images`, {
+                              void apiFetch('/uploads/public-images', {
                                 method: 'DELETE',
-                                credentials: 'include',
-                                headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ key: deleteKey }),
                               }).catch(() => undefined);
                             }

@@ -5,6 +5,7 @@ import { UserModel } from '../../database/models/User';
 import { VendorProfileModel } from '../../database/models/VendorProfile';
 import { MarketplaceSettingModel } from '../../database/models/MarketplaceSetting';
 import { NotificationModel } from '../../database/models/Notification';
+import { PushSubscriptionModel } from '../../database/models/PushSubscription';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, isAdminRole, requireAuth } from '../../middleware/authMiddleware';
 import { authRateLimiter } from '../../middleware/securityMiddleware';
@@ -15,6 +16,7 @@ import {
   hashToken,
   signAccessToken,
   signRefreshToken,
+  verifyAccessToken,
   verifyPassword,
   verifyRefreshToken,
 } from '../../utils/crypto';
@@ -167,7 +169,6 @@ router.post(
         slug: vendorProfile.slug,
         status: vendorProfile.status,
         emailVerified: user.emailVerified,
-        ...(env.NODE_ENV !== 'production' ? { devVerificationToken: rawVerificationToken } : {}),
       },
       'Vendor registration submitted. Please verify your email and await admin approval.',
       201
@@ -200,6 +201,8 @@ router.post(
   })
 );
 
+const DUMMY_BCRYPT_HASH = '$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW';
+
 async function performLogin(
   email: string,
   password: string,
@@ -208,11 +211,19 @@ async function performLogin(
 ) {
   const user = await UserModel.findOne({ email: email.toLowerCase().trim() });
   if (!user) {
+    await verifyPassword(password, DUMMY_BCRYPT_HASH);
     throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
 
-  if (user.lockUntil && user.lockUntil > new Date()) {
+  const now = new Date();
+  if (user.lockUntil && user.lockUntil > now) {
     throw new AppError(429, 'Account temporarily locked due to failed attempts. Try again later.', 'ACCOUNT_LOCKED');
+  }
+
+  // If a previous lockout window expired, clear stale counter so 1 typo does not re-lock immediately
+  if (user.lockUntil && user.lockUntil <= now) {
+    user.failedLoginAttempts = 0;
+    user.lockUntil = undefined;
   }
 
   const valid = await verifyPassword(password, user.passwordHash);
@@ -379,14 +390,40 @@ router.post(
 router.post(
   '/logout',
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const bodyToken = (req.body as { refreshToken?: string } | undefined)?.refreshToken;
-    const refreshToken = (req.cookies?.bh_refresh_token as string | undefined) || bodyToken;
+    const bodyObj = (req.body as { refreshToken?: string; pushEndpoint?: string } | undefined) || {};
+    const refreshToken = (req.cookies?.bh_refresh_token as string | undefined) || bodyObj.refreshToken;
+    let revokedUserId: string | null = null;
+
     if (refreshToken) {
       try {
         const decoded = verifyRefreshToken(refreshToken);
-        await UserModel.updateOne({ _id: decoded.sub }, { $inc: { tokenVersion: 1 } });
+        revokedUserId = decoded.sub;
       } catch {
-        // Ignore expired token during logout
+        // Fall through to access token check
+      }
+    }
+
+    if (!revokedUserId) {
+      const authHeader = req.headers.authorization;
+      const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+      const accessToken = (req.cookies?.bh_access_token as string | undefined) || bearer;
+      if (accessToken) {
+        try {
+          const decoded = verifyAccessToken(accessToken);
+          revokedUserId = decoded.sub;
+        } catch {
+          // Ignore expired access token during logout
+        }
+      }
+    }
+
+    if (revokedUserId) {
+      await UserModel.updateOne({ _id: revokedUserId }, { $inc: { tokenVersion: 1 } });
+      if (typeof bodyObj.pushEndpoint === 'string' && bodyObj.pushEndpoint.trim()) {
+        await PushSubscriptionModel.deleteOne({
+          userId: revokedUserId,
+          endpoint: bodyObj.pushEndpoint.trim(),
+        }).catch(() => undefined);
       }
     }
     clearAuthCookies(res);
@@ -400,8 +437,11 @@ router.post(
   validateBody(forgotPasswordSchema),
   asyncHandler(async (req, res) => {
     const { email } = req.body as z.infer<typeof forgotPasswordSchema>;
-    const user = await UserModel.findOne({ email: email.toLowerCase().trim() });
-    let devResetToken: string | undefined;
+    // Strictly scope public password reset to vendor accounts (admin accounts cannot be reset publicly)
+    const user = await UserModel.findOne({
+      email: email.toLowerCase().trim(),
+      role: 'vendor',
+    });
 
     if (user) {
       const rawToken = generateOpaqueToken(24);
@@ -409,23 +449,16 @@ router.post(
       user.resetExpires = new Date(Date.now() + 60 * 60 * 1000);
       await user.save();
 
-      if (env.NODE_ENV !== 'production') {
-        devResetToken = rawToken;
-      }
-
       await sendMail({
         to: user.email,
-        subject: 'BongoHaat Password Reset',
+        subject: 'DeyNey Vendor Password Reset',
         text: `Use this reset token within 1 hour: ${rawToken}`,
       });
     }
 
     return sendSuccess(
       res,
-      {
-        requested: true,
-        ...(devResetToken ? { devResetToken } : {}),
-      },
+      { requested: true },
       'If an account exists for that email, reset instructions have been sent.'
     );
   })
@@ -438,6 +471,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { token, password } = req.body as z.infer<typeof resetPasswordSchema>;
     const user = await UserModel.findOne({
+      role: 'vendor',
       resetTokenHash: hashToken(token),
       resetExpires: { $gt: new Date() },
     });

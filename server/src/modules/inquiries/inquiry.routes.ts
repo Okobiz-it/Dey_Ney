@@ -276,7 +276,12 @@ router.post(
       });
     }
 
-    return sendSuccess(res, report, 'Seller report submitted to admin', 201);
+    return sendSuccess(
+      res,
+      { _id: report._id, status: report.status, createdAt: report.createdAt },
+      'Seller report submitted to admin',
+      201
+    );
   })
 );
 

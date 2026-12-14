@@ -28,7 +28,6 @@ const singleEventSchema = z.object({
     'vendor_view',
     'contact_click',
     'chat_open',
-    'inquiry_submitted',
     'recommendation_impression',
     'recommendation_click',
   ]),

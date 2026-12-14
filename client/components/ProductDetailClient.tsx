@@ -341,7 +341,7 @@ export function ProductDetailClient({
                           ? 'সারা বাংলাদেশে কুরিয়ার / ডেলিভারি সুবিধা আছে'
                           : 'Courier / Delivery Available Across Bangladesh'
                         : lang === 'bn'
-                        ? 'সরাসরি দেখা করে সংগ্রহযোগ্য'
+                        ? 'সরাসরি দেখা করে নিতে হবে'
                         : 'Direct Pickup Only'}
                     </p>
                   </div>

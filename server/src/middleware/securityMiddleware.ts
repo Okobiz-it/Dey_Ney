@@ -1,12 +1,17 @@
 import { Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
-import { generateOpaqueToken } from '../utils/crypto';
+import { generateOpaqueToken, verifyVisitorCookie } from '../utils/crypto';
 import { stripNoSqlOperators } from '../utils/sanitize';
 import { env } from '../config/env';
 
+const SAFE_REQUEST_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
+
 export function requestIdMiddleware(req: Request, res: Response, next: NextFunction): void {
   const existing = req.headers['x-request-id'];
-  const requestId = typeof existing === 'string' && existing.length <= 64 ? existing : generateOpaqueToken(8);
+  const requestId =
+    typeof existing === 'string' && SAFE_REQUEST_ID_RE.test(existing)
+      ? existing
+      : generateOpaqueToken(8);
   req.headers['x-request-id'] = requestId;
   res.setHeader('X-Request-Id', requestId);
   next();
@@ -79,28 +84,48 @@ export const publicUploadRateLimiter = rateLimit({
   },
 });
 
+export const chatMessageRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: isTest ? 1000 : 35,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many chat messages sent. Please wait a moment.',
+    code: 'RATE_LIMITED',
+  },
+});
+
 export const publicSubmitRateLimiter = rateLimit({
   windowMs: 24 * 60 * 60 * 1000,
   limit: isTest ? 1000 : 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   keyGenerator: (req: Request) => {
-    const deviceId =
-      typeof req.headers['x-device-id'] === 'string'
-        ? req.headers['x-device-id'].trim().slice(0, 64)
-        : '';
-    const visitorHeader =
+    // Only trust HMAC-verified visitor cookies/tokens or client IP — never unverified X-Device-Id headers
+    const rawHeader =
       typeof req.headers['x-visitor-token'] === 'string'
-        ? req.headers['x-visitor-token'].trim().slice(0, 40)
-        : '';
-    const visitorCookie =
-      typeof req.cookies?.bh_vid === 'string' ? req.cookies.bh_vid.trim().slice(0, 40) : '';
-    const deviceKey = deviceId || visitorHeader || visitorCookie || 'anon';
-    return `${req.ip || 'unknown'}:${deviceKey}`;
+        ? req.headers['x-visitor-token'].trim()
+        : undefined;
+    const rawCookie = typeof req.cookies?.bh_vid === 'string' ? req.cookies.bh_vid.trim() : undefined;
+    const verifiedVisitor = verifyVisitorCookie(rawHeader) || verifyVisitorCookie(rawCookie);
+    return verifiedVisitor ? `vid:${verifiedVisitor.slice(0, 32)}` : `ip:${req.ip || 'unknown'}`;
   },
   message: {
     success: false,
     message: 'Upload limit reached: a maximum of 10 product listings per device is allowed.',
+    code: 'RATE_LIMITED',
+  },
+});
+
+export const publicSubmitIpRateLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: isTest ? 1000 : 15,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Upload limit reached for this network. Please try again later.',
     code: 'RATE_LIMITED',
   },
 });

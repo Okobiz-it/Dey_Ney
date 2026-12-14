@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import { z } from 'zod';
 import { NotificationModel } from '../../database/models/Notification';
 import { InquiryModel } from '../../database/models/Inquiry';
+import { OrderModel } from '../../database/models/Order';
 import { ProductModel } from '../../database/models/Product';
 import { ConversationModel, CHAT_TTL_MS } from '../../database/models/Conversation';
 import { PushSubscriptionModel } from '../../database/models/PushSubscription';
@@ -33,7 +34,7 @@ router.get(
     const now = new Date();
     const cutoff = new Date(Date.now() - CHAT_TTL_MS);
 
-    const [unreadInquiries, unreadChatAgg, unreadApprovals] = await Promise.all([
+    const [unreadInquiries, unreadChatAgg, unreadApprovals, unreadOrders] = await Promise.all([
       InquiryModel.countDocuments({
         seenByAdmin: { $ne: true },
         status: 'new',
@@ -60,6 +61,9 @@ router.get(
         $or: [{ status: 'pending_review' }, { status: 'approved', hasPendingRevision: true }],
         seenByAdmin: { $ne: true },
       }),
+      OrderModel.countDocuments({
+        seenByAdmin: { $ne: true },
+      }),
     ]);
 
     return sendSuccess(
@@ -68,14 +72,41 @@ router.get(
         unreadInquiries,
         unreadChats: unreadChatAgg[0]?.total ?? 0,
         unreadApprovals,
+        unreadOrders,
       },
       'Admin unread summary retrieved'
     );
   })
 );
 
+const ALLOWED_WEB_PUSH_HOST_SUFFIXES = [
+  'fcm.googleapis.com',
+  '.googleapis.com',
+  '.push.services.mozilla.com',
+  '.mozilla.com',
+  '.push.apple.com',
+  '.notify.windows.com',
+];
+
+function isValidWebPushEndpoint(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' || parsed.port !== '') return false;
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_WEB_PUSH_HOST_SUFFIXES.some((suffix) =>
+      suffix.startsWith('.') ? host.endsWith(suffix) : host === suffix
+    );
+  } catch {
+    return false;
+  }
+}
+
 const pushSubscribeSchema = z.object({
-  endpoint: z.string().url().max(2048),
+  endpoint: z
+    .string()
+    .url()
+    .max(2048)
+    .refine(isValidWebPushEndpoint, 'Unsupported or untrusted Web Push endpoint domain'),
   keys: z.object({
     p256dh: z.string().min(10).max(512),
     auth: z.string().min(6).max(512),

@@ -8,7 +8,13 @@ import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
 import { publicUploadRateLimiter } from '../../middleware/securityMiddleware';
 import { AppError, sendSuccess } from '../../utils/apiResponse';
 import { generateOpaqueToken } from '../../utils/crypto';
-import { createStorageAdapter, deleteStoredImage, isOwnedStorageKey } from './storageAdapter';
+import { ProductModel } from '../../database/models/Product';
+import {
+  createStorageAdapter,
+  deleteStoredImage,
+  isOwnedStorageKey,
+  resolveStorageKey,
+} from './storageAdapter';
 
 const router = Router();
 const storageAdapter = createStorageAdapter();
@@ -65,18 +71,19 @@ async function processAndStoreImage(buffer: Buffer, folder: string) {
   const baseId = `${Date.now()}-${generateOpaqueToken(8)}`;
   const safeFolder = folder.replace(/[^a-z0-9_-]/gi, '');
 
+  const sharpOpts = { limitInputPixels: 25_000_000, sequentialRead: true };
   const [mainBuf, mediumBuf, thumbBuf] = await Promise.all([
-    sharp(buffer)
+    sharp(buffer, sharpOpts)
       .rotate()
       .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 84 })
       .toBuffer(),
-    sharp(buffer)
+    sharp(buffer, sharpOpts)
       .rotate()
       .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 80 })
       .toBuffer(),
-    sharp(buffer)
+    sharp(buffer, sharpOpts)
       .rotate()
       .resize({ width: 280, height: 280, fit: 'cover' })
       .webp({ quality: 76 })
@@ -130,6 +137,17 @@ router.delete(
     if (!visitorSlug || !isOwnedStorageKey(key, [`public-${visitorSlug}`])) {
       throw new AppError(403, 'Cannot delete this uploaded image', 'FORBIDDEN');
     }
+    const resolved = resolveStorageKey(key);
+    const inUse = await ProductModel.exists({
+      $or: [
+        { 'images.key': key },
+        { 'images.url': key },
+        ...(resolved ? [{ 'images.key': resolved }] : []),
+      ],
+    });
+    if (inUse) {
+      throw new AppError(409, 'Cannot delete an image attached to a submitted listing', 'IMAGE_IN_USE');
+    }
     await deleteStoredImage(key);
     return sendSuccess(res, { deleted: true }, 'Image deleted');
   })
@@ -175,6 +193,19 @@ router.delete(
       const expectedFolder = `vendor-${req.auth!.vendorId || req.auth!.sub}`;
       if (!isOwnedStorageKey(key, [expectedFolder])) {
         throw new AppError(403, 'Cannot delete another vendor’s uploaded image', 'FORBIDDEN');
+      }
+      const resolved = resolveStorageKey(key);
+      const inUse = await ProductModel.exists({
+        $or: [
+          { 'images.key': key },
+          { 'images.url': key },
+          { 'pendingRevision.images.key': key },
+          { 'pendingRevision.images.url': key },
+          ...(resolved ? [{ 'images.key': resolved }, { 'pendingRevision.images.key': resolved }] : []),
+        ],
+      });
+      if (inUse) {
+        throw new AppError(409, 'Cannot delete an image attached to an existing product', 'IMAGE_IN_USE');
       }
     }
     await deleteStoredImage(key);

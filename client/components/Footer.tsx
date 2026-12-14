@@ -152,9 +152,9 @@ export function Footer() {
         </div>
       </div>
 
-      {/* Bottom Legal Bar */}
+      {/* Bottom Legal Bar (padded above mobile bottom navigation on < lg screens) */}
       <div className="relative z-10 border-t border-white/10 bg-[#0E0F11]/90">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-[#ADB5BD] sm:flex-row">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] pt-4 text-xs text-[#ADB5BD] sm:flex-row lg:py-4">
           <p>&copy; {new Date().getFullYear()} DeyNey &middot; Buy. Sell. Share. Care.</p>
           <p className="font-medium text-[#CED4DA]">Bangladesh &middot; BDT (৳)</p>
         </div>

@@ -1,5 +1,7 @@
 import type WebPushType from 'web-push';
 import { PushSubscriptionModel, WebPushConfigModel } from '../../database/models/PushSubscription';
+import { UserModel } from '../../database/models/User';
+import { ADMIN_ROLES } from '../../middleware/authMiddleware';
 import { logger } from '../../utils/logger';
 
 let webpushInstance: typeof WebPushType | null = null;
@@ -75,7 +77,23 @@ export async function sendAdminWebPush(payload: {
   try {
     const webpush = await getWebPush();
     await ensureVapidKeys();
-    const subscriptions = await PushSubscriptionModel.find().lean();
+    const activeAdmins = await UserModel.find({
+      role: { $in: ADMIN_ROLES },
+      status: 'active',
+    })
+      .select('_id')
+      .lean();
+    if (activeAdmins.length === 0) return;
+
+    const activeAdminIds = activeAdmins.map((u) => u._id);
+    // Clean up orphaned subscriptions belonging to suspended, deleted, or non-admin accounts
+    await PushSubscriptionModel.deleteMany({ userId: { $nin: activeAdminIds } }).catch(
+      () => undefined
+    );
+
+    const subscriptions = await PushSubscriptionModel.find({
+      userId: { $in: activeAdminIds },
+    }).lean();
     if (subscriptions.length === 0) return;
 
     const jsonPayload = JSON.stringify(payload);

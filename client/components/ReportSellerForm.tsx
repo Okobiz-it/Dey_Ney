@@ -9,10 +9,10 @@ import { ScrollableSelect } from '@/components/ScrollableSelect';
 
 const REPORT_REASONS = [
   { value: 'Fraud / Scam Attempt', labelBn: 'প্রতারণা বা জালিয়াতির চেষ্টা' },
-  { value: 'Fake or Misleading Product', labelBn: 'নকল পণ্য বা বিভ্রান্তিকর তথ্য' },
-  { value: 'Wrong Price / Bait Listing', labelBn: 'ভুল দাম বা প্রলুব্ধকর বিজ্ঞাপন' },
+  { value: 'Fake or Misleading Product', labelBn: 'নকল পণ্য বা ভুল তথ্য' },
+  { value: 'Wrong Price / Bait Listing', labelBn: 'ভুল দাম বা বিভ্রান্তিকর অফার' },
   { value: 'Prohibited / Illegal Item', labelBn: 'নিষিদ্ধ বা অবৈধ পণ্য' },
-  { value: 'Unresponsive / Abusive Seller', labelBn: 'বিক্রেতার অসহযোগিতা বা অশোভন আচরণ' },
+  { value: 'Unresponsive / Abusive Seller', labelBn: 'অশোভন আচরণ বা যোগাযোগে অসহযোগিতা' },
   { value: 'Other', labelBn: 'অন্যান্য কারণ' },
 ];
 
@@ -160,7 +160,7 @@ export function ReportSellerCard({
               />
 
               <div className="rounded bg-surface-warm px-3 py-2 text-xs text-ink-secondary">
-                {lang === 'bn' ? 'রিপোর্ট করা হচ্ছে:' : 'Reporting:'}{' '}
+                {lang === 'bn' ? 'যার বিরুদ্ধে রিপোর্ট:' : 'Reporting:'}{' '}
                 <strong className="text-ink-primary">{sellerName}</strong> ({productTitle})
               </div>
 

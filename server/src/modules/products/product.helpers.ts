@@ -5,6 +5,9 @@ import { AppError } from '../../utils/apiResponse';
 import { isSafeUrl, isValidBdPhone, sanitizePlainText, slugify } from '../../utils/sanitize';
 import { deleteProductImages, isOwnedStorageKey } from '../uploads/storageAdapter';
 
+export const PUBLIC_PRODUCT_PROJECTION =
+  '-pendingRevision -hasPendingRevision -submittedByVisitorId -approvedBy -rejectionReason -seenByAdmin -lowStockThreshold';
+
 export function activePublicFilter(): Record<string, unknown> {
   return {
     status: 'approved',

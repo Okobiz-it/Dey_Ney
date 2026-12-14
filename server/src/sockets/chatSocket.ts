@@ -13,6 +13,7 @@ import { sanitizePlainText } from '../utils/sanitize';
 import { isAdminRole } from '../middleware/authMiddleware';
 import { activePublicFilter } from '../modules/products/product.routes';
 import { sendAdminWebPush } from '../modules/notifications/push.service';
+import { shouldSendChatWebPush } from '../modules/conversations/conversation.routes';
 import { logger } from '../utils/logger';
 
 const joinPayloadSchema = z.object({
@@ -78,6 +79,7 @@ export function attachChatSocket(server: http.Server): Server {
     },
     pingInterval: 25000,
     pingTimeout: 20000,
+    maxHttpBufferSize: 64 * 1024,
   });
 
   ioInstance = io;
@@ -367,12 +369,12 @@ export function attachChatSocket(server: http.Server): Server {
               unreadByVendor: conv.unreadByVendor,
               isNewVisitorMessage: true,
             });
-            if (!isAdminOnline()) {
+            if (!isAdminOnline() && shouldSendChatWebPush(String(conv._id))) {
               void sendAdminWebPush({
                 title: `New Live Chat · ${guestDisplayName}`,
                 body: conv.lastMessagePreview || conv.productTitleSnapshot || 'Sent a new message',
                 url: '/admin/chats',
-                tag: `chat-${String(conv._id)}-${Date.now()}`,
+                tag: `chat-${String(conv._id)}`,
               });
             }
           }

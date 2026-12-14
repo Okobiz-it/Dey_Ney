@@ -6,6 +6,7 @@ import { MessageModel } from '../../database/models/Message';
 import { ProductModel } from '../../database/models/Product';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, isAdminRole, requireAuth } from '../../middleware/authMiddleware';
+import { chatMessageRateLimiter } from '../../middleware/securityMiddleware';
 import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
 import { sanitizePlainText } from '../../utils/sanitize';
@@ -16,6 +17,21 @@ import { ingestBehaviorEvents } from '../recommendations/recommendation.service'
 import { activePublicFilter } from '../products/product.routes';
 
 const router = Router();
+
+const lastChatPushSentAt = new Map<string, number>();
+
+export function shouldSendChatWebPush(conversationId: string): boolean {
+  const now = Date.now();
+  const prev = lastChatPushSentAt.get(conversationId) || 0;
+  if (now - prev < 30_000) return false;
+  lastChatPushSentAt.set(conversationId, now);
+  if (lastChatPushSentAt.size > 500) {
+    for (const [k, ts] of lastChatPushSentAt) {
+      if (now - ts > 120_000) lastChatPushSentAt.delete(k);
+    }
+  }
+  return true;
+}
 
 function next24hExpiry(): Date {
   return new Date(Date.now() + CHAT_TTL_MS);
@@ -59,6 +75,7 @@ const sendMessageSchema = z.object({
 // Guest: start or resume unified Admin Support conversation (live chat is Admin-only)
 router.post(
   '/start',
+  chatMessageRateLimiter,
   resolveAnonymousVisitor,
   validateBody(startConversationSchema),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
@@ -219,6 +236,7 @@ router.get(
 // Guest: REST send message (works even when seller is offline)
 router.post(
   '/guest/:id/messages',
+  chatMessageRateLimiter,
   resolveAnonymousVisitor,
   validateBody(sendMessageSchema),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
@@ -299,12 +317,12 @@ router.post(
           unreadByVendor: conv.unreadByVendor,
           isNewVisitorMessage: true,
         });
-        if (!isAdminOnline()) {
+        if (!isAdminOnline() && shouldSendChatWebPush(String(conv._id))) {
           void sendAdminWebPush({
             title: `New Live Chat · ${guestDisplayName}`,
             body: conv.lastMessagePreview || conv.productTitleSnapshot || 'Sent a new message',
             url: '/admin/chats',
-            tag: `chat-${String(conv._id)}-${Date.now()}`,
+            tag: `chat-${String(conv._id)}`,
           });
         }
       }
