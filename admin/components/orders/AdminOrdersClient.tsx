@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   Trash2,
   Truck,
+  X,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -47,7 +48,7 @@ export function AdminOrdersClient() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [dispatchOrder, setDispatchOrder] = useState<any | null>(null);
   const [bulkDispatchOpen, setBulkDispatchOpen] = useState(false);
-  const [dispatchProvider, setDispatchProvider] = useState<'auto' | 'steadfast' | 'pathao'>('auto');
+  const [dispatchProvider, setDispatchProvider] = useState<'steadfast' | 'pathao'>('steadfast');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -261,13 +262,29 @@ export function AdminOrdersClient() {
         </div>
 
         {msg && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-900">
-            {msg}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-900">
+            <span>{msg}</span>
+            <button
+              type="button"
+              onClick={() => setMsg(null)}
+              aria-label="Dismiss message"
+              className="shrink-0 rounded p-1 text-emerald-800 hover:bg-emerald-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
         {err && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
-            {err}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
+            <span>{err}</span>
+            <button
+              type="button"
+              onClick={() => setErr(null)}
+              aria-label="Dismiss error"
+              className="shrink-0 rounded p-1 text-rose-800 hover:bg-rose-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
 

@@ -7,9 +7,19 @@ import { CategoryItem } from '@/types/marketplace';
 import { resolveAssetUrl } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 
-export function CategoryCarousel({ categories }: { categories: CategoryItem[] }) {
+export function CategoryCarousel({
+  categories,
+  hideHeader = false,
+  variant = 'home',
+  onSelectCategory,
+}: {
+  categories: CategoryItem[];
+  hideHeader?: boolean;
+  variant?: 'home' | 'catalog';
+  onSelectCategory?: (cat: CategoryItem) => void;
+}) {
   const { lang, t } = useLanguage();
-  const [visibleCount, setVisibleCount] = useState(5);
+  const [visibleCount, setVisibleCount] = useState(variant === 'catalog' ? 4 : 5);
   const [offset, setOffset] = useState(0);
   const [animateTransition, setAnimateTransition] = useState(true);
   const [paused, setPaused] = useState(false);
@@ -17,14 +27,26 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
   useEffect(() => {
     const updateVisibleCount = () => {
       const w = window.innerWidth;
-      if (w < 640) setVisibleCount(2);
-      else if (w < 1024) setVisibleCount(3);
-      else setVisibleCount(5);
+      if (variant === 'catalog') {
+        if (w < 640) setVisibleCount(2);
+        else if (w < 1280) setVisibleCount(3);
+        else setVisibleCount(4);
+      } else {
+        if (w < 640) setVisibleCount(2);
+        else if (w < 1024) setVisibleCount(3);
+        else setVisibleCount(5);
+      }
     };
     updateVisibleCount();
     window.addEventListener('resize', updateVisibleCount);
     return () => window.removeEventListener('resize', updateVisibleCount);
-  }, []);
+  }, [variant]);
+
+  const categoryKey = categories.map((c) => c._id).join(',');
+  useEffect(() => {
+    setAnimateTransition(false);
+    setOffset(0);
+  }, [categoryKey]);
 
   const showControls = categories.length > visibleCount;
   const trackItems = showControls ? [...categories, ...categories] : categories;
@@ -79,46 +101,61 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
     setOffset((prev) => (prev >= categories.length ? categories.length : prev + 1));
   };
 
+  const controlsNode = showControls ? (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <button
+        type="button"
+        onClick={handlePrev}
+        aria-label="Previous category"
+        className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-surface text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={handleNext}
+        aria-label="Next category"
+        className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-surface text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
+      >
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
+
+  const stepGapPx =
+    visibleCount === 2 ? '5px' : visibleCount === 3 ? '4px' : visibleCount === 4 ? '3px' : '2.4px';
+  const cardWidthClass =
+    variant === 'catalog'
+      ? 'w-[calc(50%-5px)] sm:w-[calc(33.333%-8px)] xl:w-[calc(25%-9px)]'
+      : 'w-[calc(50%-5px)] sm:w-[calc(33.333%-8px)] lg:w-[calc(20%-9.6px)]';
+
   return (
     <section
-      aria-labelledby="categories-heading"
+      aria-labelledby={hideHeader ? undefined : 'categories-heading'}
+      aria-label={hideHeader ? 'Subcategories' : undefined}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h2 id="categories-heading" className="text-lg font-extrabold tracking-tight text-ink-primary sm:text-xl">
-            {t.home.categories}
-          </h2>
-          <p className="text-[11px] text-ink-secondary sm:text-xs">{t.home.categoriesSub}</p>
-        </div>
-
-        {showControls && (
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handlePrev}
-              aria-label="Previous category"
-              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-surface text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={handleNext}
-              aria-label="Next category"
-              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-surface text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+      {!hideHeader ? (
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 id="categories-heading" className="text-lg font-extrabold tracking-tight text-ink-primary sm:text-xl">
+              {t.home.categories}
+            </h2>
+            <p className="text-[11px] text-ink-secondary sm:text-xs">{t.home.categoriesSub}</p>
           </div>
-        )}
-      </div>
+          {controlsNode}
+        </div>
+      ) : (
+        showControls && <div className="mb-2.5 flex justify-end">{controlsNode}</div>
+      )}
 
       {categories.length === 0 ? (
-        <div className="rounded border border-border bg-surface p-6 text-center text-sm text-ink-secondary">
-          {t.home.noCategories}
-        </div>
+        hideHeader ? null : (
+          <div className="rounded border border-border bg-surface p-6 text-center text-sm text-ink-secondary">
+            {t.home.noCategories}
+          </div>
+        )
       ) : (
         <div className="-my-2 overflow-x-hidden py-2">
           <div
@@ -127,9 +164,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
             }`}
             style={{
               transform: showControls
-                ? `translateX(calc(-${offset} * (${100 / visibleCount}% + ${
-                    visibleCount === 2 ? '5px' : visibleCount === 3 ? '4px' : '2.4px'
-                  })))`
+                ? `translateX(calc(-${offset} * (${100 / visibleCount}% + ${stepGapPx})))`
                 : 'none',
             }}
           >
@@ -137,7 +172,13 @@ export function CategoryCarousel({ categories }: { categories: CategoryItem[] })
               <Link
                 key={`${cat._id}-${idx}`}
                 href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                className="card-lift group flex w-[calc(50%-5px)] shrink-0 items-center gap-2.5 rounded border border-border bg-surface p-2.5 hover:border-brand-primary sm:w-[calc(33.333%-8px)] sm:gap-3 sm:p-3.5 lg:w-[calc(20%-9.6px)]"
+                onClick={(e) => {
+                  if (onSelectCategory) {
+                    e.preventDefault();
+                    onSelectCategory(cat);
+                  }
+                }}
+                className={`card-lift group flex shrink-0 items-center gap-2.5 rounded border border-border bg-surface p-2.5 hover:border-brand-primary sm:gap-3 sm:p-3.5 ${cardWidthClass}`}
               >
                 <img
                   src={resolveAssetUrl(cat.imageUrl)}

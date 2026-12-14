@@ -14,8 +14,8 @@ export function OrderDispatchModal({
 }: {
   order?: any | null;
   bulkCount?: number;
-  provider: 'auto' | 'steadfast' | 'pathao';
-  setProvider: (v: 'auto' | 'steadfast' | 'pathao') => void;
+  provider: 'steadfast' | 'pathao';
+  setProvider: (v: 'steadfast' | 'pathao') => void;
   busy: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -74,11 +74,10 @@ export function OrderDispatchModal({
           <label className="block text-xs font-semibold text-ink-primary">Courier Provider</label>
           <ScrollableSelect
             value={provider}
-            onValueChange={(val) => setProvider(val as 'auto' | 'steadfast' | 'pathao')}
+            onValueChange={(val) => setProvider(val as 'steadfast' | 'pathao')}
             className="mt-1.5"
             buttonClassName="min-h-[40px] bg-background text-xs font-medium"
             options={[
-              { value: 'auto', label: 'Auto (Default Configured Provider)' },
               { value: 'steadfast', label: 'Steadfast Courier' },
               { value: 'pathao', label: 'Pathao Courier' },
             ]}

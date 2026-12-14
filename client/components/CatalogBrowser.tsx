@@ -12,6 +12,7 @@ import { EmptySearchIllustration } from '@/components/VectorArt';
 import { LocationPickerModal } from '@/components/LocationPickerModal';
 import { trackEvent } from '@/lib/tracker';
 import { useLanguage } from '@/lib/i18n';
+import { CategoryCarousel } from '@/components/CategoryCarousel';
 import { buildActiveFilterChips } from '@/components/catalog/catalogHelpers';
 import { CatalogFilterSidebar } from '@/components/catalog/CatalogFilterSidebar';
 import { CatalogTopBar } from '@/components/catalog/CatalogTopBar';
@@ -266,6 +267,15 @@ export function CatalogBrowser({
 
   const selectedCategoryObj = allCategories.find((c) => c.slug === category);
 
+  const activeSubstripCategories = useMemo(() => {
+    const activeCatObj = lockedCategory || selectedCategoryObj;
+    if (!activeCatObj) return [];
+    if (lockedCategory && subcategories.length > 0 && category === lockedCategory.slug) {
+      return subcategories;
+    }
+    return allCategories.filter((c) => String(c.parentId) === String(activeCatObj._id));
+  }, [lockedCategory, selectedCategoryObj, subcategories, category, allCategories]);
+
   const activeChips = buildActiveFilterChips({
     q,
     lockedCategory,
@@ -369,6 +379,24 @@ export function CatalogBrowser({
         <aside className="hidden lg:sticky lg:top-20 lg:col-span-3 lg:block">{filterSidebar}</aside>
 
         <section className="lg:col-span-9" aria-label="Filtered products">
+          {activeSubstripCategories.length > 0 && (
+            <div className="mb-4">
+              <CategoryCarousel
+                categories={activeSubstripCategories}
+                hideHeader
+                variant="catalog"
+                onSelectCategory={(cat) => {
+                  const parentKey = String((lockedCategory || selectedCategoryObj)?._id || '');
+                  setCategory(cat.slug);
+                  if (parentKey) {
+                    setExpandedCatIds((prev) => ({ ...prev, [parentKey]: true }));
+                  }
+                  applyFiltersToUrl({ category: cat.slug });
+                }}
+              />
+            </div>
+          )}
+
           {productsQuery.isLoading ? (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (

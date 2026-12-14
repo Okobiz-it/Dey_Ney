@@ -175,7 +175,7 @@ export function AdminCategoriesClient() {
       nameBn: nameBn || undefined,
       parentId: parentId || null,
       description: description || undefined,
-      imageUrl: parentId ? '' : imageUrl || (editingId ? '' : undefined),
+      imageUrl: imageUrl || (editingId ? '' : undefined),
       displayOrder: Number(displayOrder) || 0,
       attributeSchema: attrs
         .split(',')

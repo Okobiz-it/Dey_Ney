@@ -174,7 +174,7 @@ export function CategoryModal(props: {
           </div>
         </div>
 
-        <div className={parentId ? '' : 'grid gap-3 sm:grid-cols-2'}>
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold text-ink-primary">Display Order</label>
             <input
@@ -184,11 +184,10 @@ export function CategoryModal(props: {
               className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
             />
           </div>
-          {!parentId && (
-            <div>
-              <label className="block text-xs font-semibold text-ink-primary">
-                Category Image (1:1 Square)
-              </label>
+          <div>
+            <label className="block text-xs font-semibold text-ink-primary">
+              Category Image (1:1 Square)
+            </label>
               <div className="mt-1.5 flex items-center gap-2">
                 {imageUrl && (
                   <div className="relative shrink-0">
@@ -264,8 +263,7 @@ export function CategoryModal(props: {
                   />
                 </label>
               </div>
-            </div>
-          )}
+          </div>
         </div>
 
         <div>
