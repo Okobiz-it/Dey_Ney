@@ -29,7 +29,7 @@ export function formatBdtPrice(
   if (price === null || price === undefined) {
     return lang === 'bn' ? 'আলোচনা সাপেক্ষে' : 'Price on request';
   }
-  const formatted = new Intl.NumberFormat('en-BD', {
+  const formatted = new Intl.NumberFormat(lang === 'bn' ? 'bn-BD' : 'en-BD', {
     maximumFractionDigits: 0,
   }).format(price);
   return `৳${formatted}`;
@@ -39,11 +39,13 @@ export function getDiscountedPrice(
   price?: number | null,
   discountType?: 'percent' | 'fixed',
   discountValue?: number | null,
-  discountPercent?: number | null
+  discountPercent?: number | null,
+  lang: 'bn' | 'en' = 'en'
 ): { hasDiscount: boolean; finalPrice: number | null; originalPrice: number | null; badgeLabel: string } {
   if (price === null || price === undefined || price <= 0) {
     return { hasDiscount: false, finalPrice: price ?? null, originalPrice: null, badgeLabel: '' };
   }
+  const locale = lang === 'bn' ? 'bn-BD' : 'en-BD';
   if (discountType === 'fixed' && Number(discountValue) > 0) {
     const off = Number(discountValue);
     const finalPrice = Math.max(0, Math.round(price - off));
@@ -51,7 +53,7 @@ export function getDiscountedPrice(
       hasDiscount: finalPrice < price,
       finalPrice,
       originalPrice: price,
-      badgeLabel: `-৳${new Intl.NumberFormat('en-BD', { maximumFractionDigits: 0 }).format(off)}`,
+      badgeLabel: `-৳${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(off)}`,
     };
   }
   const pct = Number(discountPercent) > 0 ? Number(discountPercent) : discountType !== 'fixed' && Number(discountValue) > 0 ? Number(discountValue) : 0;
@@ -61,7 +63,7 @@ export function getDiscountedPrice(
       hasDiscount: finalPrice < price,
       finalPrice,
       originalPrice: price,
-      badgeLabel: `-${pct}%`,
+      badgeLabel: `-${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(pct)}%`,
     };
   }
   return { hasDiscount: false, finalPrice: price, originalPrice: null, badgeLabel: '' };

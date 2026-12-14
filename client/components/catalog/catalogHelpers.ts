@@ -88,12 +88,18 @@ export function buildActiveFilterChips(params: {
     });
   }
   if (appliedMinPrice || appliedMaxPrice) {
+    const fmt = (v: string) => {
+      const n = Number(v);
+      return Number.isFinite(n)
+        ? `৳${new Intl.NumberFormat(lang === 'bn' ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 0 }).format(n)}`
+        : `৳${v}`;
+    };
     const label =
       appliedMinPrice && appliedMaxPrice
-        ? `${t.catalog.priceBdt}: ৳${appliedMinPrice} - ৳${appliedMaxPrice}`
+        ? `${t.catalog.priceBdt}: ${fmt(appliedMinPrice)} - ${fmt(appliedMaxPrice)}`
         : appliedMinPrice
-        ? `${t.catalog.priceBdt}: ৳${appliedMinPrice}+`
-        : `${t.catalog.priceBdt}: ≤ ৳${appliedMaxPrice}`;
+        ? `${t.catalog.priceBdt}: ${fmt(appliedMinPrice)}+`
+        : `${t.catalog.priceBdt}: ≤ ${fmt(appliedMaxPrice)}`;
     activeChips.push({
       label,
       clear: () => {

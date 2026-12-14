@@ -405,7 +405,7 @@ function CheckoutPageContent() {
                       {t.checkout.insideDhaka}
                     </span>
                     <span className="text-sm font-extrabold tabular-nums text-ink-primary">
-                      ৳60
+                      {lang === 'bn' ? '৳৬০' : '৳60'}
                     </span>
                   </button>
 
@@ -424,7 +424,7 @@ function CheckoutPageContent() {
                       {t.checkout.outsideDhaka}
                     </span>
                     <span className="text-sm font-extrabold tabular-nums text-ink-primary">
-                      ৳120
+                      {lang === 'bn' ? '৳১২০' : '৳120'}
                     </span>
                   </button>
                 </div>

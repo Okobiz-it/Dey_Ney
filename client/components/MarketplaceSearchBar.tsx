@@ -255,7 +255,7 @@ export function MarketplaceSearchBar({
                               ? t.card.priceOnRequest
                               : p.price === 0
                               ? t.card.giveForFree
-                              : `৳${p.price}`}
+                              : `৳${new Intl.NumberFormat(lang === 'bn' ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 0 }).format(p.price ?? 0)}`}
                           </span>
                         </Link>
                       </li>

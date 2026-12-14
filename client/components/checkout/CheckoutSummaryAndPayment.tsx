@@ -24,7 +24,7 @@ export function CheckoutConfirmationCard({
   confirmation: OrderConfirmation;
   productSlug: string;
 }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
 
   return (
     <motion.div
@@ -52,12 +52,12 @@ export function CheckoutConfirmationCard({
           <div className="flex items-center justify-between">
             <span className="text-ink-secondary">{t.checkout.deliveryChargeLabel}</span>
             <span className="font-semibold text-ink-primary">
-              {formatCheckoutMoney(confirmation.deliveryFee)}
+              {formatCheckoutMoney(confirmation.deliveryFee, lang)}
             </span>
           </div>
           <div className="flex items-center justify-between border-t border-border pt-2 text-sm font-extrabold text-ink-primary">
             <span>{t.checkout.totalPayableLabel}</span>
-            <span>{formatCheckoutMoney(confirmation.totalAmount)}</span>
+            <span>{formatCheckoutMoney(confirmation.totalAmount, lang)}</span>
           </div>
         </div>
 
@@ -81,9 +81,9 @@ export function CheckoutConfirmationCard({
   );
 }
 
-export function formatCheckoutMoney(value: number): string {
+export function formatCheckoutMoney(value: number, lang: 'bn' | 'en' = 'en'): string {
   const clean = Math.max(0, Number.isFinite(value) ? value : 0);
-  return `৳${new Intl.NumberFormat('en-BD', {
+  return `৳${new Intl.NumberFormat(lang === 'bn' ? 'bn-BD' : 'en-BD', {
     minimumFractionDigits: clean % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(clean)}`;
@@ -96,7 +96,7 @@ export function CheckoutPaymentSection({
   sslHint: boolean;
   setSslHint: (v: boolean) => void;
 }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
 
   return (
     <section className="rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-6">
@@ -225,11 +225,11 @@ export function CheckoutOrderSummary({
               <div className="flex items-baseline gap-2">
                 {pricing.discountTotal > 0 && (
                   <span className="text-xs font-medium tabular-nums text-ink-secondary line-through">
-                    {formatCheckoutMoney(pricing.baseUnit)}
+                    {formatCheckoutMoney(pricing.baseUnit, lang)}
                   </span>
                 )}
                 <span className="text-sm font-extrabold tabular-nums text-ink-primary">
-                  {formatCheckoutMoney(pricing.finalUnit)}
+                  {formatCheckoutMoney(pricing.finalUnit, lang)}
                 </span>
               </div>
             </div>
@@ -240,7 +240,7 @@ export function CheckoutOrderSummary({
           <div className="flex items-center justify-between">
             <dt className="font-medium text-ink-secondary">{t.checkout.subtotalLabel}</dt>
             <dd className="font-bold tabular-nums text-ink-primary">
-              {formatCheckoutMoney(pricing.subtotal)}
+              {formatCheckoutMoney(pricing.subtotal, lang)}
             </dd>
           </div>
 
@@ -248,26 +248,26 @@ export function CheckoutOrderSummary({
             <div className="flex items-center justify-between">
               <dt className="font-medium text-ink-secondary">{t.checkout.totalDiscountLabel}</dt>
               <dd className="font-bold tabular-nums text-[#212529]">
-                -{formatCheckoutMoney(pricing.discountTotal)}
+                -{formatCheckoutMoney(pricing.discountTotal, lang)}
               </dd>
             </div>
           )}
 
           <div className="flex items-center justify-between">
             <dt className="font-medium text-ink-secondary">
-              {t.checkout.deliveryChargeLabel} ({quantity}
-              {lang === 'bn' ? 'টি পণ্য' : ` ${t.checkout.itemUnitLabel}`} &times; ৳
-              {pricing.deliveryRate})
+              {t.checkout.deliveryChargeLabel} ({lang === 'bn' ? new Intl.NumberFormat('bn-BD').format(quantity) : quantity}
+              {lang === 'bn' ? 'টি পণ্য' : ` ${t.checkout.itemUnitLabel}`} &times;{' '}
+              {formatCheckoutMoney(pricing.deliveryRate, lang)})
             </dt>
             <dd className="font-bold tabular-nums text-ink-primary">
-              {formatCheckoutMoney(pricing.deliveryFee)}
+              {formatCheckoutMoney(pricing.deliveryFee, lang)}
             </dd>
           </div>
 
           <div className="flex items-center justify-between border-t border-border pt-3 text-sm">
             <dt className="font-extrabold text-ink-primary">{t.checkout.totalPayableLabel}</dt>
             <dd className="text-lg font-extrabold tabular-nums text-ink-primary">
-              {formatCheckoutMoney(pricing.totalPayable)}
+              {formatCheckoutMoney(pricing.totalPayable, lang)}
             </dd>
           </div>
         </dl>
