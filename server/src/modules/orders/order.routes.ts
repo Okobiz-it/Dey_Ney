@@ -103,7 +103,7 @@ router.post(
       ? 'inside_dhaka'
       : 'outside_dhaka';
     const deliveryRate = effectiveDeliveryZone === 'inside_dhaka' ? 60 : 120;
-    const deliveryFee = deliveryRate * body.quantity;
+    const deliveryFee = deliveryRate;
     const totalAmount = Math.max(0, unitPrice * body.quantity + deliveryFee);
     const orderNumber = generateOrderNumber();
 

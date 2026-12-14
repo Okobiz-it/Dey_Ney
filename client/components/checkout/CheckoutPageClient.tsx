@@ -124,7 +124,7 @@ function CheckoutPageContent() {
     const subtotal = baseUnit * quantity;
     const discountTotal = Math.max(0, (baseUnit - finalUnit) * quantity);
     const deliveryRate = deliveryZone === 'inside_dhaka' ? 60 : 120;
-    const deliveryFee = deliveryRate * quantity;
+    const deliveryFee = deliveryRate;
     const totalPayable = Math.max(0, subtotal - discountTotal + deliveryFee);
 
     return {

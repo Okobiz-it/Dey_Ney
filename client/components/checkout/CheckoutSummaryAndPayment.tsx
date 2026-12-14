@@ -254,11 +254,7 @@ export function CheckoutOrderSummary({
           )}
 
           <div className="flex items-center justify-between">
-            <dt className="font-medium text-ink-secondary">
-              {t.checkout.deliveryChargeLabel} ({lang === 'bn' ? new Intl.NumberFormat('bn-BD').format(quantity) : quantity}
-              {lang === 'bn' ? 'টি পণ্য' : ` ${t.checkout.itemUnitLabel}`} &times;{' '}
-              {formatCheckoutMoney(pricing.deliveryRate, lang)})
-            </dt>
+            <dt className="font-medium text-ink-secondary">{t.checkout.deliveryChargeLabel}</dt>
             <dd className="font-bold tabular-nums text-ink-primary">
               {formatCheckoutMoney(pricing.deliveryFee, lang)}
             </dd>
