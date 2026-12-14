@@ -51,6 +51,7 @@ const ADMIN_NAV: NavItem[] = [
 ];
 
 const SIDEBAR_STORAGE_KEY = 'dn_portal_sidebar_collapsed';
+let cachedSidebarCollapsed: boolean | null = null;
 
 export function PortalShell({
   portalKind,
@@ -63,18 +64,22 @@ export function PortalShell({
   const router = useRouter();
   const { user, vendor, loading, logout } = usePortalAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => cachedSidebarCollapsed ?? false);
+  const [animateSidebar, setAnimateSidebar] = useState(false);
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-      if (saved === '1') setCollapsed(true);
+      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+      cachedSidebarCollapsed = saved;
+      setCollapsed(saved);
     } catch {
       // Ignore storage read errors
     }
   }, []);
 
   const toggleCollapsed = (next: boolean) => {
+    cachedSidebarCollapsed = next;
+    setAnimateSidebar(true);
     setCollapsed(next);
     try {
       window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
@@ -267,7 +272,9 @@ export function PortalShell({
   return (
     <div className="flex min-h-screen overflow-x-clip bg-background">
       <aside
-        className={`hidden shrink-0 overflow-hidden transition-[width] duration-200 ease-out lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:block ${
+        className={`hidden shrink-0 overflow-hidden ${
+          animateSidebar ? 'transition-[width] duration-200 ease-out ' : ''
+        }lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:block ${
           collapsed ? 'lg:w-[72px]' : 'lg:w-64'
         }`}
       >
@@ -287,9 +294,9 @@ export function PortalShell({
       )}
 
       <div
-        className={`flex min-w-0 flex-1 flex-col transition-[padding] duration-200 ease-out ${
-          collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
-        }`}
+        className={`flex min-w-0 flex-1 flex-col ${
+          animateSidebar ? 'transition-[padding] duration-200 ease-out ' : ''
+        }${collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'}`}
       >
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2.5 sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
