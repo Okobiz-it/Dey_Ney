@@ -1,6 +1,7 @@
 'use client';
 
-import { GripVertical, ImagePlus, Loader2, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Eye, EyeOff, GripVertical, ImagePlus, KeyRound, Loader2, Trash2 } from 'lucide-react';
 import { apiFetch, resolveAssetUrl } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
@@ -31,6 +32,8 @@ export function SellSidebarSection(props: {
   setDragOverImgIdx: (v: number | null) => void;
   uploading: boolean;
   handleImageUpload: (files: FileList | null) => Promise<void>;
+  managePassword: string;
+  setManagePassword: (v: string) => void;
   submitting: boolean;
   deviceLimitReached: boolean;
 }) {
@@ -59,10 +62,13 @@ export function SellSidebarSection(props: {
     setDragOverImgIdx,
     uploading,
     handleImageUpload,
+    managePassword,
+    setManagePassword,
     submitting,
     deviceLimitReached,
   } = props;
   const { lang, t } = useLanguage();
+  const [showPassword, setShowPassword] = useState(false);
 
   return (
         <div className="space-y-6 lg:col-span-4">
@@ -386,6 +392,43 @@ export function SellSidebarSection(props: {
                 />
               </label>
             )}
+
+            <div className="space-y-1.5 border-t border-border pt-3">
+              <label
+                htmlFor="sell-manage-password"
+                className="flex items-center gap-1.5 text-xs font-semibold text-ink-primary"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+                {lang === 'bn' ? 'পণ্য পাসওয়ার্ড *' : 'Product Password *'}
+              </label>
+              <div className="relative">
+                <input
+                  id="sell-manage-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={4}
+                  maxLength={100}
+                  autoComplete="new-password"
+                  placeholder={lang === 'bn' ? 'কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন' : 'Min 4 characters'}
+                  value={managePassword}
+                  onChange={(e) => setManagePassword(e.target.value)}
+                  className="min-h-[40px] w-full rounded border border-border bg-input pl-3 pr-10 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((p) => !p)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-ink-secondary hover:text-ink-primary"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="text-[11px] leading-snug text-ink-secondary">
+                {lang === 'bn'
+                  ? 'পরবর্তীতে প্রোডাক্ট আইডি ও এই পাসওয়ার্ড দিয়ে আপনার পণ্য সম্পাদনা, আনলিস্ট বা মুছে ফেলতে পারবেন।'
+                  : 'Use your generated Product ID and this password later to edit, unlist, or delete this listing.'}
+              </p>
+            </div>
 
             <button
               type="submit"

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, AlertTriangle, CheckCircle2, Tag } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Check, CheckCircle2, Copy, KeyRound, Tag } from 'lucide-react';
 import { apiFetch, BD_DIVISIONS } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
@@ -71,11 +71,14 @@ function PublicSellContent() {
   const [warrantyDays, setWarrantyDays] = useState('');
   const [specs, setSpecs] = useState<{ key: string; value: string }[]>([{ key: '', value: '' }]);
   const [images, setImages] = useState<ProductImageItem[]>([]);
+  const [managePassword, setManagePassword] = useState('');
 
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
+  const [submittedProductCode, setSubmittedProductCode] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [deviceUploadCount, setDeviceUploadCount] = useState(0);
 
   useEffect(() => {
@@ -155,6 +158,14 @@ function PublicSellContent() {
       setErrorMsg(lang === 'bn' ? 'ওয়ারেন্টির দিন সংখ্যা লিখুন।' : 'Please enter the number of warranty days.');
       return;
     }
+    if (!managePassword || managePassword.length < 4) {
+      setErrorMsg(
+        lang === 'bn'
+          ? 'পণ্য পরিচালনার জন্য কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন।'
+          : 'Please enter a product password of at least 4 characters.'
+      );
+      return;
+    }
 
     const specRecord: Record<string, string> = {};
     for (const row of specs) {
@@ -169,7 +180,7 @@ function PublicSellContent() {
       const effectiveListingType: 'sell' | 'donate' =
         listingType === 'donate' || (!priceOnRequest && parsedPrice === 0) ? 'donate' : 'sell';
 
-      await apiFetch('/products/public-submit', {
+      const res = await apiFetch<{ productCode?: string }>('/products/public-submit', {
         method: 'POST',
         body: JSON.stringify({
           sellerName,
@@ -213,10 +224,12 @@ function PublicSellContent() {
           description,
           specifications: specRecord,
           deliveryAvailable,
+          managePassword,
           images,
         }),
       });
       setDeviceUploadCount(recordDeviceUpload());
+      setSubmittedProductCode(res.data?.productCode || null);
       setSubmittedTitle(title);
     } catch (err) {
       setErrorMsg((err as Error).message);
@@ -236,10 +249,61 @@ function PublicSellContent() {
         <CheckCircle2 className="mx-auto h-12 w-12 text-brand-primary" aria-hidden="true" />
         <h1 className="mt-4 text-2xl font-bold text-ink-primary">{t.sell.successTitle}</h1>
         <p className="mt-2 text-sm text-ink-secondary">{t.sell.successBody}</p>
+
+        {submittedProductCode && (
+          <div className="mx-auto mt-6 max-w-md rounded-md border border-border bg-input p-4 text-left shadow-sm">
+            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+              <KeyRound className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+              {lang === 'bn' ? 'আপনার প্রোডাক্ট আইডি (সংরক্ষণ করুন)' : 'Your Product ID (Save this)'}
+            </p>
+            <div className="mt-2 flex items-center justify-between gap-2 rounded border border-border bg-surface px-3 py-2.5">
+              <span className="font-mono text-lg font-extrabold tracking-widest text-ink-primary tabular-nums">
+                {submittedProductCode}
+              </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(submittedProductCode);
+                    setCopiedCode(true);
+                    setTimeout(() => setCopiedCode(false), 2000);
+                  } catch {
+                    // ignore clipboard errors
+                  }
+                }}
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded border border-border bg-surface-warm px-2.5 text-xs font-bold text-ink-primary hover:border-brand-primary"
+              >
+                {copiedCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedCode
+                  ? lang === 'bn'
+                    ? 'কপি হয়েছে'
+                    : 'Copied'
+                  : lang === 'bn'
+                  ? 'কপি'
+                  : 'Copy'}
+              </button>
+            </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-ink-secondary">
+              {lang === 'bn'
+                ? 'এই প্রোডাক্ট আইডি এবং আপনার দেওয়া পাসওয়ার্ড ব্যবহার করে যেকোনো সময় পণ্যের অবস্থা দেখতে, সম্পাদনা করতে, আনলিস্ট করতে বা মুছে ফেলতে পারবেন।'
+                : 'Keep this Product ID and your password safe. Use them anytime on Manage Products to check status, edit, unlist, or delete your listing.'}
+            </p>
+          </div>
+        )}
+
         <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {submittedProductCode && (
+            <Link
+              href={`/manage-products?productId=${encodeURIComponent(submittedProductCode)}`}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded bg-brand-primary px-5 text-xs font-bold text-white hover:bg-brand-secondary"
+            >
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              {lang === 'bn' ? 'পণ্য পরিচালনা করুন' : 'Manage Products'}
+            </Link>
+          )}
           <Link
             href="/products"
-            className="inline-flex min-h-[40px] items-center rounded bg-brand-primary px-5 text-xs font-bold text-white hover:bg-brand-secondary"
+            className="inline-flex min-h-[40px] items-center rounded border border-border bg-surface-warm px-5 text-xs font-bold text-ink-primary hover:border-brand-primary"
           >
             {t.sell.browseBtn}
           </Link>
@@ -247,6 +311,9 @@ function PublicSellContent() {
             type="button"
             onClick={() => {
               setSubmittedTitle(null);
+              setSubmittedProductCode(null);
+              setCopiedCode(false);
+              setManagePassword('');
               setTitle('');
               setTitleBn('');
               setShortDescription('');
@@ -279,12 +346,21 @@ function PublicSellContent() {
     >
       {/* Header + 2-Month Auto-Unlist Warning */}
       <div className="grid gap-3.5 sm:gap-4 lg:grid-cols-12">
-        <div className="rounded border border-border bg-surface p-4 shadow-sm sm:p-5 lg:col-span-7">
-          <h1 className="flex items-center gap-2 text-lg font-bold text-ink-primary sm:text-2xl">
-            <Tag className="h-5 w-5 text-brand-primary sm:h-6 sm:w-6" aria-hidden="true" />
-            {t.sell.heading}
-          </h1>
-          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">{t.sell.subheading}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-surface p-4 shadow-sm sm:p-5 lg:col-span-7">
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-2 text-lg font-bold text-ink-primary sm:text-2xl">
+              <Tag className="h-5 w-5 text-brand-primary sm:h-6 sm:w-6" aria-hidden="true" />
+              {t.sell.heading}
+            </h1>
+            <p className="mt-1 text-xs text-ink-secondary sm:text-sm">{t.sell.subheading}</p>
+          </div>
+          <Link
+            href="/manage-products"
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-border bg-input px-3.5 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
+          >
+            <KeyRound className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+            {lang === 'bn' ? 'পণ্য পরিচালনা করুন' : 'Manage Products'}
+          </Link>
         </div>
 
         <div
@@ -393,6 +469,8 @@ function PublicSellContent() {
           setDragOverImgIdx={setDragOverImgIdx}
           uploading={uploading}
           handleImageUpload={handleImageUpload}
+          managePassword={managePassword}
+          setManagePassword={setManagePassword}
           submitting={submitting}
           deviceLimitReached={deviceLimitReached}
         />

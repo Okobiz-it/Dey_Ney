@@ -114,6 +114,8 @@ export interface IProduct extends Document {
   condition: ProductCondition;
   listingType: ListingType;
   sellerInfo?: SellerInfo | null;
+  productCode?: string | null;
+  managePasswordHash?: string | null;
   submittedByVisitorId?: string | null;
   seenByAdmin?: boolean;
   expiresAt?: Date | null;
@@ -218,6 +220,8 @@ const productSchema = new Schema<IProduct>(
     discountValue: { type: Number, default: 0, min: 0 },
     discountPercent: { type: Number, default: 0, min: 0, max: 99, index: true },
     sellerInfo: { type: sellerInfoSchema, default: null },
+    productCode: { type: String, trim: true, uppercase: true, unique: true, sparse: true, index: true },
+    managePasswordHash: { type: String, default: null, select: false },
     submittedByVisitorId: { type: String, default: null, index: true },
     seenByAdmin: { type: Boolean, default: false, index: true },
     expiresAt: { type: Date, default: null },

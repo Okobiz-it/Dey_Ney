@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import crypto from 'crypto';
 import { ListingType, PriceType, ProductImage, ProductModel } from '../../database/models/Product';
 import { VendorProfileModel } from '../../database/models/VendorProfile';
 import { AppError } from '../../utils/apiResponse';
@@ -6,7 +7,7 @@ import { isSafeUrl, isValidBdPhone, sanitizePlainText, slugify } from '../../uti
 import { deleteProductImages, isOwnedStorageKey } from '../uploads/storageAdapter';
 
 export const PUBLIC_PRODUCT_PROJECTION =
-  '-pendingRevision -hasPendingRevision -submittedByVisitorId -approvedBy -rejectionReason -seenByAdmin -lowStockThreshold';
+  '-pendingRevision -hasPendingRevision -submittedByVisitorId -approvedBy -rejectionReason -seenByAdmin -lowStockThreshold -managePasswordHash';
 
 export function activePublicFilter(): Record<string, unknown> {
   return {
@@ -204,8 +205,28 @@ export const publicSubmitSchema = z.object({
   locationDivision: z.string().min(2).max(80).optional(),
   locationDistrict: z.string().min(2).max(80).default('Dhaka'),
   streetAddress: z.string().max(300).optional(),
+  managePassword: z
+    .string()
+    .min(4, 'Product password must be at least 4 characters')
+    .max(100),
   website: z.string().max(100).optional(),
 });
+
+const PRODUCT_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export async function generateUniqueProductCode(): Promise<string> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const bytes = crypto.randomBytes(6);
+    let suffix = '';
+    for (let i = 0; i < 6; i++) {
+      suffix += PRODUCT_CODE_ALPHABET[bytes[i] % PRODUCT_CODE_ALPHABET.length];
+    }
+    const code = `DN-${suffix}`;
+    const exists = await ProductModel.exists({ productCode: code });
+    if (!exists) return code;
+  }
+  return `DN-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+}
 
 export async function generateUniqueProductSlug(title: string, excludeId?: string): Promise<string> {
   const base = slugify(title);

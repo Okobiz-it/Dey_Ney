@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { Types } from 'mongoose';
 import { ProductModel } from '../../database/models/Product';
@@ -20,6 +21,7 @@ import { getIO } from '../../sockets/chatSocket';
 import { getDivisionForDistrict } from '../../utils/bdLocations';
 import {
   assertOwnedProductImages,
+  generateUniqueProductCode,
   generateUniqueProductSlug,
   normalizePricingAndDiscount,
   publicSubmitSchema,
@@ -78,6 +80,8 @@ router.post(
       : '';
 
     const slug = await generateUniqueProductSlug(body.title);
+    const productCode = await generateUniqueProductCode();
+    const managePasswordHash = await bcrypt.hash(body.managePassword, 10);
     const normalizedWhatsapp = isValidBdPhone(body.sellerWhatsapp)
       ? normalizeBdPhone(body.sellerWhatsapp)
       : sanitizePlainText(body.sellerWhatsapp, 40);
@@ -86,6 +90,8 @@ router.post(
       title: sanitizePlainText(body.title, 200),
       titleBn: body.titleBn ? sanitizePlainText(body.titleBn, 220) : undefined,
       slug,
+      productCode,
+      managePasswordHash,
       shortDescription: shortDesc,
       description: cleanDesc,
       categoryId: body.categoryId,
@@ -181,9 +187,12 @@ router.post(
       );
     }
 
+    const safeProduct = product.toObject() as unknown as Record<string, unknown>;
+    delete safeProduct.managePasswordHash;
+
     return sendSuccess(
       res,
-      product,
+      { ...safeProduct, productCode },
       'Your product listing was submitted and is awaiting admin review.',
       201
     );

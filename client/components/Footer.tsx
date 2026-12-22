@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useLanguage } from '@/lib/i18n';
 
 export function Footer() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
 
   return (
     <footer className="relative mt-2 overflow-hidden border-t border-[#545659]/60 bg-gradient-to-br from-[#090a0b] via-[#19191a] to-[#282829] text-sm text-[#f4f4f5]">
@@ -119,6 +119,15 @@ export function Footer() {
               >
                 <span className="h-1 w-1 rounded-full bg-[#989a9e] transition-transform group-hover:scale-150 group-hover:bg-[#fafafa]" />
                 {t.footer.sellNoAccount}
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/manage-products"
+                className="group inline-flex items-center gap-2 transition-colors hover:text-[#fafafa]"
+              >
+                <span className="h-1 w-1 rounded-full bg-[#989a9e] transition-transform group-hover:scale-150 group-hover:bg-[#fafafa]" />
+                {lang === 'bn' ? 'পণ্য পরিচালনা করুন' : 'Manage Products'}
               </Link>
             </li>
             <li>
