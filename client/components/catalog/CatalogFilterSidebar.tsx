@@ -108,12 +108,12 @@ export function CatalogFilterSidebar(props: {
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
       {/* Cohesive Filter Panel Header */}
-      <div className="flex items-center justify-between border-b border-border bg-brand-primary px-4 py-3 text-[#F8F9FA]">
+      <div className="flex items-center justify-between border-b border-border bg-brand-primary px-4 py-3 text-[#fafafa]">
         <span className="inline-flex items-center gap-2 text-[15px] font-bold">
-          <Filter className="h-4 w-4 text-[#CED4DA]" aria-hidden="true" />
+          <Filter className="h-4 w-4 text-[#d5d6d7]" aria-hidden="true" />
           {t.catalog.filters}
           {activeChips.length > 0 && (
-            <span className="rounded-full bg-[#F8F9FA] px-2 py-0.5 text-[11px] font-extrabold text-[#212529]">
+            <span className="rounded-full bg-[#fafafa] px-2 py-0.5 text-[11px] font-extrabold text-[#19191a]">
               {activeChips.length}
             </span>
           )}
@@ -122,7 +122,7 @@ export function CatalogFilterSidebar(props: {
           <button
             type="button"
             onClick={clearAllFilters}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#CED4DA] hover:text-[#F8F9FA] hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#d5d6d7] hover:text-[#fafafa] hover:underline"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             {t.catalog.clearAll}
@@ -154,7 +154,7 @@ export function CatalogFilterSidebar(props: {
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                className="min-h-[40px] w-full rounded-md border border-border bg-background pl-9 pr-8 text-[13.5px] text-ink-primary placeholder:text-ink-secondary focus:border-brand-primary focus:bg-surface focus:outline-none"
+                className="min-h-[40px] w-full rounded-md border border-border bg-input pl-9 pr-8 text-[13.5px] text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
               />
               {searchInput && (
                 <button
@@ -178,7 +178,7 @@ export function CatalogFilterSidebar(props: {
               type="button"
               onClick={() => setLocationModalOpen(true)}
               aria-label={t.catalog.location}
-              className="flex min-h-[40px] w-full items-center justify-between rounded-md border border-border bg-background/70 px-3 py-2 text-left transition-colors hover:border-brand-primary"
+              className="flex min-h-[40px] w-full items-center justify-between rounded-md border border-border bg-input/90 px-3 py-2 text-left transition-colors hover:border-brand-primary"
             >
               <p className="flex min-w-0 items-center gap-1.5 truncate text-[13.5px] font-semibold text-ink-primary">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />

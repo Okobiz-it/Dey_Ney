@@ -66,7 +66,7 @@ export function ProductDetailSidebar({
           <div className="flex flex-wrap items-baseline gap-2.5">
             <p
               className={`text-lg font-extrabold tabular-nums sm:text-2xl ${
-                isFree ? 'text-[#343A40]' : 'text-ink-primary'
+                isFree ? 'text-[#404245]' : 'text-ink-primary'
               }`}
             >
               {isFree
@@ -81,7 +81,7 @@ export function ProductDetailSidebar({
               </span>
             )}
             {hasDiscount && (
-              <span className="self-center rounded bg-[#212529] px-2 py-0.5 text-xs font-extrabold text-[#F8F9FA]">
+              <span className="self-center rounded bg-[#19191a] px-2 py-0.5 text-xs font-extrabold text-[#fafafa]">
                 {discountLabel}
               </span>
             )}
@@ -192,7 +192,7 @@ export function ProductDetailSidebar({
                   metadata: { channel: 'whatsapp_chat_seller' },
                 });
               }}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#ADB5BD] bg-surface-warm text-xs font-bold text-ink-primary transition-colors hover:border-[#212529] hover:bg-[#212529] hover:text-[#F8F9FA]"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#989a9e] bg-surface-warm text-xs font-bold text-ink-primary transition-colors hover:border-[#19191a] hover:bg-[#19191a] hover:text-[#fafafa]"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               {t.detail.chatSeller}
@@ -206,7 +206,7 @@ export function ProductDetailSidebar({
             product.deliveryAvailable !== false && (
               <Link
                 href={`/checkout?product=${encodeURIComponent(product.slug)}`}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary"
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary"
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 {t.detail.orderNow}

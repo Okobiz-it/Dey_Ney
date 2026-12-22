@@ -76,7 +76,7 @@ function MobileBottomNavInner() {
   return (
     <nav
       aria-label="Mobile quick navigation"
-      className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-[#CED4DA] bg-[#F8F9FA]/95 shadow-[0_-8px_24px_-10px_rgba(20,23,25,0.2)] backdrop-blur-md lg:hidden"
+      className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-[#d5d6d7] bg-[#e5e5e6]/95 shadow-[0_-8px_24px_-10px_rgba(9,10,11,0.28)] backdrop-blur-md lg:hidden"
     >
       <ul className="mx-auto grid max-w-xl grid-cols-6 items-stretch px-1">
         {items.map((item) => {
@@ -89,23 +89,23 @@ function MobileBottomNavInner() {
                 aria-current={item.isActive ? 'page' : undefined}
                 className={`group relative flex min-h-[54px] w-full min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-center transition-colors ${
                   item.isActive
-                    ? 'font-extrabold text-[#212529]'
-                    : 'font-semibold text-[#495057] hover:text-[#212529]'
+                    ? 'font-extrabold text-[#19191a]'
+                    : 'font-semibold text-[#545659] hover:text-[#19191a]'
                 }`}
               >
                 {/* Non-color current-page top bar indicator (WCAG 1.4.1) */}
                 {item.isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-2.5 top-0 h-[2.5px] rounded-b-full bg-[#212529]"
+                    className="absolute inset-x-2.5 top-0 h-[2.5px] rounded-b-full bg-[#19191a]"
                   />
                 )}
 
                 <span
                   className={`flex h-7 w-9 items-center justify-center rounded-full transition-colors ${
                     item.isActive
-                      ? 'bg-[#212529] text-[#F8F9FA] shadow-sm'
-                      : 'text-current group-hover:bg-[#E9ECEF]'
+                      ? 'bg-[#19191a] text-[#fafafa] shadow-sm'
+                      : 'text-current group-hover:bg-[#f4f4f5]'
                   }`}
                 >
                   <Icon

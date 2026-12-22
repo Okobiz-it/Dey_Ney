@@ -289,9 +289,9 @@ function PublicSellContent() {
 
         <div
           role="note"
-          className="flex items-start gap-2.5 rounded border border-[#ADB5BD] bg-surface-warm p-4 text-ink-primary shadow-sm sm:gap-3 sm:p-5 lg:col-span-5"
+          className="flex items-start gap-2.5 rounded border border-[#989a9e] bg-surface-warm p-4 text-ink-primary shadow-sm sm:gap-3 sm:p-5 lg:col-span-5"
         >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#495057]" aria-hidden="true" />
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#545659]" aria-hidden="true" />
           <div className="text-xs leading-relaxed">
             <p className="font-bold">{t.sell.expiryWarningTitle}</p>
             <p className="mt-0.5 text-ink-secondary">{t.sell.expiryWarningBody}</p>

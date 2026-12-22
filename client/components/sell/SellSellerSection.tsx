@@ -58,7 +58,7 @@ export function SellSellerSection(props: {
                   placeholder={t.sell.namePlaceholder}
                   value={sellerName}
                   onChange={(e) => setSellerName(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
@@ -73,7 +73,7 @@ export function SellSellerSection(props: {
                   placeholder="017XXXXXXXX"
                   value={sellerMobile}
                   onChange={(e) => setSellerMobile(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
@@ -88,7 +88,7 @@ export function SellSellerSection(props: {
                   placeholder="017XXXXXXXX"
                   value={sellerWhatsapp}
                   onChange={(e) => setSellerWhatsapp(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
@@ -102,7 +102,7 @@ export function SellSellerSection(props: {
                   placeholder="you@example.com"
                   value={sellerEmail}
                   onChange={(e) => setSellerEmail(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
             </div>
@@ -121,7 +121,7 @@ export function SellSellerSection(props: {
                     setLocationDistrict(firstDist);
                   }}
                   className="mt-1"
-                  buttonClassName="min-h-[40px] bg-background text-sm"
+                  buttonClassName="min-h-[40px] bg-input text-sm"
                   options={BD_DIVISION_NAMES.map((div) => ({
                     value: div,
                     label: localizeDivision(div, lang),
@@ -138,7 +138,7 @@ export function SellSellerSection(props: {
                   value={locationDistrict}
                   onValueChange={setLocationDistrict}
                   className="mt-1"
-                  buttonClassName="min-h-[40px] bg-background text-sm"
+                  buttonClassName="min-h-[40px] bg-input text-sm"
                   options={(BD_DIVISIONS[locationDivision] || BD_DIVISIONS.Dhaka).map((d) => ({
                     value: d,
                     label: localizeDistrict(d, lang),
@@ -156,7 +156,7 @@ export function SellSellerSection(props: {
                   placeholder={t.sell.streetPlaceholder}
                   value={streetAddress}
                   onChange={(e) => setStreetAddress(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
             </div>

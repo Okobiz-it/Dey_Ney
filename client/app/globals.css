@@ -12,19 +12,20 @@
 }
 
 :root {
-  --brand-primary: #212529;
-  --brand-secondary: #343A40;
-  --brand-deep: #141719;
-  --surface: #F8F9FA;
-  --surface-warm: #DEE2E6;
-  --background: #E9ECEF;
-  --text-primary: #212529;
-  --text-secondary: #6C757D;
-  --border: #CED4DA;
-  --accent: #495057;
-  --accent-soft: #DEE2E6;
+  --brand-primary: #19191a;
+  --brand-secondary: #282829;
+  --brand-deep: #090a0b;
+  --surface: #e5e5e6;
+  --surface-warm: #d5d6d7;
+  --input: #f4f4f5;
+  --background: #989a9e;
+  --text-primary: #19191a;
+  --text-secondary: #404245;
+  --border: #c4c6c8;
+  --accent: #545659;
+  --accent-soft: #d5d6d7;
   --danger: #B93838;
-  --success: #343A40;
+  --success: #282829;
   --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --spring-bounce: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
 }
@@ -54,6 +55,12 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #545659;
+  opacity: 1;
 }
 
 .tabular-nums {
@@ -116,7 +123,7 @@ dialog[open] {
 }
 
 dialog::backdrop {
-  background-color: rgba(20, 23, 25, 0);
+  background-color: rgba(9, 10, 11, 0);
   backdrop-filter: blur(0px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -127,25 +134,25 @@ dialog::backdrop {
 }
 
 dialog[open]::backdrop {
-  background-color: rgba(20, 23, 25, 0.56);
+  background-color: rgba(9, 10, 11, 0.56);
   backdrop-filter: blur(4px);
   @starting-style {
-    background-color: rgba(20, 23, 25, 0);
+    background-color: rgba(9, 10, 11, 0);
   }
 }
 
-/* Sculptural Carbon-Gunmetal Architectural Surface */
+/* Sculptural Mountain Mist Architectural Surface */
 .hero-canvas {
   background:
-    radial-gradient(circle at 82% 20%, rgba(248, 249, 250, 0.13) 0%, transparent 46%),
-    radial-gradient(circle at 14% 84%, rgba(173, 181, 189, 0.16) 0%, transparent 52%),
-    linear-gradient(135deg, #141719 0%, #212529 50%, #343A40 100%);
+    radial-gradient(circle at 82% 20%, rgba(250, 250, 250, 0.12) 0%, transparent 46%),
+    radial-gradient(circle at 14% 84%, rgba(152, 154, 158, 0.18) 0%, transparent 52%),
+    linear-gradient(135deg, #090a0b 0%, #19191a 50%, #282829 100%);
 }
 
 .nakshi-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(33, 37, 41, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(33, 37, 41, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(25, 25, 26, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(25, 25, 26, 0.08) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
@@ -219,7 +226,7 @@ dialog[open]::backdrop {
 
   .card-lift:hover {
     transform: translateY(-4px);
-    box-shadow: 0 14px 30px -12px rgba(33, 37, 41, 0.16), 0 4px 10px -4px rgba(33, 37, 41, 0.08);
+    box-shadow: 0 14px 30px -12px rgba(9, 10, 11, 0.28), 0 4px 10px -4px rgba(25, 25, 26, 0.16);
   }
 }
 

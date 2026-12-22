@@ -305,7 +305,7 @@ export function ProductDetailClient({
                   {specs.map(([k, v]) => (
                     <div
                       key={k}
-                      className="rounded-md border border-border/80 bg-background/70 px-3.5 py-2.5"
+                      className="rounded-md border border-border/80 bg-input/90 px-3.5 py-2.5"
                     >
                       <dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                         {k}

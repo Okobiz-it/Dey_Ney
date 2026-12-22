@@ -79,7 +79,7 @@ export function CatalogTopBar(props: {
               applyFiltersToUrl({ sort: val });
             }}
             className="min-w-0 flex-1 sm:w-52 sm:flex-none"
-            buttonClassName="min-h-[34px] bg-background text-[11px] font-semibold sm:min-h-[38px] sm:text-sm"
+            buttonClassName="min-h-[34px] bg-input text-[11px] font-semibold sm:min-h-[38px] sm:text-sm"
             options={[
               { value: 'popularity', label: t.catalog.sortPopular },
               { value: 'newest', label: t.catalog.sortNewest },
@@ -99,7 +99,7 @@ export function CatalogTopBar(props: {
               key={chip.label}
               type="button"
               onClick={chip.clear}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#ADB5BD] bg-surface-warm px-3 py-1 text-xs font-semibold text-ink-primary transition-colors hover:bg-[#CED4DA]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#989a9e] bg-surface-warm px-3 py-1 text-xs font-semibold text-ink-primary transition-colors hover:bg-[#d5d6d7]"
             >
               {chip.label}
               <X className="h-3 w-3" aria-hidden="true" />

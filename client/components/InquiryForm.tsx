@@ -86,7 +86,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
       <div
         role="status"
         aria-live="polite"
-        className="rounded-xl border border-[#ADB5BD] bg-surface-warm p-5 text-sm text-ink-primary"
+        className="rounded-xl border border-[#989a9e] bg-surface-warm p-5 text-sm text-ink-primary"
       >
         <div className="flex items-center gap-2 font-semibold">
           <CheckCircle2 className="h-5 w-5 text-brand-primary" aria-hidden="true" />
@@ -126,7 +126,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
           autoComplete="name"
           aria-invalid={errors.customerName ? 'true' : undefined}
           aria-describedby={errors.customerName ? 'inq-name-err' : undefined}
-          className="mt-1 min-h-[44px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+          className="mt-1 min-h-[44px] w-full rounded-lg border border-border bg-input px-3 text-sm"
           {...register('customerName')}
         />
         {errors.customerName && (
@@ -149,7 +149,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
             placeholder="017XXXXXXXX"
             aria-invalid={errors.customerPhone ? 'true' : undefined}
             aria-describedby={errors.customerPhone ? 'inq-phone-err' : undefined}
-            className="mt-1 min-h-[44px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[44px] w-full rounded-lg border border-border bg-input px-3 text-sm"
             {...register('customerPhone')}
           />
           {errors.customerPhone && (
@@ -172,7 +172,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
             spellCheck={false}
             aria-invalid={errors.customerEmail ? 'true' : undefined}
             aria-describedby={errors.customerEmail ? 'inq-email-err' : undefined}
-            className="mt-1 min-h-[44px] w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 min-h-[44px] w-full rounded-lg border border-border bg-input px-3 text-sm"
             {...register('customerEmail')}
           />
           {errors.customerEmail && (
@@ -192,7 +192,7 @@ export function InquiryForm({ productId, productTitle }: { productId: string; pr
           rows={3}
           aria-invalid={errors.message ? 'true' : undefined}
           aria-describedby={errors.message ? 'inq-msg-err' : undefined}
-          className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm"
+          className="mt-1 w-full rounded-lg border border-border bg-input p-3 text-sm"
           {...register('message')}
         />
         {errors.message && (

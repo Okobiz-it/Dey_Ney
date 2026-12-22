@@ -97,7 +97,7 @@ export function ScrollableSelect({
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         onClick={() => !disabled && setOpen((v) => !v)}
-        className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded border border-border bg-background px-3 text-left text-sm text-ink-primary transition-colors hover:border-brand-primary/60 focus:border-brand-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${buttonClassName}`}
+        className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded border border-border bg-input px-3 text-left text-sm text-ink-primary transition-colors hover:border-brand-primary/60 focus:border-brand-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${buttonClassName}`}
       >
         <span className={`truncate ${selectedOption ? 'text-ink-primary' : 'text-ink-secondary'}`}>
           {selectedOption ? selectedOption.label : placeholder}
@@ -141,7 +141,7 @@ export function ScrollableSelect({
                       className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
                         isSelected
                           ? 'bg-surface-warm font-bold text-ink-primary'
-                          : 'text-ink-primary hover:bg-background'
+                          : 'text-ink-primary hover:bg-input'
                       }`}
                     >
                       <span className="truncate">{opt.label}</span>

@@ -58,25 +58,25 @@ export default function ClientNotFoundPage() {
               fill="none"
               aria-hidden="true"
             >
-              <ellipse cx="105" cy="98" rx="76" ry="8" fill="#DEE2E6" />
+              <ellipse cx="105" cy="98" rx="76" ry="8" fill="#e5e5e6" />
               <rect
                 x="35"
                 y="14"
                 width="140"
                 height="74"
                 rx="6"
-                fill="#E9ECEF"
-                stroke="#CED4DA"
+                fill="#f4f4f5"
+                stroke="#d5d6d7"
                 strokeWidth="1.5"
               />
-              <circle cx="51" cy="28" r="3" fill="#ADB5BD" />
-              <circle cx="61" cy="28" r="3" fill="#CED4DA" />
-              <circle cx="71" cy="28" r="3" fill="#CED4DA" />
+              <circle cx="51" cy="28" r="3" fill="#989a9e" />
+              <circle cx="61" cy="28" r="3" fill="#d5d6d7" />
+              <circle cx="71" cy="28" r="3" fill="#d5d6d7" />
               <text
                 x="105"
                 y="67"
                 textAnchor="middle"
-                fill="#212529"
+                fill="#19191a"
                 fontSize="34"
                 fontWeight="800"
                 letterSpacing="4"
@@ -86,14 +86,14 @@ export default function ClientNotFoundPage() {
               </text>
               <path
                 d="M158 10 L176 28 M176 10 L158 28"
-                stroke="#6C757D"
+                stroke="#737578"
                 strokeWidth="2"
                 strokeLinecap="round"
               />
             </svg>
           </motion.div>
 
-          <span className="inline-flex items-center rounded-full border border-border bg-background px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+          <span className="inline-flex items-center rounded-full border border-border bg-input px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
             {copy.badge}
           </span>
 
@@ -108,7 +108,7 @@ export default function ClientNotFoundPage() {
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/"
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-brand-primary px-5 text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-brand-primary px-5 text-xs font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary"
             >
               <Home className="h-4 w-4" aria-hidden="true" />
               {copy.homeBtn}
@@ -116,7 +116,7 @@ export default function ClientNotFoundPage() {
 
             <Link
               href="/products"
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-[#ADB5BD] bg-background px-5 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-[#989a9e] bg-input px-5 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               {copy.shopBtn}

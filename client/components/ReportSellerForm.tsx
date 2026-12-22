@@ -74,7 +74,7 @@ export function ReportSellerCard({
 
   if (submitted) {
     return (
-      <div className="rounded border border-[#ADB5BD] bg-surface-warm p-4 text-xs text-ink-primary">
+      <div className="rounded border border-[#989a9e] bg-surface-warm p-4 text-xs text-ink-primary">
         <div className="flex items-start gap-2.5">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
           <div>
@@ -175,7 +175,7 @@ export function ReportSellerCard({
                   minLength={2}
                   value={reporterName}
                   onChange={(e) => setReporterName(e.target.value)}
-                  className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
+                  className="mt-1 min-h-[38px] w-full rounded border border-border bg-input px-3 text-xs focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
@@ -191,7 +191,7 @@ export function ReportSellerCard({
                     placeholder="017XXXXXXXX"
                     value={reporterPhone}
                     onChange={(e) => setReporterPhone(e.target.value)}
-                    className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
+                    className="mt-1 min-h-[38px] w-full rounded border border-border bg-input px-3 text-xs focus:border-brand-primary focus:outline-none"
                   />
                 </div>
 
@@ -204,7 +204,7 @@ export function ReportSellerCard({
                     type="email"
                     value={reporterEmail}
                     onChange={(e) => setReporterEmail(e.target.value)}
-                    className="mt-1 min-h-[38px] w-full rounded border border-border bg-background px-3 text-xs focus:border-brand-primary focus:outline-none"
+                    className="mt-1 min-h-[38px] w-full rounded border border-border bg-input px-3 text-xs focus:border-brand-primary focus:outline-none"
                   />
                 </div>
               </div>
@@ -218,7 +218,7 @@ export function ReportSellerCard({
                   value={reportReason}
                   onValueChange={setReportReason}
                   className="mt-1"
-                  buttonClassName="min-h-[38px] bg-background text-xs"
+                  buttonClassName="min-h-[38px] bg-input text-xs"
                   options={REPORT_REASONS.map((r) => ({
                     value: r.value,
                     label: lang === 'bn' ? r.labelBn : r.value,
@@ -242,7 +242,7 @@ export function ReportSellerCard({
                   }
                   value={details}
                   onChange={(e) => setDetails(e.target.value)}
-                  className="mt-1 w-full rounded border border-border bg-background p-2.5 text-xs focus:border-brand-primary focus:outline-none"
+                  className="mt-1 w-full rounded border border-border bg-input p-2.5 text-xs focus:border-brand-primary focus:outline-none"
                 />
               </div>
 

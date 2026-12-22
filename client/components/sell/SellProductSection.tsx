@@ -77,7 +77,7 @@ export function SellProductSection(props: {
                   placeholder={t.sell.productNamePlaceholder}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
@@ -91,7 +91,7 @@ export function SellProductSection(props: {
                   placeholder={t.sell.productNameBnPlaceholder}
                   value={titleBn}
                   onChange={(e) => setTitleBn(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
@@ -115,7 +115,7 @@ export function SellProductSection(props: {
                     }
                   }}
                   className="mt-1"
-                  buttonClassName="min-h-[40px] bg-background text-sm"
+                  buttonClassName="min-h-[40px] bg-input text-sm"
                   placeholder={t.sell.selectCategory}
                   options={[
                     { value: '', label: t.sell.selectCategory },
@@ -140,7 +140,7 @@ export function SellProductSection(props: {
                       setChildCategoryId('');
                     }}
                     className="mt-1"
-                    buttonClassName="min-h-[40px] bg-background text-sm"
+                    buttonClassName="min-h-[40px] bg-input text-sm"
                     options={[
                       {
                         value: '',
@@ -172,7 +172,7 @@ export function SellProductSection(props: {
                     value={childCategoryId}
                     onValueChange={setChildCategoryId}
                     className="mt-1"
-                    buttonClassName="min-h-[40px] bg-background text-sm"
+                    buttonClassName="min-h-[40px] bg-input text-sm"
                     options={[
                       { value: '', label: t.sell.allOption },
                       ...childCategories.map((child) => ({
@@ -197,7 +197,7 @@ export function SellProductSection(props: {
                   value={condition}
                   onValueChange={(val) => setCondition(val as ProductCondition)}
                   className="mt-1"
-                  buttonClassName="min-h-[40px] bg-background text-sm"
+                  buttonClassName="min-h-[40px] bg-input text-sm"
                   options={[
                     { value: 'new', label: t.sell.condNewOpt },
                     { value: 'like_new', label: t.sell.condLikeNewOpt },
@@ -219,7 +219,7 @@ export function SellProductSection(props: {
                   placeholder={t.sell.shortSummaryPlaceholder}
                   value={shortDescription}
                   onChange={(e) => setShortDescription(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
@@ -235,7 +235,7 @@ export function SellProductSection(props: {
                   placeholder={t.sell.descPlaceholder}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1 w-full rounded border border-border bg-background p-3 text-sm focus:border-brand-primary focus:outline-none"
+                  className="mt-1 w-full rounded border border-border bg-input p-3 text-sm focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
@@ -264,7 +264,7 @@ export function SellProductSection(props: {
                           prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r))
                         )
                       }
-                      className="min-h-[38px] rounded border border-border bg-background px-2.5 text-xs sm:col-span-5"
+                      className="min-h-[38px] rounded border border-border bg-input px-2.5 text-xs sm:col-span-5"
                     />
                     <input
                       type="text"
@@ -275,7 +275,7 @@ export function SellProductSection(props: {
                           prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
                         )
                       }
-                      className="min-h-[38px] rounded border border-border bg-background px-2.5 text-xs sm:col-span-6"
+                      className="min-h-[38px] rounded border border-border bg-input px-2.5 text-xs sm:col-span-6"
                     />
                     <button
                       type="button"

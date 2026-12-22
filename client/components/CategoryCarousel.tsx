@@ -142,7 +142,7 @@ export function CategoryCarousel({
             <h2 id="categories-heading" className="text-lg font-extrabold tracking-tight text-ink-primary sm:text-xl">
               {t.home.categories}
             </h2>
-            <p className="text-[11px] text-ink-secondary sm:text-xs">{t.home.categoriesSub}</p>
+            <p className="text-[11px] text-mountain-mist-800 sm:text-xs">{t.home.categoriesSub}</p>
           </div>
           {controlsNode}
         </div>

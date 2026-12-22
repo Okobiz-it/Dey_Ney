@@ -39,7 +39,7 @@ export function HomeClientSections() {
           >
             {t.home.recentlyViewed}
           </h2>
-          <p className="text-[11px] text-ink-secondary sm:text-xs">{t.home.recentlyViewedSub}</p>
+          <p className="text-[11px] text-mountain-mist-800 sm:text-xs">{t.home.recentlyViewedSub}</p>
         </div>
       </div>
 
@@ -53,7 +53,7 @@ export function HomeClientSections() {
         <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
           <Link
             href="/products"
-            className="group inline-flex min-h-[38px] items-center gap-2 rounded-md border border-[#ADB5BD] bg-surface px-5 py-2 text-xs font-bold text-ink-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-[#F8F9FA] hover:shadow-md sm:min-h-[44px] sm:px-7 sm:py-2.5 sm:text-sm"
+            className="group inline-flex min-h-[38px] items-center gap-2 rounded-md border border-mountain-mist-600 bg-surface px-5 py-2 text-xs font-bold text-ink-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-[#fafafa] hover:shadow-md sm:min-h-[44px] sm:px-7 sm:py-2.5 sm:text-sm"
           >
             <span>{t.home.viewAllProducts}</span>
             <ArrowRight

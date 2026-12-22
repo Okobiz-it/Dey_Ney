@@ -192,7 +192,7 @@ function CheckoutPageContent() {
           <p className="mt-2 text-sm text-ink-secondary">{t.checkout.notFoundBody}</p>
           <Link
             href="/products"
-            className="mt-6 inline-flex min-h-[42px] items-center gap-2 rounded-md bg-brand-primary px-5 text-xs font-bold text-[#F8F9FA] hover:bg-brand-secondary"
+            className="mt-6 inline-flex min-h-[42px] items-center gap-2 rounded-md bg-brand-primary px-5 text-xs font-bold text-[#fafafa] hover:bg-brand-secondary"
           >
             {t.checkout.browseMore}
           </Link>
@@ -274,7 +274,7 @@ function CheckoutPageContent() {
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder={t.checkout.fullNamePlaceholder}
-                    className="w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:bg-surface focus:outline-none"
+                    className="w-full rounded-md border border-border bg-input px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
                   />
                 </div>
 
@@ -292,7 +292,7 @@ function CheckoutPageContent() {
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder={t.checkout.phonePlaceholder}
-                    className="w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:bg-surface focus:outline-none"
+                    className="w-full rounded-md border border-border bg-input px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
                   />
                 </div>
               </div>
@@ -311,7 +311,7 @@ function CheckoutPageContent() {
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
                   placeholder={t.checkout.emailPlaceholder}
-                  className="w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:bg-surface focus:outline-none"
+                  className="w-full rounded-md border border-border bg-input px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
                 />
               </div>
 
@@ -336,7 +336,7 @@ function CheckoutPageContent() {
                       );
                     }}
                     options={divisionOptions}
-                    buttonClassName="rounded-md bg-background py-2.5 px-3.5 text-sm"
+                    buttonClassName="rounded-md bg-input py-2.5 px-3.5 text-sm"
                   />
                 </div>
 
@@ -359,7 +359,7 @@ function CheckoutPageContent() {
                       );
                     }}
                     options={districtOptions}
-                    buttonClassName="rounded-md bg-background py-2.5 px-3.5 text-sm"
+                    buttonClassName="rounded-md bg-input py-2.5 px-3.5 text-sm"
                   />
                 </div>
               </div>
@@ -380,7 +380,7 @@ function CheckoutPageContent() {
                   value={customerAddress}
                   onChange={(e) => setCustomerAddress(e.target.value)}
                   placeholder={t.checkout.addressPlaceholder}
-                  className="w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:bg-surface focus:outline-none"
+                  className="w-full rounded-md border border-border bg-input px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
                 />
               </div>
 
@@ -397,7 +397,7 @@ function CheckoutPageContent() {
                     className={`flex items-center justify-between rounded-md border px-4 py-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                       deliveryZone === 'inside_dhaka'
                         ? 'border-brand-primary bg-surface-warm ring-1 ring-brand-primary'
-                        : 'border-border bg-background hover:border-[#ADB5BD]'
+                        : 'border-border bg-input hover:border-[#989a9e]'
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 text-xs font-bold text-ink-primary">
@@ -416,7 +416,7 @@ function CheckoutPageContent() {
                     className={`flex items-center justify-between rounded-md border px-4 py-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                       deliveryZone === 'outside_dhaka'
                         ? 'border-brand-primary bg-surface-warm ring-1 ring-brand-primary'
-                        : 'border-border bg-background hover:border-[#ADB5BD]'
+                        : 'border-border bg-input hover:border-[#989a9e]'
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 text-xs font-bold text-ink-primary">

@@ -146,17 +146,17 @@ export default function PrivacyPage() {
       className="mx-auto max-w-4xl space-y-6 pb-8"
     >
       {/* Header Banner */}
-      <section className="hero-canvas relative overflow-hidden rounded-lg border border-[#495057]/40 px-4 py-6 text-[#F8F9FA] shadow-md sm:px-9 sm:py-8">
+      <section className="hero-canvas relative overflow-hidden rounded-lg border border-[#545659]/40 px-4 py-6 text-[#fafafa] shadow-md sm:px-9 sm:py-8">
         <div className="relative z-10 space-y-2 sm:space-y-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#DEE2E6] sm:px-3 sm:text-[11px]">
+          <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#e5e5e6] sm:px-3 sm:text-[11px]">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             {copy.eyebrow}
           </span>
-          <h1 className="text-xl font-extrabold tracking-tight text-[#F8F9FA] sm:text-3xl">
+          <h1 className="text-xl font-extrabold tracking-tight text-[#fafafa] sm:text-3xl">
             {copy.title}
           </h1>
-          <p className="text-[11px] font-medium text-[#ADB5BD] sm:text-xs">{copy.updated}</p>
-          <p className="max-w-3xl pt-1 text-xs leading-relaxed text-[#CED4DA] sm:text-sm">{copy.intro}</p>
+          <p className="text-[11px] font-medium text-[#989a9e] sm:text-xs">{copy.updated}</p>
+          <p className="max-w-3xl pt-1 text-xs leading-relaxed text-[#d5d6d7] sm:text-sm">{copy.intro}</p>
         </div>
       </section>
 
@@ -190,7 +190,7 @@ export default function PrivacyPage() {
         <button
           type="button"
           onClick={openPrivacy}
-          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-4 text-xs font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary sm:w-auto"
+          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-4 text-xs font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary sm:w-auto"
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           {copy.controlsBtn}

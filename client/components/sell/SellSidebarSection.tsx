@@ -88,7 +88,7 @@ export function SellSidebarSection(props: {
                   }
                 }}
                 className="mt-1"
-                buttonClassName="min-h-[40px] bg-background text-sm"
+                buttonClassName="min-h-[40px] bg-input text-sm"
                 options={[
                   { value: 'sell', label: t.sell.sellOpt },
                   { value: 'donate', label: t.sell.donateOpt },
@@ -111,7 +111,7 @@ export function SellSidebarSection(props: {
                     placeholder="4500"
                     value={priceOnRequest ? (lang === 'bn' ? 'আলোচনা সাপেক্ষে' : 'Price on request') : price}
                     onChange={(e) => setPrice(e.target.value)}
-                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60 focus:border-brand-primary focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60 focus:border-brand-primary focus:outline-none"
                   />
                   {!priceOnRequest && price !== '' && Number(price) === 0 && (
                     <p className="mt-1 text-[11px] font-medium text-ink-secondary">
@@ -150,14 +150,14 @@ export function SellSidebarSection(props: {
                         placeholder={discountType === 'percent' ? '15' : '200'}
                         value={discountValue}
                         onChange={(e) => setDiscountValue(e.target.value)}
-                        className="min-h-[40px] w-full flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+                        className="min-h-[40px] w-full flex-1 rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
                       />
                       <ScrollableSelect
                         ariaLabel="Discount type"
                         value={discountType}
                         onValueChange={(val) => setDiscountType(val as 'percent' | 'fixed')}
                         className="w-28 shrink-0 sm:w-32"
-                        buttonClassName="min-h-[40px] bg-background text-xs font-semibold"
+                        buttonClassName="min-h-[40px] bg-input text-xs font-semibold"
                         options={[
                           { value: 'percent', label: lang === 'bn' ? '% (শতাংশ)' : '% Percent' },
                           { value: 'fixed', label: lang === 'bn' ? '৳ (টাকা)' : '৳ Fixed Taka' },
@@ -206,7 +206,7 @@ export function SellSidebarSection(props: {
                     value={warrantyDays}
                     onChange={(e) => setWarrantyDays(e.target.value)}
                     aria-label={lang === 'bn' ? 'ওয়ারেন্টি (দিন)' : 'Warranty (days)'}
-                    className="min-h-[36px] w-24 rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
+                    className="min-h-[36px] w-24 rounded border border-border bg-input px-2.5 text-xs focus:border-brand-primary focus:outline-none"
                   />
                   <span className="text-xs font-medium text-ink-secondary">
                     {lang === 'bn' ? 'দিন' : 'days'}
@@ -270,7 +270,7 @@ export function SellSidebarSection(props: {
                         setDraggedImgIdx(null);
                         setDragOverImgIdx(null);
                       }}
-                      className={`relative cursor-grab overflow-hidden rounded border bg-background p-1.5 transition-all active:cursor-grabbing ${
+                      className={`relative cursor-grab overflow-hidden rounded border bg-input p-1.5 transition-all active:cursor-grabbing ${
                         dragOverImgIdx === i && draggedImgIdx !== i
                           ? 'border-brand-primary ring-2 ring-brand-primary/30'
                           : draggedImgIdx === i
@@ -352,7 +352,7 @@ export function SellSidebarSection(props: {
                     void handleImageUpload(e.dataTransfer.files);
                   }
                 }}
-                className={`group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-[#ADB5BD] bg-background px-4 text-center transition-colors hover:border-brand-primary hover:bg-surface-warm/70 ${
+                className={`group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-[#989a9e] bg-input px-4 text-center transition-colors hover:border-brand-primary hover:bg-surface-warm/70 ${
                   images.length === 0 ? 'py-9' : 'py-5'
                 }`}
               >

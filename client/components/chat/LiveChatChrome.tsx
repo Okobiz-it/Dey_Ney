@@ -39,22 +39,22 @@ export function LiveChatHeader({
   const { t } = useLanguage();
 
   return (
-    <div className="hero-canvas flex items-center justify-between px-4 py-3 text-[#F8F9FA]">
+    <div className="hero-canvas flex items-center justify-between px-4 py-3 text-[#fafafa]">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <MessageSquare className="h-4 w-4 shrink-0 text-[#CED4DA]" aria-hidden="true" />
+          <MessageSquare className="h-4 w-4 shrink-0 text-[#d5d6d7]" aria-hidden="true" />
           <h2 className="truncate text-sm font-bold">{t.chat.title}</h2>
         </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#CED4DA]">
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#d5d6d7]">
           <span className="inline-flex items-center gap-1">
             {connected ? (
-              <Wifi className="h-3 w-3 text-[#F8F9FA]" aria-hidden="true" />
+              <Wifi className="h-3 w-3 text-[#fafafa]" aria-hidden="true" />
             ) : (
               <WifiOff className="h-3 w-3" aria-hidden="true" />
             )}
             {vendorOnline ? t.chat.adminOnline : t.chat.adminOffline}
           </span>
-          <span className="inline-flex items-center gap-1 text-[#ADB5BD]">
+          <span className="inline-flex items-center gap-1 text-[#989a9e]">
             <Clock className="h-3 w-3" aria-hidden="true" />
             {t.chat.autoClear}
           </span>
@@ -65,7 +65,7 @@ export function LiveChatHeader({
         type="button"
         onClick={onClose}
         aria-label="Close live chat"
-        className="rounded p-1.5 text-[#CED4DA] transition-colors hover:bg-white/15 hover:text-white"
+        className="rounded p-1.5 text-[#d5d6d7] transition-colors hover:bg-white/15 hover:text-white"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -112,7 +112,7 @@ export function LiveChatComposer({
           }
         }}
         placeholder={vendorOnline ? t.chat.placeholderOnline : t.chat.placeholderOffline}
-        className="min-h-[40px] flex-1 rounded border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
+        className="min-h-[40px] flex-1 rounded border border-border bg-input px-3 text-sm focus:border-brand-primary focus:outline-none"
       />
       <button
         type="submit"

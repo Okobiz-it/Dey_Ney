@@ -119,7 +119,7 @@ export function MarketplaceSearchBar({
               e.preventDefault();
               submitSearch(query);
             }}
-            className="flex items-center overflow-hidden rounded border border-border bg-background p-0.5 focus-within:border-brand-primary focus-within:bg-surface"
+            className="flex items-center overflow-hidden rounded border border-border bg-input p-0.5 focus-within:border-brand-primary focus-within:bg-surface"
           >
             <label htmlFor={inputId} className="visually-hidden">
               {t.nav.searchPlaceholder}
@@ -131,7 +131,7 @@ export function MarketplaceSearchBar({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.nav.searchPlaceholder}
-              className="min-h-[38px] w-full bg-transparent px-3 text-xs text-ink-primary placeholder:text-ink-secondary focus:outline-none"
+              className="min-h-[38px] w-full bg-transparent px-3 text-xs text-ink-primary placeholder:text-[#545659] focus:outline-none"
             />
             <button
               type="submit"
@@ -165,13 +165,13 @@ export function MarketplaceSearchBar({
         <button
           type="button"
           onClick={() => setLocationModalOpen(true)}
-          className="inline-flex min-h-[42px] max-w-[120px] shrink-0 items-center justify-between gap-1.5 rounded-md border border-[#ADB5BD]/40 bg-[#F8F9FA]/10 px-2.5 text-xs font-semibold text-[#F8F9FA] backdrop-blur-md transition-colors hover:border-[#F8F9FA]/70 hover:bg-[#F8F9FA]/15 sm:min-h-[46px] sm:max-w-[195px] sm:gap-2 sm:px-4 sm:text-sm"
+          className="inline-flex min-h-[42px] max-w-[120px] shrink-0 items-center justify-between gap-1.5 rounded-md border border-[#989a9e]/40 bg-[#fafafa]/10 px-2.5 text-xs font-semibold text-[#fafafa] backdrop-blur-md transition-colors hover:border-[#fafafa]/70 hover:bg-[#fafafa]/15 sm:min-h-[46px] sm:max-w-[195px] sm:gap-2 sm:px-4 sm:text-sm"
         >
           <span className="inline-flex min-w-0 items-center gap-1.5 truncate sm:gap-2">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#CED4DA] sm:h-4 sm:w-4" aria-hidden="true" />
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#d5d6d7] sm:h-4 sm:w-4" aria-hidden="true" />
             <span className="truncate">{activeLocationLabel}</span>
           </span>
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#ADB5BD] sm:h-4 sm:w-4" aria-hidden="true" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#989a9e] sm:h-4 sm:w-4" aria-hidden="true" />
         </button>
 
         <search className="min-w-0 flex-1">
@@ -180,12 +180,12 @@ export function MarketplaceSearchBar({
               e.preventDefault();
               submitSearch(query);
             }}
-            className="flex min-h-[42px] items-center overflow-hidden rounded-md border border-[#DEE2E6] bg-[#F8F9FA] p-0.5 shadow-xl shadow-black/25 transition-all focus-within:border-[#F8F9FA] focus-within:ring-2 focus-within:ring-[#CED4DA]/40 sm:min-h-[46px] sm:p-1"
+            className="flex min-h-[42px] items-center overflow-hidden rounded-md border border-[#d5d6d7] bg-[#e5e5e6] p-0.5 shadow-xl shadow-black/25 transition-all focus-within:border-[#fafafa] focus-within:ring-2 focus-within:ring-[#d5d6d7]/40 sm:min-h-[46px] sm:p-1"
           >
             <label htmlFor={inputId} className="visually-hidden">
               {t.nav.searchPlaceholder}
             </label>
-            <Search className="ml-2 h-3.5 w-3.5 shrink-0 text-[#6C757D] sm:ml-2.5 sm:h-4 sm:w-4" aria-hidden="true" />
+            <Search className="ml-2 h-3.5 w-3.5 shrink-0 text-[#545659] sm:ml-2.5 sm:h-4 sm:w-4" aria-hidden="true" />
             <input
               id={inputId}
               type="search"
@@ -200,12 +200,12 @@ export function MarketplaceSearchBar({
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              className="min-h-[34px] w-full min-w-0 bg-transparent px-2 text-xs font-medium text-[#212529] placeholder:text-[#6C757D] focus:outline-none sm:min-h-[36px] sm:px-2.5 sm:text-sm"
+              className="min-h-[34px] w-full min-w-0 bg-transparent px-2 text-xs font-medium text-[#19191a] placeholder:text-[#545659] focus:outline-none sm:min-h-[36px] sm:px-2.5 sm:text-sm"
             />
             <button
               type="submit"
               aria-label={t.nav.searchBtn}
-              className="inline-flex min-h-[34px] shrink-0 items-center rounded bg-[#212529] px-3 text-[11px] font-bold text-[#F8F9FA] transition-colors hover:bg-[#343A40] sm:min-h-[36px] sm:px-5 sm:text-xs"
+              className="inline-flex min-h-[34px] shrink-0 items-center rounded bg-[#19191a] px-3 text-[11px] font-bold text-[#fafafa] transition-colors hover:bg-[#404245] sm:min-h-[36px] sm:px-5 sm:text-xs"
             >
               {t.nav.searchBtn}
             </button>

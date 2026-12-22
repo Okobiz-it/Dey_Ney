@@ -208,8 +208,8 @@ export function LocationPickerModal({
             }}
             className={`inline-flex items-center gap-2 rounded border px-3.5 py-2 text-xs font-semibold transition-colors ${
               !selectedDivision && !selectedDistrict
-                ? 'border-[#212529] bg-[#212529] text-[#F8F9FA]'
-                : 'border-border bg-surface-warm text-ink-primary hover:border-[#495057]'
+                ? 'border-[#19191a] bg-[#19191a] text-[#fafafa]'
+                : 'border-border bg-surface-warm text-ink-primary hover:border-[#545659]'
             }`}
           >
             {t.locationModal.allBangladesh} ({formatCompactCount(total)})
@@ -291,8 +291,8 @@ export function LocationPickerModal({
                             }}
                             className={`flex items-center justify-between rounded border px-3 py-2 text-left text-xs transition-colors ${
                               active
-                                ? 'border-[#212529] bg-[#212529] font-bold text-[#F8F9FA]'
-                                : 'border-border bg-background text-ink-primary hover:border-[#495057] hover:bg-surface-warm'
+                                ? 'border-[#19191a] bg-[#19191a] font-bold text-[#fafafa]'
+                                : 'border-border bg-input text-ink-primary hover:border-[#545659] hover:bg-surface-warm'
                             }`}
                           >
                             <span className="truncate font-semibold">
@@ -301,7 +301,7 @@ export function LocationPickerModal({
                             <span
                               className={`ml-2 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
                                 active
-                                  ? 'bg-white/15 text-[#F8F9FA]'
+                                  ? 'bg-white/15 text-[#fafafa]'
                                   : 'bg-surface text-ink-secondary'
                               }`}
                             >

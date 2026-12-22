@@ -44,7 +44,7 @@ export function CheckoutConfirmationCard({
         </div>
         <p className="mt-3 text-sm leading-relaxed text-ink-secondary">{t.checkout.successBody}</p>
 
-        <div className="mt-6 space-y-2 rounded-md border border-border bg-background p-4 text-left text-xs">
+        <div className="mt-6 space-y-2 rounded-md border border-border bg-input p-4 text-left text-xs">
           <div className="flex items-center justify-between">
             <span className="text-ink-secondary">{confirmation.productTitle}</span>
             <span className="font-bold text-ink-primary">&times;{confirmation.quantity}</span>
@@ -71,7 +71,7 @@ export function CheckoutConfirmationCard({
           </Link>
           <Link
             href="/products"
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-brand-primary px-5 text-xs font-bold text-[#F8F9FA] hover:bg-brand-secondary"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-brand-primary px-5 text-xs font-bold text-[#fafafa] hover:bg-brand-secondary"
           >
             {t.checkout.browseMore}
           </Link>
@@ -127,10 +127,10 @@ export function CheckoutPaymentSection({
             key={title}
             type="button"
             onClick={() => setSslHint(true)}
-            className="flex w-full items-center justify-between gap-3 rounded-md border border-border bg-background/70 p-3.5 text-left transition-colors hover:border-[#ADB5BD]"
+            className="flex w-full items-center justify-between gap-3 rounded-md border border-border bg-input/90 p-3.5 text-left transition-colors hover:border-[#989a9e]"
           >
             <span className="flex items-center gap-3">
-              <span className="h-4 w-4 shrink-0 rounded-full border border-[#ADB5BD] bg-surface" />
+              <span className="h-4 w-4 shrink-0 rounded-full border border-[#989a9e] bg-surface" />
               <Icon className="h-4 w-4 shrink-0 text-ink-secondary" aria-hidden="true" />
               <span className="text-xs font-semibold text-ink-secondary">{title}</span>
             </span>
@@ -200,7 +200,7 @@ export function CheckoutOrderSummary({
             <p className="mt-0.5 text-xs text-ink-secondary">{displayCategory}</p>
 
             <div className="mt-2.5 flex items-center justify-between gap-2">
-              <div className="inline-flex items-center rounded border border-border bg-background">
+              <div className="inline-flex items-center rounded border border-border bg-input">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
@@ -247,7 +247,7 @@ export function CheckoutOrderSummary({
           {pricing.discountTotal > 0 && (
             <div className="flex items-center justify-between">
               <dt className="font-medium text-ink-secondary">{t.checkout.totalDiscountLabel}</dt>
-              <dd className="font-bold tabular-nums text-[#212529]">
+              <dd className="font-bold tabular-nums text-[#19191a]">
                 -{formatCheckoutMoney(pricing.discountTotal, lang)}
               </dd>
             </div>
@@ -271,7 +271,7 @@ export function CheckoutOrderSummary({
         <button
           type="submit"
           disabled={submitting}
-          className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-6 text-sm font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-6 text-sm font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? t.checkout.confirmingBtn : t.checkout.confirmBtn}
         </button>

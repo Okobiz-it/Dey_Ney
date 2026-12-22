@@ -68,7 +68,7 @@ export function ContactPageClient() {
       className="space-y-6 pb-8"
     >
       {/* Architectural Carbon Header Card */}
-      <section className="hero-canvas relative overflow-hidden rounded-lg border border-[#495057]/40 px-4 py-6 text-[#F8F9FA] shadow-md sm:px-10 sm:py-11">
+      <section className="hero-canvas relative overflow-hidden rounded-lg border border-[#545659]/40 px-4 py-6 text-[#fafafa] shadow-md sm:px-10 sm:py-11">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
             className="absolute inset-0 opacity-[0.1]"
@@ -78,18 +78,18 @@ export function ContactPageClient() {
               backgroundSize: '36px 36px',
             }}
           />
-          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#CED4DA]/15 blur-3xl" />
+          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#d5d6d7]/15 blur-3xl" />
         </div>
 
         <div className="relative z-10 max-w-2xl space-y-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#DEE2E6]">
+          <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#e5e5e6]">
             <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
             {t.contact.eyebrow}
           </span>
-          <h1 className="text-xl font-extrabold tracking-tight text-[#F8F9FA] sm:text-4xl">
+          <h1 className="text-xl font-extrabold tracking-tight text-[#fafafa] sm:text-4xl">
             {t.contact.title}
           </h1>
-          <p className="text-xs leading-relaxed text-[#CED4DA] sm:text-base">
+          <p className="text-xs leading-relaxed text-[#d5d6d7] sm:text-base">
             {t.contact.subtitle}
           </p>
         </div>
@@ -111,7 +111,7 @@ export function ContactPageClient() {
               <button
                 type="button"
                 onClick={() => setSubmitted(false)}
-                className="mt-6 inline-flex min-h-[42px] items-center gap-2 rounded-md border border-border bg-surface-warm px-5 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-[#F8F9FA]"
+                className="mt-6 inline-flex min-h-[42px] items-center gap-2 rounded-md border border-border bg-surface-warm px-5 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-[#fafafa]"
               >
                 {t.contact.sendAnother}
               </button>
@@ -157,7 +157,7 @@ export function ContactPageClient() {
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder={t.contact.namePlaceholder}
-                    className="w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:bg-surface focus:outline-none"
+                    className="w-full rounded-md border border-border bg-input px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
                   />
                 </div>
 
@@ -175,7 +175,7 @@ export function ContactPageClient() {
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder={t.contact.phonePlaceholder}
-                    className="w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:bg-surface focus:outline-none"
+                    className="w-full rounded-md border border-border bg-input px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
                   />
                 </div>
               </div>
@@ -195,7 +195,7 @@ export function ContactPageClient() {
                     value={customerEmail}
                     onChange={(e) => setCustomerEmail(e.target.value)}
                     placeholder={t.contact.emailPlaceholder}
-                    className="w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:bg-surface focus:outline-none"
+                    className="w-full rounded-md border border-border bg-input px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
                   />
                 </div>
 
@@ -215,7 +215,7 @@ export function ContactPageClient() {
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder={t.contact.subjectPlaceholder}
-                    className="w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:bg-surface focus:outline-none"
+                    className="w-full rounded-md border border-border bg-input px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
                   />
                 </div>
               </div>
@@ -236,14 +236,14 @@ export function ContactPageClient() {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder={t.contact.messagePlaceholder}
-                  className="w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:bg-surface focus:outline-none"
+                  className="w-full rounded-md border border-border bg-input px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-6 text-sm font-bold text-[#F8F9FA] shadow-sm transition-colors hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-6 text-sm font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
                 {submitting ? t.contact.submittingBtn : t.contact.submitBtn}

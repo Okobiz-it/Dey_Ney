@@ -172,7 +172,7 @@ export function PrivacyDialog() {
         </div>
 
         {statusMsg && (
-          <div role="status" aria-live="polite" className="rounded-lg border border-[#ADB5BD] bg-surface-warm p-3 text-xs text-ink-primary">
+          <div role="status" aria-live="polite" className="rounded-lg border border-[#989a9e] bg-surface-warm p-3 text-xs text-ink-primary">
             {statusMsg}
           </div>
         )}

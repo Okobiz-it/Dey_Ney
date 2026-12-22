@@ -448,7 +448,7 @@ export function CatalogBrowser({
                 ) : (
                   <div className="flex w-full items-center gap-4">
                     <span className="h-px flex-1 bg-border" aria-hidden="true" />
-                    <span className="text-xs font-medium text-ink-secondary">
+                    <span className="text-xs font-medium text-mountain-mist-800">
                       {t.catalog.endOfResults}
                     </span>
                     <span className="h-px flex-1 bg-border" aria-hidden="true" />
@@ -468,7 +468,7 @@ export function CatalogBrowser({
           aria-modal="true"
           aria-label="Mobile product filters"
         >
-          <div className="h-full w-80 max-w-[88vw] overflow-y-auto bg-background p-4 shadow-xl">
+          <div className="h-full w-80 max-w-[88vw] overflow-y-auto bg-input p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between border-b border-border pb-3">
               <span className="flex items-center gap-1.5 text-sm font-bold text-ink-primary">
                 <Filter className="h-4 w-4 text-brand-primary" />

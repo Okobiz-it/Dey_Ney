@@ -13,18 +13,18 @@ import { useLanguage } from '@/lib/i18n';
 
 const CHAT_DOODLE_SVG = encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140" fill="none">
-    <path d="M18 24h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H26l-6 5v-5h-2a4 4 0 0 1-4-4V28a4 4 0 0 1 4-4Z" stroke="#212529" stroke-opacity="0.06" stroke-width="1.4"/>
-    <path d="M96 20h14l2 14H94l2-14Zm3 0a4 4 0 0 1 8 0" stroke="#495057" stroke-opacity="0.08" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M30 88l8-8 9 9-8 8-9-9Z" stroke="#212529" stroke-opacity="0.055" stroke-width="1.4" stroke-linejoin="round"/>
-    <circle cx="35" cy="87" r="1.4" fill="#212529" fill-opacity="0.07"/>
-    <path d="M94 82h20a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-3v5l-6-5H94a4 4 0 0 1-4-4V86a4 4 0 0 1 4-4Z" stroke="#212529" stroke-opacity="0.06" stroke-width="1.4"/>
-    <path d="M68 54l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7L68 54Z" stroke="#495057" stroke-opacity="0.08" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M18 118c4-4 10-4 14 0m90-54c3-3 7-3 10 0" stroke="#212529" stroke-opacity="0.055" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M18 24h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H26l-6 5v-5h-2a4 4 0 0 1-4-4V28a4 4 0 0 1 4-4Z" stroke="#19191a" stroke-opacity="0.06" stroke-width="1.4"/>
+    <path d="M96 20h14l2 14H94l2-14Zm3 0a4 4 0 0 1 8 0" stroke="#545659" stroke-opacity="0.08" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 88l8-8 9 9-8 8-9-9Z" stroke="#19191a" stroke-opacity="0.055" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="35" cy="87" r="1.4" fill="#19191a" fill-opacity="0.07"/>
+    <path d="M94 82h20a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-3v5l-6-5H94a4 4 0 0 1-4-4V86a4 4 0 0 1 4-4Z" stroke="#19191a" stroke-opacity="0.06" stroke-width="1.4"/>
+    <path d="M68 54l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7L68 54Z" stroke="#545659" stroke-opacity="0.08" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M18 118c4-4 10-4 14 0m90-54c3-3 7-3 10 0" stroke="#19191a" stroke-opacity="0.055" stroke-width="1.4" stroke-linecap="round"/>
   </svg>`
 );
 
 export const CHAT_DOODLE_BG_STYLE: React.CSSProperties = {
-  backgroundColor: '#E9ECEF',
+  backgroundColor: '#f4f4f5',
   backgroundImage: `url("data:image/svg+xml,${CHAT_DOODLE_SVG}")`,
   backgroundRepeat: 'repeat',
   backgroundSize: '140px 140px',
@@ -82,7 +82,7 @@ export function LiveChatBody({
             <button
               type="button"
               onClick={() => setShowCallbackForm((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#ADB5BD] bg-surface px-2 py-0.5 font-semibold text-ink-primary hover:bg-background"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#989a9e] bg-surface px-2 py-0.5 font-semibold text-ink-primary hover:bg-input"
             >
               <PhoneCall className="h-3 w-3" aria-hidden="true" />
               {showCallbackForm ? t.chat.hide : t.chat.callback}

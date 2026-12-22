@@ -121,7 +121,7 @@ export function ProductCard({
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
         {hasDiscount && (
-          <span className="absolute left-2.5 top-2.5 inline-flex items-center rounded bg-[#212529] px-2 py-0.5 text-[11px] font-extrabold tracking-tight text-[#F8F9FA] shadow-sm">
+          <span className="absolute left-2.5 top-2.5 inline-flex items-center rounded bg-[#19191a] px-2 py-0.5 text-[11px] font-extrabold tracking-tight text-[#fafafa] shadow-sm">
             {discountLabel}
           </span>
         )}
@@ -154,7 +154,7 @@ export function ProductCard({
                   isFree || product.priceType === 'on_request'
                     ? 'text-[11px] sm:text-sm'
                     : 'text-xs sm:text-base'
-                } ${isFree ? 'text-[#343A40]' : 'text-ink-primary'}`}
+                } ${isFree ? 'text-[#404245]' : 'text-ink-primary'}`}
               >
                 {priceDisplay}
               </span>

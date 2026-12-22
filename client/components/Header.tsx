@@ -129,16 +129,16 @@ export function Header({ categories: _categories }: { categories: CategoryItem[]
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
             aria-expanded={mobileMenuOpen}
-            className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded border border-border bg-background text-ink-primary transition-colors hover:border-brand-primary sm:min-h-[38px] sm:min-w-[38px] lg:hidden"
+            className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded border border-border bg-input text-ink-primary transition-colors hover:border-brand-primary sm:min-h-[38px] sm:min-w-[38px] lg:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
           <Link href="/" className="group flex items-center">
             <img
-              src="/images/deyney-logo.png"
+              src="/images/deyney-logo.webp"
               alt="DeyNey — Buy. Sell. Share. Care."
-              className="h-9 w-auto object-contain sm:h-12"
+              className="h-11 w-auto object-contain sm:h-14"
             />
           </Link>
         </div>
@@ -215,7 +215,7 @@ export function Header({ categories: _categories }: { categories: CategoryItem[]
                   className="flex h-full w-72 max-w-[82vw] flex-col border-r border-border bg-surface p-4 shadow-2xl"
                 >
                   <div className="flex items-center justify-between border-b border-border pb-3">
-                    <img src="/images/deyney-logo.png" alt="DeyNey" className="h-8 w-auto object-contain" />
+                    <img src="/images/deyney-logo.webp" alt="DeyNey" className="h-8 w-auto object-contain" />
                     <button
                       type="button"
                       onClick={() => setMobileMenuOpen(false)}

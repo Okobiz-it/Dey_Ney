@@ -99,7 +99,7 @@ export function CatalogAttributeFilters(props: {
                     placeholder={t.catalog.minPlaceholder}
                     value={minPrice}
                     onChange={(e) => setMinPrice(e.target.value)}
-                    className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
+                    className="min-h-[36px] w-full rounded border border-border bg-input px-2.5 text-xs focus:border-brand-primary focus:outline-none"
                   />
                   <span className="text-xs text-ink-secondary">-</span>
                   <input
@@ -109,7 +109,7 @@ export function CatalogAttributeFilters(props: {
                     placeholder={t.catalog.maxPlaceholder}
                     value={maxPrice}
                     onChange={(e) => setMaxPrice(e.target.value)}
-                    className="min-h-[36px] w-full rounded border border-border bg-background px-2.5 text-xs focus:border-brand-primary focus:outline-none"
+                    className="min-h-[36px] w-full rounded border border-border bg-input px-2.5 text-xs focus:border-brand-primary focus:outline-none"
                   />
                 </div>
 
