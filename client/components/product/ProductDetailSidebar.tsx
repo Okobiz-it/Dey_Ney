@@ -19,7 +19,6 @@ import { useLanguage } from '@/lib/i18n';
 import { trackEvent } from '@/lib/tracker';
 import { CategoryItem, ProductItem, VendorSummary } from '@/types/marketplace';
 import { InquiryForm } from '../InquiryForm';
-import { ReportSellerCard } from '../ReportSellerForm';
 
 interface ProductDetailSidebarProps {
   product: ProductItem;
@@ -164,8 +163,8 @@ export function ProductDetailSidebar({
               />
               <span>
                 {lang === 'bn'
-                  ? 'আমি বুঝেছি যে দেইনেই সরাসরি বিক্রেতার সাথে লেনদেনে জড়িত নয়। আমি নিজ দায়িত্বে যোগাযোগের তথ্য দেখতে ও কথা বলতে সম্মত।'
-                  : 'I understand that DeyNey is not involved in direct transactions with sellers. I choose to view contact details and deal at my own discretion.'}
+                  ? 'আমি বুঝেছি যে ক্রেতা ও বিক্রেতার মধ্যকার সরাসরি লেনদেনে DeyNey কোনোভাবে জড়িত নয়। বিক্রেতার যোগাযোগের তথ্য দেখা এবং তাঁর সঙ্গে যোগাযোগ করার সিদ্ধান্ত আমি নিজ দায়িত্বে নিচ্ছি।'
+                  : 'I understand that DeyNey is not involved in direct transactions between buyers and sellers. I choose to view the seller’s contact information and communicate with them at my own discretion and responsibility.'}
               </span>
             </label>
           )}
@@ -245,7 +244,7 @@ export function ProductDetailSidebar({
                   metadata: { channel: 'whatsapp_chat_seller' },
                 });
               }}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#989a9e] bg-surface-warm text-xs font-bold text-ink-primary transition-colors hover:border-[#19191a] hover:bg-[#19191a] hover:text-[#fafafa]"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-[#19191a] text-xs font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-[#282829]"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               {t.detail.chatSeller}
@@ -303,7 +302,7 @@ export function ProductDetailSidebar({
         </div>
       )}
 
-      {isOfficialProduct ? (
+      {isOfficialProduct && (
         <section
           id="inquiry-section"
           className="rounded-lg border border-border bg-surface p-5 shadow-sm"
@@ -313,12 +312,6 @@ export function ProductDetailSidebar({
           </h2>
           <InquiryForm productId={product._id} productTitle={product.title} />
         </section>
-      ) : (
-        <ReportSellerCard
-          productId={product._id}
-          productTitle={product.title}
-          sellerName={sellerName}
-        />
       )}
     </aside>
   );

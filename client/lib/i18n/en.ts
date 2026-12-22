@@ -157,14 +157,6 @@ export const en = {
       chatAdmin: 'Chat with DeyNey',
       orderNow: 'Order Now',
       chatSeller: 'Chat with seller',
-      reportSellerTitle: 'Report Seller',
-      reportSellerSub:
-        'See fraud, misleading details, or suspicious activity? Report this seller to DeyNey Admin.',
-      reportSellerBtn: 'Report Seller',
-      submitReportBtn: 'Submit Report to Admin',
-      reportSubmittedTitle: 'Report Sent to Admin',
-      reportSubmittedBody:
-        'Thank you. Your report along with the seller details has been forwarded to DeyNey Admin for review.',
       safetyTips: 'Safety tips',
       tip1: 'Never send advance money—even for courier or delivery charges',
       tip2: 'Meet the seller in person at a busy, well-lit public location',
