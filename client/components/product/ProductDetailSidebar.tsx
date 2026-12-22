@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import {
+  Check,
   Mail,
   MapPin,
   MessageCircle,
@@ -9,8 +11,10 @@ import {
   Phone,
   ShieldAlert,
   ShoppingBag,
+  ShoppingCart,
 } from 'lucide-react';
 import { formatBdtPrice } from '@/lib/api';
+import { useCart } from '@/lib/cartStore';
 import { useLanguage } from '@/lib/i18n';
 import { trackEvent } from '@/lib/tracker';
 import { CategoryItem, ProductItem, VendorSummary } from '@/types/marketplace';
@@ -58,6 +62,38 @@ export function ProductDetailSidebar({
   openChatForProduct,
 }: ProductDetailSidebarProps) {
   const { lang, t } = useLanguage();
+  const { addItem, hasItem } = useCart();
+  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+
+  const canOrderOnline =
+    isOfficialProduct &&
+    product.priceType !== 'on_request' &&
+    product.availability !== 'out_of_stock' &&
+    product.availability !== 'discontinued' &&
+    product.deliveryAvailable !== false;
+  const inCart = hasItem(product._id);
+
+  const handleAddToCart = () => {
+    addItem({
+      productId: product._id,
+      slug: product.slug,
+      title: product.title,
+      titleBn: product.titleBn,
+      imageUrl: product.images?.[0]?.url,
+      price: discountInfo.finalPrice,
+      originalPrice: discountInfo.originalPrice,
+      hasDiscount,
+      priceType: product.priceType || 'fixed',
+      listingType: product.listingType || 'sell',
+      isOfficial: isOfficialProduct,
+      sellerName,
+      locationDistrict: product.locationDistrict,
+      canOrderOnline,
+    });
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1800);
+  };
 
   return (
     <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
@@ -118,9 +154,26 @@ export function ProductDetailSidebar({
         </div>
 
         <div className="space-y-2.5 border-t border-border pt-4">
+          {!isOfficialProduct && (sellerPhone || sellerEmail) && !showContact && (
+            <label className="flex cursor-pointer items-start gap-2 rounded-md border border-[#989a9e]/70 bg-input p-2.5 text-[11px] leading-snug text-ink-secondary">
+              <input
+                type="checkbox"
+                checked={disclaimerAccepted}
+                onChange={(e) => setDisclaimerAccepted(e.target.checked)}
+                className="mt-0.5 shrink-0 accent-[#19191a]"
+              />
+              <span>
+                {lang === 'bn'
+                  ? 'আমি বুঝেছি যে দেইনেই সরাসরি বিক্রেতার সাথে লেনদেনে জড়িত নয়। আমি নিজ দায়িত্বে যোগাযোগের তথ্য দেখতে ও কথা বলতে সম্মত।'
+                  : 'I understand that DeyNey is not involved in direct transactions with sellers. I choose to view contact details and deal at my own discretion.'}
+              </span>
+            </label>
+          )}
+
           {(sellerPhone || sellerEmail) && (
             <button
               type="button"
+              disabled={!isOfficialProduct && !showContact && !disclaimerAccepted}
               onClick={() => {
                 const next = !showContact;
                 setShowContact(next);
@@ -133,7 +186,7 @@ export function ProductDetailSidebar({
                   });
                 }
               }}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Phone className="h-4 w-4" aria-hidden="true" />
               {showContact ? t.detail.hideContact : t.detail.showContact}
@@ -199,19 +252,38 @@ export function ProductDetailSidebar({
             </a>
           )}
 
-          {isOfficialProduct &&
-            product.priceType !== 'on_request' &&
-            product.availability !== 'out_of_stock' &&
-            product.availability !== 'discontinued' &&
-            product.deliveryAvailable !== false && (
-              <Link
-                href={`/checkout?product=${encodeURIComponent(product.slug)}`}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary"
-              >
-                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                {t.detail.orderNow}
-              </Link>
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#989a9e] bg-input text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
+          >
+            {justAdded ? (
+              <Check className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+            ) : (
+              <ShoppingCart className="h-4 w-4 text-brand-primary" aria-hidden="true" />
             )}
+            {justAdded
+              ? lang === 'bn'
+                ? 'কার্টে যোগ হয়েছে'
+                : 'Added to Cart'
+              : inCart
+              ? lang === 'bn'
+                ? 'কার্টে আরও যোগ করুন'
+                : 'Add Another to Cart'
+              : lang === 'bn'
+              ? 'কার্টে যোগ করুন'
+              : 'Add to Cart'}
+          </button>
+
+          {canOrderOnline && (
+            <Link
+              href={`/checkout?product=${encodeURIComponent(product.slug)}`}
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary"
+            >
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              {t.detail.orderNow}
+            </Link>
+          )}
         </div>
       </div>
 

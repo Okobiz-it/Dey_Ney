@@ -84,15 +84,29 @@ export function AdminRealtimeNotifier() {
       return;
     }
     try {
-      const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      const registration = await navigator.serviceWorker.ready;
+      const keyRes = await portalFetch<{ publicKey: string }>('/notifications/push/vapid-key');
+      const publicKey = keyRes.data?.publicKey;
+      if (!publicKey) return;
+      const targetKey = urlBase64ToUint8Array(publicKey);
+
       let subscription = await registration.pushManager.getSubscription();
+      if (subscription?.options?.applicationServerKey) {
+        const existingKey = new Uint8Array(subscription.options.applicationServerKey);
+        const matches =
+          existingKey.length === targetKey.length &&
+          existingKey.every((byte, idx) => byte === targetKey[idx]);
+        if (!matches) {
+          await subscription.unsubscribe().catch(() => undefined);
+          subscription = null;
+        }
+      }
+
       if (!subscription) {
-        const keyRes = await portalFetch<{ publicKey: string }>('/notifications/push/vapid-key');
-        const publicKey = keyRes.data?.publicKey;
-        if (!publicKey) return;
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey) as unknown as BufferSource,
+          applicationServerKey: targetKey as unknown as BufferSource,
         });
       }
       const subJson = subscription.toJSON();
@@ -113,16 +127,35 @@ export function AdminRealtimeNotifier() {
     }
   }, []);
 
-  // Check browser Notification permission on every reload; show small top-right prompt if not granted
+  // Check browser Notification permission live; hide prompt immediately when granted
   useEffect(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       setPermState('unsupported');
       return;
     }
-    setPermState(Notification.permission);
-    if (Notification.permission === 'granted') {
-      void registerWebPush();
+    const syncPermission = () => {
+      setPermState(Notification.permission);
+      if (Notification.permission === 'granted') {
+        setPromptDismissed(true);
+        void registerWebPush();
+      }
+    };
+    syncPermission();
+
+    let statusObj: PermissionStatus | null = null;
+    if (navigator.permissions?.query) {
+      void navigator.permissions
+        .query({ name: 'notifications' as PermissionName })
+        .then((status) => {
+          statusObj = status;
+          status.onchange = syncPermission;
+        })
+        .catch(() => undefined);
     }
+
+    return () => {
+      if (statusObj) statusObj.onchange = null;
+    };
   }, [registerWebPush]);
 
   const handleEnableNotifications = async () => {

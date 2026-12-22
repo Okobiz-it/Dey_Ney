@@ -24,7 +24,7 @@ const lastChatPushSentAt = new Map<string, number>();
 export function shouldSendChatWebPush(conversationId: string): boolean {
   const now = Date.now();
   const prev = lastChatPushSentAt.get(conversationId) || 0;
-  if (now - prev < 30_000) return false;
+  if (now - prev < 5_000) return false;
   lastChatPushSentAt.set(conversationId, now);
   if (lastChatPushSentAt.size > 500) {
     for (const [k, ts] of lastChatPushSentAt) {

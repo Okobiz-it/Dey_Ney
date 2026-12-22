@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { ProductItem } from '@/types/marketplace';
 import { AppLang, LanguageProvider } from '@/lib/i18n';
+import { CartProvider } from '@/lib/cartStore';
 
 interface MarketplaceUiContextValue {
   activeChatProduct: ProductItem | null;
@@ -70,6 +71,7 @@ export function Providers({
     <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
         <LanguageProvider initialLang={initialLang}>
+          <CartProvider>
           <MarketplaceUiContext.Provider
             value={{
               activeChatProduct,
@@ -86,6 +88,7 @@ export function Providers({
           >
             {children}
           </MarketplaceUiContext.Provider>
+          </CartProvider>
         </LanguageProvider>
       </QueryClientProvider>
     </MotionConfig>

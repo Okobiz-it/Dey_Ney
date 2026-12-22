@@ -70,7 +70,7 @@ export function LiveChatBody({
   endRef,
   onRetryMessage,
 }: LiveChatBodyProps) {
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
 
   return (
     <>
@@ -158,11 +158,6 @@ export function LiveChatBody({
                         : 'border border-border bg-surface text-ink-primary'
                     }`}
                   >
-                    {isAutoReply && (
-                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-ink-secondary">
-                        {lang === 'bn' ? 'স্বয়ংক্রিয় উত্তর' : 'Auto-reply'}
-                      </p>
-                    )}
                     <p className="whitespace-pre-wrap break-words">{m.body}</p>
                   </div>
                   <div className="mt-1 flex items-center gap-1 text-[10px] text-ink-secondary">

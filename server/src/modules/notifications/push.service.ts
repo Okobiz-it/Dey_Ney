@@ -25,10 +25,11 @@ async function ensureVapidKeys(): Promise<{ publicKey: string; privateKey: strin
 
   keysInitPromise = (async () => {
     const webpush = await getWebPush();
+    const vapidSubject = process.env.VAPID_SUBJECT?.trim() || 'mailto:support@deyney.com';
     const envPub = process.env.VAPID_PUBLIC_KEY?.trim();
     const envPriv = process.env.VAPID_PRIVATE_KEY?.trim();
     if (envPub && envPriv) {
-      webpush.setVapidDetails('mailto:support@deyney.local', envPub, envPriv);
+      webpush.setVapidDetails(vapidSubject, envPub, envPriv);
       cachedKeys = { publicKey: envPub, privateKey: envPriv };
       return cachedKeys;
     }
@@ -53,7 +54,7 @@ async function ensureVapidKeys(): Promise<{ publicKey: string; privateKey: strin
         .exec();
     }
 
-    webpush.setVapidDetails('mailto:support@deyney.local', doc!.publicKey, doc!.privateKey);
+    webpush.setVapidDetails(vapidSubject, doc!.publicKey, doc!.privateKey);
     cachedKeys = { publicKey: doc!.publicKey, privateKey: doc!.privateKey };
     return cachedKeys;
   })().finally(() => {
@@ -112,10 +113,10 @@ export async function sendAdminWebPush(payload: {
           );
         } catch (err: unknown) {
           const statusCode = (err as { statusCode?: number })?.statusCode;
-          if (statusCode === 404 || statusCode === 410) {
+          if (statusCode === 404 || statusCode === 410 || statusCode === 403) {
             await PushSubscriptionModel.deleteOne({ _id: sub._id }).catch(() => undefined);
           } else {
-            logger.warn({ err, endpoint: sub.endpoint }, 'Failed to deliver Web Push notification');
+            logger.warn({ err, statusCode, endpoint: sub.endpoint }, 'Failed to deliver Web Push notification');
           }
         }
       })

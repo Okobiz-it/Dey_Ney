@@ -5,7 +5,8 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, Tag, X } from 'lucide-react';
+import { Menu, ShoppingCart, Tag, X } from 'lucide-react';
+import { useCart } from '@/lib/cartStore';
 import { CategoryItem } from '@/types/marketplace';
 import { useLanguage } from '@/lib/i18n';
 import { MOTION_EASE } from './MotionPrimitives';
@@ -88,6 +89,7 @@ function NavLinksList({
 
 export function Header({ categories: _categories }: { categories: CategoryItem[] }) {
   const { lang, setLang, t } = useLanguage();
+  const { totalCount, hydrated: cartHydrated } = useCart();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -187,6 +189,20 @@ export function Header({ categories: _categories }: { categories: CategoryItem[]
           >
             <Tag className="h-3.5 w-3.5" aria-hidden="true" />
             {t.nav.sellProductsBtn}
+          </Link>
+
+          <Link
+            href="/cart"
+            aria-label={lang === 'bn' ? 'কার্ট' : 'Cart'}
+            className="relative inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded border border-border bg-input px-2.5 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm sm:min-h-[38px] sm:px-3"
+          >
+            <ShoppingCart className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+            <span className="hidden sm:inline">{lang === 'bn' ? 'কার্ট' : 'Cart'}</span>
+            {cartHydrated && totalCount > 0 && (
+              <span className="inline-flex min-w-[18px] items-center justify-center rounded bg-brand-primary px-1 py-0.5 text-[10px] font-extrabold leading-none text-white tabular-nums">
+                {totalCount > 99 ? '99+' : lang === 'bn' ? new Intl.NumberFormat('bn-BD').format(totalCount) : totalCount}
+              </span>
+            )}
           </Link>
         </div>
       </div>
