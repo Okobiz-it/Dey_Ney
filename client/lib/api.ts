@@ -175,7 +175,16 @@ export async function apiFetch<T>(
   }));
 
   if (!res.ok || json.success === false) {
-    throw new Error(json.message || `Request failed (${res.status})`);
+    let detailMessage = '';
+    if (json.details && typeof json.details === 'object') {
+      const messages = Object.values(json.details as Record<string, unknown>)
+        .flatMap((v) => (Array.isArray(v) ? v : [v]))
+        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+      if (messages.length > 0) {
+        detailMessage = messages.join(' ');
+      }
+    }
+    throw new Error(detailMessage || json.message || `Request failed (${res.status})`);
   }
 
   return json as ApiEnvelope<T>;

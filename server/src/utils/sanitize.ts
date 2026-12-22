@@ -56,6 +56,10 @@ export function normalizeSearchQuery(raw: string): string {
     .trim();
 }
 
+function toAsciiDigits(input: string): string {
+  return input.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
+}
+
 /**
  * Validates Bangladeshi mobile phone numbers:
  * Accepts 01XXXXXXXXX or +8801XXXXXXXXX or 8801XXXXXXXXX (operators 013..019).
@@ -63,7 +67,7 @@ export function normalizeSearchQuery(raw: string): string {
 export const BD_PHONE_REGEX = /^(?:\+?88)?01[3-9]\d{8}$/;
 
 export function normalizeBdPhone(phone: string): string {
-  const digits = phone.replace(/[\s\-()]/g, '');
+  const digits = toAsciiDigits(phone).replace(/[\s\-()]/g, '');
   if (digits.startsWith('+880')) return digits;
   if (digits.startsWith('880')) return `+${digits}`;
   if (digits.startsWith('01')) return `+88${digits}`;
@@ -71,7 +75,7 @@ export function normalizeBdPhone(phone: string): string {
 }
 
 export function isValidBdPhone(phone: string): boolean {
-  const compact = phone.replace(/[\s\-()]/g, '');
+  const compact = toAsciiDigits(phone).replace(/[\s\-()]/g, '');
   return BD_PHONE_REGEX.test(compact);
 }
 

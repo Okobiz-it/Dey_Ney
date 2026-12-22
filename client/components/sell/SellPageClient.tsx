@@ -3,9 +3,9 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, AlertTriangle, Check, CheckCircle2, Copy, KeyRound, Tag } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Check, CheckCircle2, Copy, KeyRound, Tag, X } from 'lucide-react';
 import { apiFetch, BD_DIVISIONS } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
@@ -80,10 +80,32 @@ function PublicSellContent() {
   const [submittedProductCode, setSubmittedProductCode] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [deviceUploadCount, setDeviceUploadCount] = useState(0);
+  const [showExpiryPopup, setShowExpiryPopup] = useState(false);
 
   useEffect(() => {
     setDeviceUploadCount(readRecentDeviceUploads().length);
   }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const hidden = document.cookie
+      .split(';')
+      .some((c) => c.trim().startsWith('dn_hide_auto_unlist_notice=1'));
+    if (hidden) return;
+
+    setShowExpiryPopup(true);
+    const timer = window.setTimeout(() => {
+      setShowExpiryPopup(false);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const dismissExpiryForever = () => {
+    if (typeof document !== 'undefined') {
+      document.cookie = 'dn_hide_auto_unlist_notice=1; max-age=31536000; path=/; SameSite=Lax';
+    }
+    setShowExpiryPopup(false);
+  };
 
   const deviceLimitReached = deviceUploadCount >= MAX_DEVICE_UPLOADS;
   const [draggedImgIdx, setDraggedImgIdx] = useState<number | null>(null);
@@ -298,7 +320,7 @@ function PublicSellContent() {
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded bg-brand-primary px-5 text-xs font-bold text-white hover:bg-brand-secondary"
             >
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              {lang === 'bn' ? 'পণ্য পরিচালনা করুন' : 'Manage Products'}
+              {lang === 'bn' ? 'পণ্য পরিচালনা' : 'Manage Product'}
             </Link>
           )}
           <Link
@@ -344,35 +366,64 @@ function PublicSellContent() {
       transition={{ duration: 0.4, ease: MOTION_EASE }}
       className="w-full space-y-5"
     >
-      {/* Header + 2-Month Auto-Unlist Warning */}
-      <div className="grid gap-3.5 sm:gap-4 lg:grid-cols-12">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-surface p-4 shadow-sm sm:p-5 lg:col-span-7">
-          <div className="min-w-0">
-            <h1 className="flex items-center gap-2 text-lg font-bold text-ink-primary sm:text-2xl">
-              <Tag className="h-5 w-5 text-brand-primary sm:h-6 sm:w-6" aria-hidden="true" />
-              {t.sell.heading}
-            </h1>
-            <p className="mt-1 text-xs text-ink-secondary sm:text-sm">{t.sell.subheading}</p>
-          </div>
-          <Link
-            href="/manage-products"
-            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-border bg-input px-3.5 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
+      {/* Top-Right Auto-Unlist Warning Popup (5 seconds, cookie-dismissible) */}
+      <AnimatePresence>
+        {showExpiryPopup && (
+          <motion.div
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, x: 24, y: -8 }}
+            animate={{ opacity: 1, x: 0, y: 0 }}
+            exit={{ opacity: 0, x: 24, y: -8 }}
+            transition={{ duration: 0.25, ease: MOTION_EASE }}
+            className="fixed right-4 top-20 z-50 w-[min(360px,calc(100vw-2rem))] rounded-md border border-[#989a9e] bg-surface p-4 text-ink-primary shadow-xl"
           >
-            <KeyRound className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-            {lang === 'bn' ? 'পণ্য পরিচালনা করুন' : 'Manage Products'}
-          </Link>
-        </div>
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#545659]" aria-hidden="true" />
+                <div className="text-xs leading-relaxed">
+                  <p className="font-bold">{t.sell.expiryWarningTitle}</p>
+                  <p className="mt-0.5 text-ink-secondary">{t.sell.expiryWarningBody}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExpiryPopup(false)}
+                aria-label="Close notice"
+                className="shrink-0 rounded p-0.5 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 flex justify-end border-t border-border pt-2">
+              <button
+                type="button"
+                onClick={dismissExpiryForever}
+                className="text-[11px] font-bold text-ink-secondary underline underline-offset-2 transition-colors hover:text-ink-primary"
+              >
+                {lang === 'bn' ? 'আর দেখাবেন না' : "Don't show again"}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-        <div
-          role="note"
-          className="flex items-start gap-2.5 rounded border border-[#989a9e] bg-surface-warm p-4 text-ink-primary shadow-sm sm:gap-3 sm:p-5 lg:col-span-5"
-        >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#545659]" aria-hidden="true" />
-          <div className="text-xs leading-relaxed">
-            <p className="font-bold">{t.sell.expiryWarningTitle}</p>
-            <p className="mt-0.5 text-ink-secondary">{t.sell.expiryWarningBody}</p>
-          </div>
+      {/* Full-Width Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-surface p-4 shadow-sm sm:p-5">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-lg font-bold text-ink-primary sm:text-2xl">
+            <Tag className="h-5 w-5 text-brand-primary sm:h-6 sm:w-6" aria-hidden="true" />
+            {t.sell.heading}
+          </h1>
+          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">{t.sell.subheading}</p>
         </div>
+        <Link
+          href="/manage-products"
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-border bg-input px-3.5 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
+        >
+          <KeyRound className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+          {lang === 'bn' ? 'পণ্য পরিচালনা' : 'Manage Product'}
+        </Link>
       </div>
 
       {deviceLimitReached && (
@@ -390,9 +441,22 @@ function PublicSellContent() {
       )}
 
       {errorMsg && (
-        <div role="alert" className="flex items-center gap-2 rounded border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{errorMsg}</span>
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-800"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{errorMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            aria-label="Close error"
+            className="shrink-0 rounded p-0.5 text-rose-700 hover:bg-rose-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 

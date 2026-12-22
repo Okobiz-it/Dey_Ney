@@ -168,7 +168,7 @@ function ManageProductsContent() {
         <div>
           <h1 className="flex items-center gap-2 text-lg font-bold text-ink-primary sm:text-2xl">
             <KeyRound className="h-5 w-5 text-brand-primary sm:h-6 sm:w-6" aria-hidden="true" />
-            {lang === 'bn' ? 'পণ্য পরিচালনা করুন' : 'Manage Products'}
+            {lang === 'bn' ? 'পণ্য পরিচালনা' : 'Manage Product'}
           </h1>
           <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
             {lang === 'bn'
@@ -181,7 +181,7 @@ function ManageProductsContent() {
           className="inline-flex min-h-[38px] items-center gap-1.5 rounded bg-brand-primary px-4 text-xs font-bold text-white hover:bg-brand-secondary"
         >
           <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-          {lang === 'bn' ? 'নতুন পণ্য পোস্ট করুন' : 'Post New Listing'}
+          {lang === 'bn' ? 'নতুন পণ্য বিক্রি করুন' : 'Sell New Product'}
         </Link>
       </div>
 
@@ -228,61 +228,90 @@ function ManageProductsContent() {
 
       {/* Unlock Form */}
       {!product ? (
-        <form
-          onSubmit={handleUnlock}
-          className="mx-auto max-w-md space-y-4 rounded border border-border bg-surface p-5 shadow-sm sm:p-6"
-        >
-          <div>
-            <label htmlFor="manage-product-id" className="block text-xs font-semibold text-ink-primary">
-              {lang === 'bn' ? 'প্রোডাক্ট আইডি *' : 'Product ID *'}
-            </label>
-            <input
-              id="manage-product-id"
-              type="text"
-              required
-              autoComplete="off"
-              placeholder="DN-XXXXXX"
-              value={productCode}
-              onChange={(e) => setProductCode(e.target.value.toUpperCase())}
-              className="mt-1 min-h-[42px] w-full rounded border border-border bg-input px-3 font-mono text-sm font-bold tracking-wider text-ink-primary placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
-            />
+        <div className="grid gap-5 rounded border border-border bg-surface p-5 shadow-sm sm:p-8 lg:grid-cols-12 lg:items-center">
+          <div className="space-y-3 lg:col-span-6">
+            <h2 className="text-base font-bold text-ink-primary sm:text-xl">
+              {lang === 'bn'
+                ? 'আপনার জমা দেওয়া পণ্য সহজেই পরিচালনা করুন'
+                : 'Control your submitted listing anytime'}
+            </h2>
+            <p className="text-xs leading-relaxed text-ink-secondary sm:text-sm">
+              {lang === 'bn'
+                ? 'পণ্য পোস্ট করার সময় পাওয়া প্রোডাক্ট আইডি (যেমন: DN-XXXXXX) এবং আপনার দেওয়া পাসওয়ার্ড ব্যবহার করে পণ্যের বর্তমান অবস্থা দেখুন, তথ্য সম্পাদনা করুন, আনলিস্ট করুন বা স্থায়ীভাবে মুছে ফেলুন।'
+                : 'Use the Product ID generated when you submitted your item (e.g. DN-XXXXXX) together with the password you created to view live status, edit details, unlist immediately, or permanently delete your listing.'}
+            </p>
+            <ul className="space-y-1.5 pt-1 text-xs text-ink-secondary">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+                {lang === 'bn' ? 'আনলিস্ট ও মুছে ফেলতে অ্যাডমিন অনুমোদনের প্রয়োজন নেই' : 'Instant unlist & delete — no admin approval required'}
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+                {lang === 'bn' ? 'সম্পাদনা করলে পুনরায় অ্যাডমিন অনুমোদনের জন্য পাঠানো হবে' : 'Edits are automatically re-sent to admin for approval'}
+              </li>
+            </ul>
           </div>
 
-          <div>
-            <label htmlFor="manage-password" className="block text-xs font-semibold text-ink-primary">
-              {lang === 'bn' ? 'পণ্য পাসওয়ার্ড *' : 'Product Password *'}
-            </label>
-            <div className="relative mt-1">
-              <input
-                id="manage-password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete="current-password"
-                placeholder={lang === 'bn' ? 'আপনার পাসওয়ার্ড লিখুন' : 'Enter your product password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="min-h-[42px] w-full rounded border border-border bg-input pl-3 pr-10 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((p) => !p)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-ink-secondary hover:text-ink-primary"
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-brand-primary px-5 text-sm font-bold text-white hover:bg-brand-secondary disabled:opacity-50"
+          <form
+            onSubmit={handleUnlock}
+            autoComplete="off"
+            className="space-y-4 rounded border border-border bg-surface-warm/60 p-5 sm:p-6 lg:col-span-6"
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
-            {lang === 'bn' ? 'পণ্য দেখুন' : 'Access Listing'}
-          </button>
-        </form>
+            <div>
+              <label htmlFor="manage-product-id" className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'প্রোডাক্ট আইডি *' : 'Product ID *'}
+              </label>
+              <input
+                id="manage-product-id"
+                name="dn_product_code"
+                type="text"
+                required
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="DN-XXXXXX"
+                value={productCode}
+                onChange={(e) => setProductCode(e.target.value.toUpperCase())}
+                className="mt-1 min-h-[42px] w-full rounded border border-border bg-input px-3 font-mono text-sm font-bold tracking-wider text-ink-primary placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="manage-password" className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'পণ্য পাসওয়ার্ড *' : 'Product Password *'}
+              </label>
+              <div className="relative mt-1">
+                <input
+                  id="manage-password"
+                  name="dn_manage_password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="new-password"
+                  placeholder={lang === 'bn' ? 'আপনার পাসওয়ার্ড লিখুন' : 'Enter your product password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="min-h-[42px] w-full rounded border border-border bg-input pl-3 pr-10 text-sm text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((p) => !p)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-ink-secondary hover:text-ink-primary"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-brand-primary px-5 text-sm font-bold text-white hover:bg-brand-secondary disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+              {lang === 'bn' ? 'পণ্য দেখুন' : 'Manage Product'}
+            </button>
+          </form>
+        </div>
       ) : (
         <div className="space-y-4">
           {/* Product Summary Card */}
