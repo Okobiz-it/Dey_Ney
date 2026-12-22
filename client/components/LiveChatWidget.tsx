@@ -14,6 +14,7 @@ import {
   saveLocalMessages,
 } from '@/lib/chatDb';
 import { useMarketplaceUi } from './Providers';
+import { useLanguage } from '@/lib/i18n';
 import { LiveChatBody } from './chat/LiveChatBody';
 import {
   LiveChatComposer,
@@ -23,6 +24,7 @@ import {
 
 export function LiveChatWidget() {
   const { isChatOpen, closeChat, activeChatProduct } = useMarketplaceUi();
+  const { lang } = useLanguage();
   const socketRef = useRef<Socket | null>(null);
   const selectedConvIdRef = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -353,6 +355,7 @@ export function LiveChatWidget() {
           body,
           productId: activeChatProduct?._id,
           productTitle: activeChatProduct?.title,
+          lang,
         },
         async (ack: { ok: boolean; message?: LocalChatMessage }) => {
           setMessages((prev) => {
@@ -378,13 +381,28 @@ export function LiveChatWidget() {
             body,
             productId: activeChatProduct?._id,
             productTitle: activeChatProduct?.title,
+            lang,
           }),
         });
         const confirmed: LocalChatMessage = { ...res.data, deliveryState: 'sent' };
-        await saveLocalMessages(selectedConvId, [confirmed]);
-        setMessages((prev) =>
-          prev.map((m) => (m.clientMessageId === clientMessageId ? confirmed : m))
+        const autoReplyRaw = (res.meta as { autoReply?: LocalChatMessage } | undefined)?.autoReply;
+        const autoReplyMsg: LocalChatMessage | null = autoReplyRaw
+          ? { ...autoReplyRaw, deliveryState: 'sent' }
+          : null;
+        await saveLocalMessages(
+          selectedConvId,
+          autoReplyMsg ? [confirmed, autoReplyMsg] : [confirmed]
         );
+        setMessages((prev) => {
+          const updated = prev.map((m) => (m.clientMessageId === clientMessageId ? confirmed : m));
+          if (
+            autoReplyMsg &&
+            !updated.some((m) => m.clientMessageId === autoReplyMsg.clientMessageId)
+          ) {
+            return [...updated, autoReplyMsg];
+          }
+          return updated;
+        });
       } catch {
         const failed: LocalChatMessage = { ...optimistic, deliveryState: 'failed' };
         await saveLocalMessages(selectedConvId, [failed]);

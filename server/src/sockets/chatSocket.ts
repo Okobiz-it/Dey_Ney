@@ -14,6 +14,7 @@ import { isAdminRole } from '../middleware/authMiddleware';
 import { activePublicFilter } from '../modules/products/product.routes';
 import { sendAdminWebPush } from '../modules/notifications/push.service';
 import { shouldSendChatWebPush } from '../modules/conversations/conversation.routes';
+import { sendFirstMessageAutoReplyIfNeeded } from '../modules/conversations/autoReply';
 import { logger } from '../utils/logger';
 
 const joinPayloadSchema = z.object({
@@ -26,6 +27,7 @@ const sendMessagePayloadSchema = z.object({
   body: z.string().min(1).max(2500),
   productId: z.string().max(64).optional(),
   productTitle: z.string().max(200).optional(),
+  lang: z.enum(['bn', 'en']).optional(),
 });
 
 interface SocketIdentity {
@@ -383,6 +385,17 @@ export function attachChatSocket(server: http.Server): Server {
         }
 
         ack?.({ ok: true, message: msg });
+
+        if (senderType === 'visitor') {
+          await sendFirstMessageAutoReplyIfNeeded({
+            conv,
+            lang: payload.lang,
+            productId: validProductId,
+            productTitle: cleanProductTitle,
+            expiresAt,
+            io,
+          });
+        }
       } catch (err) {
         logger.error({ err }, 'Socket message:send error');
         ack?.({ ok: false, error: 'Message delivery failed' });

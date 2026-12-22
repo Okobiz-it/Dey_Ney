@@ -171,14 +171,14 @@ export function ProductCard({
           </div>
 
           <div className="flex items-center justify-between gap-1 border-t border-border pt-2 text-[10px] text-ink-secondary sm:gap-2 sm:pt-2.5 sm:text-xs">
-            <span className="inline-flex min-w-0 items-center gap-1 truncate sm:gap-1.5">
+            <span className="flex min-w-0 items-center gap-1.5">
               <img
                 src="/images/seller-store-default.webp"
                 alt=""
                 aria-hidden="true"
-                className="h-4 w-4 shrink-0 rounded object-contain sm:h-5 sm:w-5"
+                className="block h-4 w-4 shrink-0 rounded object-contain sm:h-5 sm:w-5"
               />
-              <span className="truncate font-medium">{sellerDisplayName}</span>
+              <span className="truncate font-medium leading-none pt-[1px]">{sellerDisplayName}</span>
             </span>
             {product.locationDistrict && (
               <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-surface-warm px-1.5 py-0.5 text-[11px] font-medium">

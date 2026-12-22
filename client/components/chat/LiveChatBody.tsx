@@ -5,7 +5,6 @@ import {
   AlertCircle,
   Check,
   CheckCheck,
-  PhoneCall,
   RefreshCw,
 } from 'lucide-react';
 import { LocalChatConversation, LocalChatMessage } from '@/lib/chatDb';
@@ -71,26 +70,10 @@ export function LiveChatBody({
   endRef,
   onRetryMessage,
 }: LiveChatBodyProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
 
   return (
     <>
-      {selectedConvId && !vendorOnline && (
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-warm px-3.5 py-2 text-[11px] text-ink-primary">
-          <span>{t.chat.offlineNotice}</span>
-          {!offlineSent && (
-            <button
-              type="button"
-              onClick={() => setShowCallbackForm((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#989a9e] bg-surface px-2 py-0.5 font-semibold text-ink-primary hover:bg-input"
-            >
-              <PhoneCall className="h-3 w-3" aria-hidden="true" />
-              {showCallbackForm ? t.chat.hide : t.chat.callback}
-            </button>
-          )}
-        </div>
-      )}
-
       {selectedConvId && showCallbackForm && !offlineSent && (
         <form
           onSubmit={submitOfflineFallback}
@@ -160,6 +143,7 @@ export function LiveChatBody({
 
             {messages.map((m) => {
               const isVisitor = m.senderType === 'visitor';
+              const isAutoReply = m.senderType === 'system';
               return (
                 <div
                   key={m.clientMessageId}
@@ -169,9 +153,16 @@ export function LiveChatBody({
                     className={`max-w-[82%] rounded px-3.5 py-2 text-sm shadow-sm ${
                       isVisitor
                         ? 'bg-brand-primary text-white'
+                        : isAutoReply
+                        ? 'border border-[#989a9e]/60 bg-surface-warm text-ink-primary'
                         : 'border border-border bg-surface text-ink-primary'
                     }`}
                   >
+                    {isAutoReply && (
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-ink-secondary">
+                        {lang === 'bn' ? 'স্বয়ংক্রিয় উত্তর' : 'Auto-reply'}
+                      </p>
+                    )}
                     <p className="whitespace-pre-wrap break-words">{m.body}</p>
                   </div>
                   <div className="mt-1 flex items-center gap-1 text-[10px] text-ink-secondary">

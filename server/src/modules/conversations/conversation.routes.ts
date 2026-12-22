@@ -13,6 +13,7 @@ import { sanitizePlainText } from '../../utils/sanitize';
 import { generateOpaqueToken } from '../../utils/crypto';
 import { getIO, isAdminOnline } from '../../sockets/chatSocket';
 import { sendAdminWebPush } from '../notifications/push.service';
+import { sendFirstMessageAutoReplyIfNeeded } from './autoReply';
 import { ingestBehaviorEvents } from '../recommendations/recommendation.service';
 import { activePublicFilter } from '../products/product.routes';
 
@@ -70,6 +71,7 @@ const sendMessageSchema = z.object({
   body: z.string().min(1).max(2500),
   productId: z.string().optional(),
   productTitle: z.string().max(200).optional(),
+  lang: z.enum(['bn', 'en']).optional(),
 });
 
 // Guest: start or resume unified Admin Support conversation (live chat is Admin-only)
@@ -240,7 +242,7 @@ router.post(
   resolveAnonymousVisitor,
   validateBody(sendMessageSchema),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const { clientMessageId, body, productId } = req.body as z.infer<typeof sendMessageSchema>;
+    const { clientMessageId, body, productId, lang } = req.body as z.infer<typeof sendMessageSchema>;
     const convId = String(req.params.id);
     if (!Types.ObjectId.isValid(convId)) {
       throw new AppError(400, 'Invalid conversation ID', 'INVALID_ID');
@@ -328,7 +330,16 @@ router.post(
       }
     }
 
-    return sendSuccess(res, msg, 'Message sent', 201);
+    const autoReply = await sendFirstMessageAutoReplyIfNeeded({
+      conv,
+      lang,
+      productId: validProductId,
+      productTitle: cleanProductTitle,
+      expiresAt,
+      io,
+    });
+
+    return sendSuccess(res, msg, 'Message sent', 201, autoReply ? { autoReply } : undefined);
   })
 );
 

@@ -15,6 +15,7 @@ export interface IConversation extends Document {
   lastMessagePreview?: string;
   unreadByVendor: number;
   unreadByVisitor: number;
+  autoReplySentAt?: Date | null;
   expiresAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -34,6 +35,7 @@ const conversationSchema = new Schema<IConversation>(
     lastMessagePreview: { type: String, maxlength: 200 },
     unreadByVendor: { type: Number, default: 0, min: 0 },
     unreadByVisitor: { type: Number, default: 0, min: 0 },
+    autoReplySentAt: { type: Date, default: null },
     expiresAt: {
       type: Date,
       default: () => new Date(Date.now() + CHAT_TTL_MS),
