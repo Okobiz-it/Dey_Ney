@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowUpRight, MapPin, User } from 'lucide-react';
+import { ArrowUpRight, MapPin } from 'lucide-react';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
 import { ProductItem } from '@/types/marketplace';
 import { formatBdtPrice, getDiscountedPrice, resolveAssetUrl } from '@/lib/api';
@@ -172,9 +172,12 @@ export function ProductCard({
 
           <div className="flex items-center justify-between gap-1 border-t border-border pt-2 text-[10px] text-ink-secondary sm:gap-2 sm:pt-2.5 sm:text-xs">
             <span className="inline-flex min-w-0 items-center gap-1 truncate sm:gap-1.5">
-              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-surface-warm text-brand-primary sm:h-5 sm:w-5">
-                <User className="h-2.5 w-2.5 sm:h-3 sm:w-3" aria-hidden="true" />
-              </span>
+              <img
+                src="/images/seller-store-default.webp"
+                alt=""
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 rounded object-contain sm:h-5 sm:w-5"
+              />
               <span className="truncate font-medium">{sellerDisplayName}</span>
             </span>
             {product.locationDistrict && (

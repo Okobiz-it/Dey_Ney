@@ -175,8 +175,41 @@ export async function getSimilarProducts(productId: string, limit = 6) {
     return { ...cand, similarityScore: Number(total.toFixed(4)) };
   });
 
-  scored.sort((a, b) => b.similarityScore - a.similarityScore);
-  return applyVendorDiversity(scored, limit, 2);
+  const targetVendorId = target.vendorId ? String(target.vendorId) : null;
+  const targetSellerMobile = target.sellerInfo?.mobile ? String(target.sellerInfo.mobile).trim() : null;
+  const targetIsAdmin = target.ownershipType === 'admin';
+
+  const isSameStore = (cand: any): boolean => {
+    if (targetVendorId) {
+      const candVendorId = cand.vendorId ? String(cand.vendorId?._id || cand.vendorId) : null;
+      return Boolean(candVendorId && candVendorId === targetVendorId);
+    }
+    if (targetIsAdmin) {
+      return cand.ownershipType === 'admin';
+    }
+    if (targetSellerMobile) {
+      const candMobile = cand.sellerInfo?.mobile ? String(cand.sellerInfo.mobile).trim() : null;
+      return Boolean(candMobile && candMobile === targetSellerMobile);
+    }
+    return false;
+  };
+
+  const sameStoreScored: typeof scored = [];
+  const otherStoreScored: typeof scored = [];
+  for (const item of scored) {
+    if (isSameStore(item)) sameStoreScored.push(item);
+    else otherStoreScored.push(item);
+  }
+
+  sameStoreScored.sort((a, b) => b.similarityScore - a.similarityScore);
+  otherStoreScored.sort((a, b) => b.similarityScore - a.similarityScore);
+
+  const primary = sameStoreScored.slice(0, limit);
+  const remaining = limit - primary.length;
+  if (remaining <= 0) return primary;
+
+  const fallback = applyVendorDiversity(otherStoreScored, remaining, 2);
+  return [...primary, ...fallback];
 }
 
 export async function getTrendingProducts(limit = 10) {
