@@ -115,7 +115,7 @@ export function Header({ categories: _categories }: { categories: CategoryItem[]
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-surface/95 shadow-sm backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border bg-surface shadow-sm">
       <a
         href="#main-content"
         className="visually-hidden fixed left-3 top-3 z-50 rounded bg-brand-primary px-3.5 py-2 text-sm font-semibold text-white shadow-lg"
