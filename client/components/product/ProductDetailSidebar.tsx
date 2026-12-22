@@ -153,7 +153,7 @@ export function ProductDetailSidebar({
         </div>
 
         <div className="space-y-2.5 border-t border-border pt-4">
-          {!isOfficialProduct && (sellerPhone || sellerEmail) && !showContact && (
+          {!isOfficialProduct && (sellerPhone || sellerEmail || whatsappHref) && (
             <label className="flex cursor-pointer items-start gap-2 rounded-md border border-[#989a9e]/70 bg-input p-2.5 text-[11px] leading-snug text-ink-secondary">
               <input
                 type="checkbox"
@@ -231,6 +231,15 @@ export function ProductDetailSidebar({
               <MessageSquare className="h-4 w-4 text-brand-primary" aria-hidden="true" />
               {t.detail.chatAdmin}
             </button>
+          ) : !disclaimerAccepted ? (
+            <button
+              type="button"
+              disabled
+              className="flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-md bg-[#19191a] text-xs font-bold text-[#fafafa] opacity-45 shadow-sm"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              {t.detail.chatSeller}
+            </button>
           ) : (
             <a
               href={whatsappHref}
@@ -251,28 +260,30 @@ export function ProductDetailSidebar({
             </a>
           )}
 
-          <button
-            type="button"
-            onClick={handleAddToCart}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#989a9e] bg-input text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
-          >
-            {justAdded ? (
-              <Check className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-            ) : (
-              <ShoppingCart className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-            )}
-            {justAdded
-              ? lang === 'bn'
-                ? 'কার্টে যোগ হয়েছে'
-                : 'Added to Cart'
-              : inCart
-              ? lang === 'bn'
-                ? 'কার্টে আরও যোগ করুন'
-                : 'Add Another to Cart'
-              : lang === 'bn'
-              ? 'কার্টে যোগ করুন'
-              : 'Add to Cart'}
-          </button>
+          {isOfficialProduct && canOrderOnline && (
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#989a9e] bg-input text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
+            >
+              {justAdded ? (
+                <Check className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+              ) : (
+                <ShoppingCart className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+              )}
+              {justAdded
+                ? lang === 'bn'
+                  ? 'কার্টে যোগ হয়েছে'
+                  : 'Added to Cart'
+                : inCart
+                ? lang === 'bn'
+                  ? 'কার্টে আরও যোগ করুন'
+                  : 'Add Another to Cart'
+                : lang === 'bn'
+                ? 'কার্টে যোগ করুন'
+                : 'Add to Cart'}
+            </button>
+          )}
 
           {canOrderOnline && (
             <Link
