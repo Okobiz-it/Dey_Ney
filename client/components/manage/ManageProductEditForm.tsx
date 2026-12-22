@@ -51,6 +51,7 @@ export interface ManagedProduct {
   specifications?: Record<string, string>;
   images: ProductImageItem[];
   status: 'draft' | 'pending_review' | 'approved' | 'rejected' | 'archived' | 'suspended';
+  hasPendingRevision?: boolean;
   rejectionReason?: string;
   expiresAt?: string | null;
   createdAt?: string;
@@ -355,6 +356,11 @@ export function ManageProductEditForm({
             <span className={`rounded border px-2 py-0.5 text-[11px] font-bold ${badge.cls}`}>
               {badge.label}
             </span>
+            {product.status === 'approved' && product.hasPendingRevision && (
+              <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                {lang === 'bn' ? 'পরিবর্তন অনুমোদনের অপেক্ষায়' : 'Edit Pending Approval'}
+              </span>
+            )}
           </div>
           <h1 className="truncate text-lg font-extrabold text-ink-primary sm:text-xl">
             {lang === 'bn' ? 'সম্পাদনা: ' : 'Edit: '}
@@ -881,7 +887,11 @@ export function ManageProductEditForm({
               </button>
 
               <p className="text-center text-[11px] text-ink-secondary">
-                {lang === 'bn'
+                {product.status === 'approved'
+                  ? lang === 'bn'
+                    ? 'আপনার বর্তমান অনুমোদিত পণ্যটি লাইভ থাকবে এবং নতুন পরিবর্তন অ্যাডমিন অনুমোদনের জন্য পাঠানো হবে।'
+                    : 'Your current approved listing stays live while edits await admin approval.'
+                  : lang === 'bn'
                   ? 'সংরক্ষণ করলে পুনরায় অ্যাডমিন অনুমোদনের জন্য পাঠানো হবে।'
                   : 'Saving sends edits back to admin approval.'}
               </p>

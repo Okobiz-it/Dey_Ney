@@ -127,7 +127,11 @@ router.patch(
 
     const visitorSlug = req.visitor?.visitorId?.slice(0, 12) || 'guest';
     const existingImages = product.images || [];
-    assertOwnedProductImages(body.images, [`public-${visitorSlug}`], existingImages);
+    const existingPendingImages = product.pendingRevision?.images || [];
+    assertOwnedProductImages(body.images, [`public-${visitorSlug}`], [
+      ...existingImages,
+      ...existingPendingImages,
+    ]);
 
     if (
       body.listingType !== 'donate' &&
@@ -150,7 +154,128 @@ router.patch(
       discountPercent: body.discountPercent,
     });
 
-    // Clean up any removed images from Cloudinary/disk
+    const cleanTitle = sanitizePlainText(body.title, 200);
+    const cleanTitleBn = body.titleBn ? sanitizePlainText(body.titleBn, 220) : undefined;
+    const cleanShortDesc = body.shortDescription?.trim()
+      ? sanitizePlainText(body.shortDescription, 400)
+      : '';
+    const cleanDesc = sanitizePlainText(body.description, 10000);
+    const nextCategoryId = new Types.ObjectId(body.categoryId);
+    const nextSubcategoryId =
+      body.subcategoryId && Types.ObjectId.isValid(body.subcategoryId)
+        ? new Types.ObjectId(body.subcategoryId)
+        : null;
+    const nextDivision = body.locationDistrict
+      ? sanitizePlainText(
+          body.locationDivision || getDivisionForDistrict(body.locationDistrict),
+          80
+        )
+      : product.locationDivision;
+    const nextDistrict = body.locationDistrict
+      ? sanitizePlainText(body.locationDistrict, 80)
+      : product.locationDistrict;
+    const nextStreet =
+      body.streetAddress !== undefined
+        ? body.streetAddress
+          ? sanitizePlainText(body.streetAddress, 300)
+          : undefined
+        : product.streetAddress;
+    const nextSpecs = sanitizeSpecs(body.specifications);
+
+    // If the product is already APPROVED/LIVE, stage edits in `pendingRevision`
+    // so the live approved listing remains visible until admin approves or rejects the edit.
+    if (product.status === 'approved') {
+      const keepKeys = new Set([
+        ...existingImages.map((i) => i.key || i.url),
+        ...body.images.map((i) => i.key || i.url),
+      ]);
+      const replacedPendingImgs = existingPendingImages.filter(
+        (i) => !keepKeys.has(i.key || i.url)
+      );
+      if (replacedPendingImgs.length > 0) {
+        await deleteProductImages(replacedPendingImgs, String(product._id));
+      }
+
+      product.pendingRevision = {
+        title: cleanTitle,
+        titleBn: cleanTitleBn,
+        shortDescription: cleanShortDesc,
+        description: cleanDesc,
+        categoryId: nextCategoryId,
+        subcategoryId: nextSubcategoryId,
+        priceType: pricing.priceType,
+        price: pricing.price,
+        listingType: pricing.listingType,
+        condition: body.condition,
+        discountType: pricing.discountType,
+        discountValue: pricing.discountValue,
+        discountPercent: pricing.discountPercent,
+        deliveryAvailable: body.deliveryAvailable,
+        hasWarranty: Boolean(body.hasWarranty),
+        warrantyDays: body.hasWarranty ? body.warrantyDays ?? null : null,
+        locationDivision: nextDivision,
+        locationDistrict: nextDistrict,
+        streetAddress: nextStreet,
+        specifications: nextSpecs,
+        images: body.images,
+        searchKeywords: product.searchKeywords || [],
+        seoTitle: product.seoTitle,
+        seoDescription: product.seoDescription,
+        submittedAt: new Date(),
+      };
+      product.hasPendingRevision = true;
+      product.seenByAdmin = false;
+      await product.save();
+
+      getIO()?.to('admin:support').emit('approval:new', {
+        id: String(product._id),
+        title: cleanTitle,
+      });
+      getIO()?.to('admin:support').emit('admin:counts_changed');
+
+      await ProductModerationLogModel.create({
+        productId: product._id,
+        vendorId: product.vendorId || null,
+        action: 'revision_submitted',
+        actorId: new Types.ObjectId(),
+        actorRole: 'visitor',
+        previousStatus: 'approved',
+        newStatus: 'approved',
+        reason: 'Seller submitted edits to an approved listing via Product ID & password',
+      });
+
+      const admins = await UserModel.find({
+        role: { $in: ['admin', 'super_admin'] },
+        status: 'active',
+      })
+        .select('_id role')
+        .lean();
+      if (admins.length > 0) {
+        await NotificationModel.insertMany(
+          admins.map((a) => ({
+            recipientUserId: a._id,
+            recipientRole: a.role,
+            type: 'product_submitted',
+            title: 'Listing Edit Awaiting Approval',
+            message: `Edits to approved listing "${cleanTitle}" (${product.productCode}) await admin approval. Current live version remains active.`,
+            link: `/admin/approvals/${product._id}`,
+          }))
+        );
+      }
+
+      const refreshed = await ProductModel.findById(product._id)
+        .populate('categoryId', 'name nameBn slug')
+        .populate('subcategoryId', 'name nameBn slug')
+        .lean();
+
+      return sendSuccess(
+        res,
+        sanitizeManagedProduct((refreshed || product.toObject()) as unknown as Record<string, unknown>),
+        'Edits submitted for admin re-approval. Your current approved listing remains live until approved.'
+      );
+    }
+
+    // Non-approved listings (pending_review, rejected, archived, draft) can be edited directly
     const nextKeys = new Set(body.images.map((i) => i.key || i.url));
     const removedImages = existingImages.filter((i) => !nextKeys.has(i.key || i.url));
     if (removedImages.length > 0) {
@@ -158,17 +283,12 @@ router.patch(
     }
 
     const previousStatus = product.status;
-    product.title = sanitizePlainText(body.title, 200);
-    product.titleBn = body.titleBn ? sanitizePlainText(body.titleBn, 220) : undefined;
-    product.shortDescription = body.shortDescription?.trim()
-      ? sanitizePlainText(body.shortDescription, 400)
-      : '';
-    product.description = sanitizePlainText(body.description, 10000);
-    product.categoryId = new Types.ObjectId(body.categoryId);
-    product.subcategoryId =
-      body.subcategoryId && Types.ObjectId.isValid(body.subcategoryId)
-        ? new Types.ObjectId(body.subcategoryId)
-        : null;
+    product.title = cleanTitle;
+    product.titleBn = cleanTitleBn;
+    product.shortDescription = cleanShortDesc;
+    product.description = cleanDesc;
+    product.categoryId = nextCategoryId;
+    product.subcategoryId = nextSubcategoryId;
     product.condition = body.condition;
     product.listingType = pricing.listingType;
     product.priceType = pricing.priceType;
@@ -179,31 +299,16 @@ router.patch(
     product.deliveryAvailable = body.deliveryAvailable;
     product.hasWarranty = Boolean(body.hasWarranty);
     product.warrantyDays = body.hasWarranty ? body.warrantyDays ?? null : null;
-    if (body.locationDistrict) {
-      product.locationDistrict = sanitizePlainText(body.locationDistrict, 80);
-      product.locationDivision = sanitizePlainText(
-        body.locationDivision || getDivisionForDistrict(body.locationDistrict),
-        80
-      );
-    }
-    if (body.streetAddress !== undefined) {
-      product.streetAddress = body.streetAddress ? sanitizePlainText(body.streetAddress, 300) : undefined;
-    }
-    product.specifications = new Map(Object.entries(sanitizeSpecs(body.specifications)));
+    product.locationDistrict = nextDistrict;
+    product.locationDivision = nextDivision;
+    product.streetAddress = nextStreet;
+    product.specifications = new Map(Object.entries(nextSpecs));
     product.images = body.images;
 
-    // Editing always sends the product back into admin approvals
     product.status = 'pending_review';
     product.seenByAdmin = false;
     product.rejectionReason = undefined;
     await product.save();
-
-    if (previousStatus === 'approved' && product.vendorId) {
-      await VendorProfileModel.updateOne(
-        { _id: product.vendorId, approvedProductCount: { $gt: 0 } },
-        { $inc: { approvedProductCount: -1 } }
-      );
-    }
 
     getIO()?.to('admin:support').emit('approval:new', {
       id: String(product._id),
@@ -302,7 +407,10 @@ router.delete(
     const product = await verifyManagedProduct(String(req.params.productCode || ''), password);
 
     const wasApproved = product.status === 'approved';
-    const imagesToDelete = [...(product.images || [])];
+    const imagesToDelete = [
+      ...(product.images || []),
+      ...(product.pendingRevision?.images || []),
+    ];
 
     if (imagesToDelete.length > 0) {
       await deleteProductImages(imagesToDelete, String(product._id));
