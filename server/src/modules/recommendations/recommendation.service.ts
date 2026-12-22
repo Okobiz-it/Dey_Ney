@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { ProductModel } from '../../database/models/Product';
 import { VisitorPreferenceProfileModel } from '../../database/models/VisitorPreferenceProfile';
-import { normalizeSearchQuery } from '../../utils/sanitize';
+import { normalizeBdPhone, normalizeSearchQuery } from '../../utils/sanitize';
 import { PUBLIC_PRODUCT_PROJECTION } from '../products/product.helpers';
 import {
   activePublicProductFilter,
@@ -130,24 +130,22 @@ export async function getSimilarProducts(productId: string, limit = 6) {
       ? Object.fromEntries(target.specifications)
       : target.specifications || {};
 
-  const candidates = await ProductModel.find({
-    _id: { $ne: target._id },
-    ...activePublicProductFilter(),
-    availability: { $ne: 'discontinued' },
-  })
-    .select(PUBLIC_PRODUCT_PROJECTION)
-    .populate('categoryId', 'name nameBn slug')
-    .populate('vendorId', 'businessName slug district')
-    .limit(100)
-    .lean();
+  const targetVendorId = target.vendorId ? String(target.vendorId) : null;
+  const targetSellerMobile = target.sellerInfo?.mobile ? String(target.sellerInfo.mobile).trim() : null;
+  const targetIsAdmin = target.ownershipType === 'admin';
 
-  const scored = candidates.map((cand) => {
-    const sameCategory = String((cand.categoryId as any)?._id || cand.categoryId) === String(target.categoryId) ? 1 : 0;
+  const scoreCandidate = (cand: any) => {
+    const sameCategory =
+      String((cand.categoryId as any)?._id || cand.categoryId) === String(target.categoryId) ? 1 : 0;
     const sameSubcategory =
-      target.subcategoryId && cand.subcategoryId && String(cand.subcategoryId) === String(target.subcategoryId) ? 0.3 : 0;
+      target.subcategoryId && cand.subcategoryId && String(cand.subcategoryId) === String(target.subcategoryId)
+        ? 0.3
+        : 0;
 
     // Attribute & keyword overlap
-    const candTokens = tokenize(`${cand.title} ${cand.shortDescription} ${(cand.searchKeywords || []).join(' ')}`);
+    const candTokens = tokenize(
+      `${cand.title} ${cand.shortDescription} ${(cand.searchKeywords || []).join(' ')}`
+    );
     let overlap = 0;
     for (const kw of targetKeywords) {
       if (candTokens.has(kw)) overlap += 1;
@@ -156,7 +154,9 @@ export async function getSimilarProducts(productId: string, limit = 6) {
       if (candTokens.has(t)) overlap += 0.5;
     }
     const candSpecs =
-      cand.specifications instanceof Map ? Object.fromEntries(cand.specifications) : cand.specifications || {};
+      cand.specifications instanceof Map
+        ? Object.fromEntries(cand.specifications)
+        : cand.specifications || {};
     for (const [k, v] of Object.entries(targetSpecs)) {
       if ((candSpecs as Record<string, string>)[k]?.toLowerCase() === String(v).toLowerCase()) {
         overlap += 1.5;
@@ -171,44 +171,74 @@ export async function getSimilarProducts(productId: string, limit = 6) {
     }
 
     const popScore = Math.min(1, Math.log1p(cand.popularityScore || 0) / 5);
-    const total = 0.45 * sameCategory + sameSubcategory + 0.3 * attrScore + 0.15 * priceScore + 0.1 * popScore;
+    const total =
+      0.45 * sameCategory + sameSubcategory + 0.3 * attrScore + 0.15 * priceScore + 0.1 * popScore;
     return { ...cand, similarityScore: Number(total.toFixed(4)) };
-  });
-
-  const targetVendorId = target.vendorId ? String(target.vendorId) : null;
-  const targetSellerMobile = target.sellerInfo?.mobile ? String(target.sellerInfo.mobile).trim() : null;
-  const targetIsAdmin = target.ownershipType === 'admin';
-
-  const isSameStore = (cand: any): boolean => {
-    if (targetVendorId) {
-      const candVendorId = cand.vendorId ? String(cand.vendorId?._id || cand.vendorId) : null;
-      return Boolean(candVendorId && candVendorId === targetVendorId);
-    }
-    if (targetIsAdmin) {
-      return cand.ownershipType === 'admin';
-    }
-    if (targetSellerMobile) {
-      const candMobile = cand.sellerInfo?.mobile ? String(cand.sellerInfo.mobile).trim() : null;
-      return Boolean(candMobile && candMobile === targetSellerMobile);
-    }
-    return false;
   };
 
-  const sameStoreScored: typeof scored = [];
-  const otherStoreScored: typeof scored = [];
-  for (const item of scored) {
-    if (isSameStore(item)) sameStoreScored.push(item);
-    else otherStoreScored.push(item);
+  // Build a dedicated store filter so we never miss same-store products due to a global .limit(100)
+  const basePublic = activePublicProductFilter();
+  let sameStoreClause: Record<string, unknown> | null = null;
+  if (targetVendorId && Types.ObjectId.isValid(targetVendorId)) {
+    sameStoreClause = { vendorId: new Types.ObjectId(targetVendorId) };
+  } else if (targetIsAdmin) {
+    sameStoreClause = { ownershipType: 'admin' };
+  } else if (targetSellerMobile) {
+    const normalized = normalizeBdPhone(targetSellerMobile);
+    const local = normalized.startsWith('+880') ? normalized.slice(3) : targetSellerMobile;
+    const mobileVariants = Array.from(
+      new Set([targetSellerMobile, normalized, local].filter(Boolean))
+    );
+    sameStoreClause = {
+      vendorId: null,
+      ownershipType: { $ne: 'admin' },
+      'sellerInfo.mobile': { $in: mobileVariants },
+    };
   }
 
-  sameStoreScored.sort((a, b) => b.similarityScore - a.similarityScore);
-  otherStoreScored.sort((a, b) => b.similarityScore - a.similarityScore);
+  let primary: ReturnType<typeof scoreCandidate>[] = [];
+  if (sameStoreClause) {
+    const sameStoreCandidates = await ProductModel.find({
+      $and: [
+        basePublic,
+        sameStoreClause,
+        { _id: { $ne: target._id }, availability: { $ne: 'discontinued' } },
+      ],
+    })
+      .select(PUBLIC_PRODUCT_PROJECTION)
+      .populate('categoryId', 'name nameBn slug')
+      .populate('vendorId', 'businessName slug district')
+      .sort({ popularityScore: -1, publishedAt: -1 })
+      .limit(Math.max(limit * 4, 48))
+      .lean();
 
-  const primary = sameStoreScored.slice(0, limit);
+    primary = sameStoreCandidates
+      .map(scoreCandidate)
+      .sort((a, b) => b.similarityScore - a.similarityScore)
+      .slice(0, limit);
+  }
+
   const remaining = limit - primary.length;
   if (remaining <= 0) return primary;
 
-  const fallback = applyVendorDiversity(otherStoreScored, remaining, 2);
+  const excludedIds = [target._id, ...primary.map((item) => item._id)];
+  const otherCandidates = await ProductModel.find({
+    $and: [
+      basePublic,
+      { _id: { $nin: excludedIds }, availability: { $ne: 'discontinued' } },
+    ],
+  })
+    .select(PUBLIC_PRODUCT_PROJECTION)
+    .populate('categoryId', 'name nameBn slug')
+    .populate('vendorId', 'businessName slug district')
+    .limit(100)
+    .lean();
+
+  const otherScored = otherCandidates
+    .map(scoreCandidate)
+    .sort((a, b) => b.similarityScore - a.similarityScore);
+
+  const fallback = applyVendorDiversity(otherScored, remaining, 2);
   return [...primary, ...fallback];
 }
 

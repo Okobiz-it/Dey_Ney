@@ -1,6 +1,8 @@
 import { decayFactor, sanitizeMapKey, tokenize } from './recommendation.events';
 
-export function applyVendorDiversity<T extends { vendorId?: any }>(
+export function applyVendorDiversity<
+  T extends { vendorId?: any; ownershipType?: string; sellerInfo?: { mobile?: string } | null }
+>(
   ranked: T[],
   limit: number,
   maxPerVendor: number
@@ -10,7 +12,13 @@ export function applyVendorDiversity<T extends { vendorId?: any }>(
   const vendorCounts = new Map<string, number>();
 
   for (const item of ranked) {
-    const vid = item.vendorId ? String(item.vendorId._id || item.vendorId) : 'admin';
+    const vid = item.vendorId
+      ? `vendor:${String(item.vendorId._id || item.vendorId)}`
+      : item.ownershipType === 'admin'
+      ? 'admin'
+      : item.sellerInfo?.mobile
+      ? `seller:${item.sellerInfo.mobile}`
+      : 'other';
     const count = vendorCounts.get(vid) ?? 0;
     if (count < maxPerVendor) {
       selected.push(item);
