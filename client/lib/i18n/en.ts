@@ -276,7 +276,7 @@ export const en = {
       phoneLabel: 'Mobile Number (BD)',
       emailLabel: 'Email (Optional)',
       messageLabel: 'Message',
-      submitBtn: 'Send Inquiry Without Account',
+      submitBtn: 'Send Inquiry',
       submittingBtn: 'Sending Inquiry...',
       successTitle: 'Inquiry Sent Successfully',
       successBody:
