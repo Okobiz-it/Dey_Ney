@@ -7,9 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function CartPage() {
-  return (
-    <main className="mx-auto min-h-[calc(100vh-14rem)] max-w-7xl px-3 py-6 sm:px-4 sm:py-8">
-      <CartPageClient />
-    </main>
-  );
+  return <CartPageClient />;
 }
