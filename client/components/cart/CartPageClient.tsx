@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Loader2,
@@ -29,6 +31,7 @@ import {
 } from '@/components/checkout/CheckoutSummaryAndPayment';
 
 export function CartPageClient() {
+  const router = useRouter();
   const { items, totalCount, hydrated, removeItem, updateQuantity, clearCart } = useCart();
   const { lang, t } = useLanguage();
 
@@ -227,6 +230,17 @@ export function CartPageClient() {
       transition={{ duration: 0.35, ease: MOTION_EASE }}
       className="space-y-5"
     >
+      <div className="flex items-center">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-border bg-surface px-3.5 text-xs font-bold text-ink-primary shadow-sm transition-colors hover:border-brand-primary hover:bg-surface-warm"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          {lang === 'bn' ? 'পেছনে যান' : 'Back'}
+        </button>
+      </div>
+
       {errorMsg && (
         <div
           role="alert"

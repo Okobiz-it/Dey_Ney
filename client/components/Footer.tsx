@@ -165,7 +165,17 @@ export function Footer() {
       <div className="relative z-10 border-t border-white/10 bg-[#090a0b]/90">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] pt-4 text-xs text-[#989a9e] sm:flex-row lg:py-4">
           <p>&copy; {new Date().getFullYear()} DeyNey &middot; Buy. Sell. Share. Care.</p>
-          <p className="font-medium text-[#d5d6d7]">Bangladesh &middot; BDT (৳)</p>
+          <p className="font-medium text-[#d5d6d7]">
+            Developed by{' '}
+            <a
+              href="https://www.okobiz.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#fafafa] underline underline-offset-2 transition-opacity hover:opacity-80"
+            >
+              Okobiz
+            </a>
+          </p>
         </div>
       </div>
     </footer>
