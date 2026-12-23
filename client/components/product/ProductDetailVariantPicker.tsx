@@ -132,7 +132,7 @@ export function ProductDetailVariantPicker({
   const selectedVariant =
     selectedVariantIdx !== null ? variants[selectedVariantIdx] || null : null;
 
-  // Color-Only mode: pure circular swatches matching design screenshot
+  // Color-Only mode: show only available circular swatches
   if (isColorOnly) {
     return (
       <div className="space-y-2.5 border-t border-border pt-3.5">
@@ -140,41 +140,50 @@ export function ProductDetailVariantPicker({
           {lang === 'bn' ? 'কালার বেছে নিন' : 'Select Color'}
         </span>
         <div className="flex flex-wrap items-center gap-3">
-          {variants.map((v, idx) => (
-            <ColorSwatchCircle
-              key={v._id || `${v.label}-${idx}`}
-              color={v.label}
-              disabled={v.inStock === false}
-              selected={selectedVariantIdx === idx && v.inStock !== false}
-              onClick={() => onSelectVariantIdx(idx)}
-            />
-          ))}
+          {variants.map((v, idx) =>
+            v.inStock === false ? null : (
+              <ColorSwatchCircle
+                key={v._id || `${v.label}-${idx}`}
+                color={v.label}
+                disabled={false}
+                selected={selectedVariantIdx === idx}
+                onClick={() => onSelectVariantIdx(idx)}
+              />
+            )
+          )}
         </div>
         {variantError && <p className="text-[11px] font-semibold text-rose-700">{variantError}</p>}
       </div>
     );
   }
 
-  // Dual mode (Size+Color, Weight+Color, Year+Color): circular color swatches + primary option pills
+  // Dual mode (Size+Color, Weight+Color, Year+Color): show only available colors and options
   if (hasSecondaryColor) {
-    const uniqueColors: { key: string; raw: string; anyInStock: boolean }[] = [];
+    const uniqueColors: { key: string; raw: string }[] = [];
     for (const v of variants) {
+      if (v.inStock === false) continue;
       const raw = (v.color || '').trim();
       if (!raw) continue;
       const k = raw.toLowerCase();
-      const found = uniqueColors.find((c) => c.key === k);
-      if (found) {
-        if (v.inStock !== false) found.anyInStock = true;
-      } else {
-        uniqueColors.push({ key: k, raw, anyInStock: v.inStock !== false });
+      if (!uniqueColors.some((c) => c.key === k)) {
+        uniqueColors.push({ key: k, raw });
       }
     }
 
     const activeColorKey = (selectedVariant?.color || '').trim().toLowerCase();
-    const uniqueLabels = Array.from(new Set(variants.map((v) => v.label)));
+    const availableLabels = Array.from(
+      new Set(
+        variants
+          .filter(
+            (v) =>
+              v.inStock !== false &&
+              (!activeColorKey || (v.color || '').trim().toLowerCase() === activeColorKey)
+          )
+          .map((v) => v.label)
+      )
+    );
 
     const handlePickColor = (colorKey: string) => {
-      // Keep same label if available in the newly picked color; otherwise pick first in-stock variant of that color
       const sameLabelIdx = variants.findIndex(
         (v) =>
           (v.color || '').trim().toLowerCase() === colorKey &&
@@ -192,7 +201,6 @@ export function ProductDetailVariantPicker({
     };
 
     const handlePickLabel = (lbl: string) => {
-      // Prefer variant matching currently active color
       if (activeColorKey) {
         const match = variants.findIndex(
           (v) =>
@@ -221,7 +229,7 @@ export function ProductDetailVariantPicker({
                 <ColorSwatchCircle
                   key={c.key}
                   color={c.raw}
-                  disabled={!c.anyInStock}
+                  disabled={false}
                   selected={activeColorKey === c.key}
                   onClick={() => handlePickColor(c.key)}
                 />
@@ -230,42 +238,32 @@ export function ProductDetailVariantPicker({
           </div>
         )}
 
-        <div className="space-y-2">
-          <span className="block text-xs font-bold text-ink-primary">
-            {getPrimaryHeading(stockOptionType, lang)}
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {uniqueLabels.map((lbl) => {
-              const matchForColor = activeColorKey
-                ? variants.find(
-                    (v) => v.label === lbl && (v.color || '').trim().toLowerCase() === activeColorKey
-                  )
-                : variants.find((v) => v.label === lbl && v.inStock !== false);
-              const disabled = activeColorKey
-                ? !matchForColor || matchForColor.inStock === false
-                : !variants.some((v) => v.label === lbl && v.inStock !== false);
-              const active = selectedVariant?.label === lbl && !disabled;
-
-              return (
-                <button
-                  key={lbl}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => handlePickLabel(lbl)}
-                  className={`rounded-md border px-3 py-1.5 text-xs font-bold transition-all ${
-                    disabled
-                      ? 'cursor-not-allowed border-border/60 bg-background/60 text-ink-secondary/60 line-through'
-                      : active
-                      ? 'border-brand-primary bg-brand-primary text-[#fafafa] shadow-sm'
-                      : 'border-[#989a9e]/70 bg-input text-ink-primary hover:border-brand-primary hover:bg-surface-warm'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              );
-            })}
+        {availableLabels.length > 0 && (
+          <div className="space-y-2">
+            <span className="block text-xs font-bold text-ink-primary">
+              {getPrimaryHeading(stockOptionType, lang)}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {availableLabels.map((lbl) => {
+                const active = selectedVariant?.label === lbl;
+                return (
+                  <button
+                    key={lbl}
+                    type="button"
+                    onClick={() => handlePickLabel(lbl)}
+                    className={`rounded-md border px-3 py-1.5 text-xs font-bold transition-all ${
+                      active
+                        ? 'border-brand-primary bg-brand-primary text-[#fafafa] shadow-sm'
+                        : 'border-[#989a9e]/70 bg-input text-ink-primary hover:border-brand-primary hover:bg-surface-warm'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {variantError && <p className="text-[11px] font-semibold text-rose-700">{variantError}</p>}
       </div>
@@ -284,27 +282,22 @@ export function ProductDetailVariantPicker({
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        {variants.map((v, idx) => {
-          const disabled = v.inStock === false;
-          const active = selectedVariantIdx === idx && !disabled;
-          return (
+        {variants.map((v, idx) =>
+          v.inStock === false ? null : (
             <button
               key={v._id || `${v.label}-${idx}`}
               type="button"
-              disabled={disabled}
               onClick={() => onSelectVariantIdx(idx)}
               className={`rounded-md border px-3 py-1.5 text-xs font-bold transition-all ${
-                disabled
-                  ? 'cursor-not-allowed border-border/60 bg-background/60 text-ink-secondary/60 line-through'
-                  : active
+                selectedVariantIdx === idx
                   ? 'border-brand-primary bg-brand-primary text-[#fafafa] shadow-sm'
                   : 'border-[#989a9e]/70 bg-input text-ink-primary hover:border-brand-primary hover:bg-surface-warm'
               }`}
             >
               {v.label}
             </button>
-          );
-        })}
+          )
+        )}
       </div>
       {variantError && <p className="text-[11px] font-semibold text-rose-700">{variantError}</p>}
     </div>
