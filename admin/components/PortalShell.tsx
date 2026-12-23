@@ -30,14 +30,6 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-const VENDOR_NAV: NavItem[] = [
-  { href: '/vendor/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/vendor/products', label: 'My Products', icon: Package },
-  { href: '/vendor/inquiries', label: 'Inquiries', icon: MessageSquare },
-  { href: '/vendor/profile', label: 'Store Profile', icon: Store },
-  { href: '/vendor/settings', label: 'Account Settings', icon: Settings },
-];
-
 const ADMIN_NAV: NavItem[] = [
   { href: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard },
   { href: '/admin/approvals', label: 'Listing Approvals', icon: CheckSquare },
@@ -54,15 +46,14 @@ const SIDEBAR_STORAGE_KEY = 'dn_portal_sidebar_collapsed';
 let cachedSidebarCollapsed: boolean | null = null;
 
 export function PortalShell({
-  portalKind,
   children,
 }: {
-  portalKind: 'vendor' | 'admin';
+  portalKind?: 'admin';
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, vendor, loading, logout } = usePortalAuth();
+  const { user, loading, logout } = usePortalAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() => cachedSidebarCollapsed ?? false);
   const [animateSidebar, setAnimateSidebar] = useState(false);
@@ -90,7 +81,7 @@ export function PortalShell({
 
   const unreadSummaryQuery = useQuery({
     queryKey: ['admin-unread-counts'],
-    enabled: Boolean(user && portalKind === 'admin'),
+    enabled: Boolean(user),
     queryFn: () =>
       portalFetch<{
         unreadInquiries: number;
@@ -109,15 +100,13 @@ export function PortalShell({
   useEffect(() => {
     if (loading) return;
     if (!user) {
-      router.replace(portalKind === 'admin' ? '/admin/login' : '/vendor/login');
+      router.replace('/admin/login');
       return;
     }
-    if (portalKind === 'vendor' && user.role !== 'vendor') {
-      router.replace('/admin/dashboard');
-    } else if (portalKind === 'admin' && user.role === 'vendor') {
-      router.replace('/vendor/dashboard');
+    if (user.role === 'vendor') {
+      router.replace('/admin/login');
     }
-  }, [loading, user, portalKind, router]);
+  }, [loading, user, router]);
 
   if (loading || !user) {
     return (
@@ -127,8 +116,8 @@ export function PortalShell({
     );
   }
 
-  const navItems = portalKind === 'admin' ? ADMIN_NAV : VENDOR_NAV;
-  const homeHref = portalKind === 'admin' ? '/admin/dashboard' : '/vendor/dashboard';
+  const navItems = ADMIN_NAV;
+  const homeHref = '/admin/dashboard';
 
   const renderSidebarContent = (isCollapsed: boolean, isMobileDrawer: boolean) => (
     <div className="flex h-full flex-col bg-[#0C3B32] text-emerald-50">
@@ -163,7 +152,7 @@ export function PortalShell({
                   DeyNey
                 </span>
                 <span className="block truncate text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                  {portalKind === 'admin' ? 'Admin Control' : 'Vendor Portal'}
+                  Admin Control
                 </span>
               </div>
             </Link>
@@ -202,13 +191,13 @@ export function PortalShell({
           const Icon = item.icon;
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const badgeCount =
-            portalKind === 'admin' && item.href === '/admin/approvals'
+            item.href === '/admin/approvals'
               ? unreadApprovals
-              : portalKind === 'admin' && item.href === '/admin/orders'
+              : item.href === '/admin/orders'
               ? unreadOrders
-              : portalKind === 'admin' && item.href === '/admin/inquiries'
+              : item.href === '/admin/inquiries'
               ? unreadInquiries
-              : portalKind === 'admin' && item.href === '/admin/chats'
+              : item.href === '/admin/chats'
               ? unreadChats
               : 0;
           const badgeText = formatCompactCount(badgeCount);
@@ -256,7 +245,7 @@ export function PortalShell({
           aria-label="Sign Out"
           onClick={async () => {
             await logout();
-            router.push(portalKind === 'admin' ? '/admin/login' : '/vendor/login');
+            router.push('/admin/login');
           }}
           className={`flex w-full items-center rounded py-2.5 font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 hover:text-white ${
             isCollapsed ? 'justify-center px-0' : 'gap-2 px-3'
@@ -309,9 +298,7 @@ export function PortalShell({
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-ink-primary">
-                {portalKind === 'vendor' ? vendor?.businessName || user.name : user.name}
-              </p>
+              <p className="truncate text-sm font-bold text-ink-primary">{user.name}</p>
               <p className="truncate text-[11px] text-ink-secondary sm:text-xs">
                 {user.email} &middot;{' '}
                 <span className="font-semibold uppercase text-brand-primary">{user.role}</span>
@@ -319,39 +306,8 @@ export function PortalShell({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3">
-            {portalKind === 'vendor' && vendor && (
-              <span
-                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold sm:px-3 ${
-                  vendor.status === 'active'
-                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : vendor.status === 'pending'
-                    ? 'border border-amber-200 bg-amber-50 text-amber-800'
-                    : 'border border-rose-200 bg-rose-50 text-rose-800'
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    vendor.status === 'active'
-                      ? 'bg-emerald-600'
-                      : vendor.status === 'pending'
-                      ? 'bg-amber-500'
-                      : 'bg-rose-600'
-                  }`}
-                  aria-hidden="true"
-                />
-                {vendor.status}
-              </span>
-            )}
-          </div>
+          <div className="flex shrink-0 items-center gap-3" />
         </header>
-
-        {portalKind === 'vendor' && vendor?.status === 'pending' && (
-          <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 sm:px-6">
-            <strong>Pending Admin Approval:</strong> You can update your store profile, and once an
-            administrator activates your vendor account you can submit listings for review.
-          </div>
-        )}
 
         <main className="portal-animate-in flex-1 p-3 sm:p-5 lg:p-6">{children}</main>
       </div>

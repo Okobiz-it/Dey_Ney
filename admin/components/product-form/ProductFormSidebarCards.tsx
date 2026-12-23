@@ -6,7 +6,7 @@ import { UploadedImage } from './ProductFormDraftModals';
 import { ProductFormImagesCard } from './ProductFormImagesCard';
 
 export function ProductFormSidebarCards(props: {
-  mode: 'vendor_create' | 'vendor_edit' | 'admin_create' | 'admin_edit';
+  mode: 'admin_create' | 'admin_edit';
   isAdmin: boolean;
   initialProduct?: any;
   listingType: 'sell' | 'donate';

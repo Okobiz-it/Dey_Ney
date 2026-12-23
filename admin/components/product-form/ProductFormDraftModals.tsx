@@ -18,7 +18,7 @@ export interface UploadedImage {
 }
 
 export interface ProductFormProps {
-  mode: 'vendor_create' | 'vendor_edit' | 'admin_create' | 'admin_edit';
+  mode: 'admin_create' | 'admin_edit';
   initialProduct?: any;
 }
 

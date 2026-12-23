@@ -113,54 +113,6 @@ router.get(
   })
 );
 
-// Vendor: get & update own profile
-router.get(
-  '/me',
-  requireAuth,
-  requireRole('vendor'),
-  asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const vendor = await VendorProfileModel.findById(req.auth!.vendorId).lean();
-    if (!vendor) throw new AppError(404, 'Vendor profile not found', 'NOT_FOUND');
-    return sendSuccess(res, vendor, 'Vendor profile retrieved');
-  })
-);
-
-router.patch(
-  '/me',
-  requireAuth,
-  requireRole('vendor'),
-  validateBody(updateVendorProfileSchema),
-  asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const body = req.body as z.infer<typeof updateVendorProfileSchema>;
-    const updates: Record<string, unknown> = {};
-
-    if (body.businessName) updates.businessName = sanitizePlainText(body.businessName, 150);
-    if (body.contactPerson) updates.contactPerson = sanitizePlainText(body.contactPerson, 120);
-    if (body.phone) updates.phone = normalizeBdPhone(body.phone);
-    if (body.district) updates.district = sanitizePlainText(body.district, 80);
-    if (body.area !== undefined) updates.area = sanitizePlainText(body.area, 120);
-    if (body.address !== undefined) updates.address = sanitizePlainText(body.address, 300);
-    if (body.description !== undefined) updates.description = sanitizePlainText(body.description, 2000);
-    if (body.logoUrl !== undefined) updates.logoUrl = body.logoUrl;
-    if (body.publicContactPhone !== undefined) {
-      updates.publicContactPhone = body.publicContactPhone ? normalizeBdPhone(body.publicContactPhone) : '';
-    }
-    if (body.publicContactEmail !== undefined) updates.publicContactEmail = body.publicContactEmail;
-    if (body.whatsapp !== undefined) updates.whatsapp = sanitizePlainText(body.whatsapp, 30);
-    if (body.businessHours !== undefined) updates.businessHours = sanitizePlainText(body.businessHours, 150);
-    if (body.showPublicContact !== undefined) updates.showPublicContact = body.showPublicContact;
-
-    const updated = await VendorProfileModel.findByIdAndUpdate(
-      req.auth!.vendorId,
-      { $set: updates },
-      { new: true }
-    ).lean();
-
-    if (!updated) throw new AppError(404, 'Vendor profile not found', 'NOT_FOUND');
-    return sendSuccess(res, updated, 'Vendor profile updated');
-  })
-);
-
 // Admin: list & manage all vendors
 router.get(
   '/',

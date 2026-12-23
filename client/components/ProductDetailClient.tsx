@@ -322,8 +322,8 @@ export function ProductDetailClient({
             {/* Full Description + Delivery & Warranty Info */}
             <div className="border-t border-border pt-5 space-y-4">
               <div>
-                <h2 className="text-sm font-bold text-ink-primary">{t.detail.description}</h2>
-                <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-ink-secondary sm:text-sm">
+                <h2 className="text-sm font-bold text-ink-primary sm:text-base">{t.detail.description}</h2>
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary sm:text-[15.5px]">
                   {product.description}
                 </p>
               </div>

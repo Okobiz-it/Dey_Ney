@@ -149,21 +149,10 @@ export async function uploadProductImages(
 }
 
 export async function saveProductByMode(
-  mode: 'vendor_create' | 'vendor_edit' | 'admin_create' | 'admin_edit',
+  mode: 'admin_create' | 'admin_edit',
   payload: Record<string, unknown>,
   productId?: string
 ): Promise<{ message: string; defaultRedirect?: string }> {
-  if (mode === 'vendor_create') {
-    await portalFetch('/products/vendor', { method: 'POST', body: JSON.stringify(payload) });
-    return { message: 'Product created.', defaultRedirect: '/vendor/products' };
-  }
-  if (mode === 'vendor_edit') {
-    const res = await portalFetch(`/products/vendor/${productId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    });
-    return { message: res.message };
-  }
   if (mode === 'admin_create') {
     await portalFetch('/products/admin', { method: 'POST', body: JSON.stringify(payload) });
     return { message: 'Product published.', defaultRedirect: '/admin/products' };

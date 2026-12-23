@@ -79,104 +79,6 @@ function clearAuthCookies(res: Response): void {
 }
 
 router.post(
-  '/vendor/register',
-  authRateLimiter,
-  validateBody(registerVendorSchema),
-  asyncHandler(async (req, res) => {
-    const body = req.body as z.infer<typeof registerVendorSchema>;
-    const normalizedEmail = body.email.toLowerCase().trim();
-
-    const existing = await UserModel.findOne({ email: normalizedEmail }).lean();
-    if (existing) {
-      throw new AppError(409, 'An account with this email already exists', 'EMAIL_EXISTS');
-    }
-
-    const settings = await MarketplaceSettingModel.findOne({ key: 'global' }).lean();
-    const autoApprove = settings?.autoApproveVendors ?? false;
-
-    const rawVerificationToken = generateOpaqueToken(24);
-    const passwordHash = await hashPassword(body.password);
-
-    const user = await UserModel.create({
-      email: normalizedEmail,
-      passwordHash,
-      role: 'vendor',
-      name: sanitizePlainText(body.contactPerson, 120),
-      phone: normalizeBdPhone(body.phone),
-      status: autoApprove ? 'active' : 'pending',
-      emailVerified: false,
-      verificationTokenHash: hashToken(rawVerificationToken),
-      verificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    });
-
-    const baseSlug = slugify(body.businessName);
-    let slug = baseSlug;
-    let counter = 1;
-    while (await VendorProfileModel.exists({ slug })) {
-      slug = `${baseSlug}-${counter++}`;
-    }
-
-    let vendorProfile;
-    try {
-      vendorProfile = await VendorProfileModel.create({
-        userId: user._id,
-        businessName: sanitizePlainText(body.businessName, 150),
-        slug,
-        contactPerson: sanitizePlainText(body.contactPerson, 120),
-        email: normalizedEmail,
-        phone: normalizeBdPhone(body.phone),
-        district: sanitizePlainText(body.district, 80),
-        area: body.area ? sanitizePlainText(body.area, 120) : undefined,
-        address: body.address ? sanitizePlainText(body.address, 300) : undefined,
-        description: body.description ? sanitizePlainText(body.description, 2000) : undefined,
-        publicContactPhone: normalizeBdPhone(body.phone),
-        publicContactEmail: normalizedEmail,
-        status: autoApprove ? 'active' : 'pending',
-      });
-    } catch (err) {
-      await UserModel.deleteOne({ _id: user._id }).catch(() => undefined);
-      throw err;
-    }
-
-    // Notify admins of new vendor registration
-    const admins = await UserModel.find({ role: { $in: ['admin', 'super_admin'] }, status: 'active' })
-      .select('_id role')
-      .lean();
-    if (admins.length > 0) {
-      await NotificationModel.insertMany(
-        admins.map((a) => ({
-          recipientUserId: a._id,
-          recipientRole: a.role,
-          type: 'vendor_registered',
-          title: 'New Vendor Registration',
-          message: `${vendorProfile.businessName} (${vendorProfile.district}) registered and awaits review.`,
-          link: '/admin/vendors',
-        }))
-      );
-    }
-
-    await sendMail({
-      to: normalizedEmail,
-      subject: 'Verify your BongoHaat Vendor email',
-      text: `Welcome to BongoHaat! Verify your email with this token: ${rawVerificationToken}`,
-    });
-
-    return sendSuccess(
-      res,
-      {
-        userId: user._id,
-        vendorId: vendorProfile._id,
-        slug: vendorProfile.slug,
-        status: vendorProfile.status,
-        emailVerified: user.emailVerified,
-      },
-      'Vendor registration submitted. Please verify your email and await admin approval.',
-      201
-    );
-  })
-);
-
-router.post(
   '/verify-email',
   authRateLimiter,
   validateBody(verifyEmailSchema),
@@ -302,17 +204,6 @@ async function performLogin(
       : null,
   };
 }
-
-router.post(
-  '/vendor/login',
-  authRateLimiter,
-  validateBody(loginSchema),
-  asyncHandler(async (req, res) => {
-    const { email, password } = req.body as z.infer<typeof loginSchema>;
-    const result = await performLogin(email, password, 'vendor', res);
-    return sendSuccess(res, result, 'Vendor login successful');
-  })
-);
 
 router.post(
   '/admin/login',

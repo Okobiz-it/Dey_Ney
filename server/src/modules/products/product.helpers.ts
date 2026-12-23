@@ -153,7 +153,10 @@ export const productBaseSchema = z.object({
   discountType: z.enum(['percent', 'fixed']).default('percent'),
   discountValue: z.number().min(0).nullable().optional(),
   discountPercent: z.number().min(0).max(99).nullable().optional(),
-  specifications: z.record(z.string().max(80), z.string().max(300)).optional(),
+  specifications: z
+    .record(z.string().max(80), z.string().max(300))
+    .refine((s) => Object.keys(s).length <= 10, 'Maximum 10 specifications allowed')
+    .optional(),
   images: z.array(productImageSchema).max(8).default([]),
   availability: z.enum(['in_stock', 'out_of_stock', 'made_to_order', 'discontinued']).default('in_stock'),
   inventoryQuantity: z.number().int().min(0).nullable().optional(),
@@ -194,7 +197,10 @@ export const publicSubmitSchema = z.object({
   discountPercent: z.number().min(0).max(99).nullable().optional(),
   availability: z.enum(['in_stock', 'out_of_stock', 'made_to_order', 'discontinued']).default('in_stock'),
   inventoryQuantity: z.number().int().min(0).nullable().optional(),
-  specifications: z.record(z.string().max(80), z.string().max(300)).optional(),
+  specifications: z
+    .record(z.string().max(80), z.string().max(300))
+    .refine((s) => Object.keys(s).length <= 10, 'Maximum 10 specifications allowed')
+    .optional(),
   searchKeywords: z.array(z.string().max(60)).max(20).optional(),
   shortDescription: z.string().max(400).optional(),
   description: z.string().min(10).max(10000),
@@ -245,6 +251,7 @@ export function sanitizeSpecs(specs?: Record<string, string>): Record<string, st
   if (!specs) return {};
   const result: Record<string, string> = {};
   for (const [k, v] of Object.entries(specs)) {
+    if (Object.keys(result).length >= 10) break;
     const key = sanitizePlainText(k, 80);
     const val = sanitizePlainText(v, 300);
     if (key && val) result[key] = val;

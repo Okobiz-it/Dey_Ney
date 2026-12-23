@@ -141,7 +141,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     baselineJsonRef.current !== null &&
     currentDraftJson !== baselineJsonRef.current;
 
-  const isCreateMode = mode === 'admin_create' || mode === 'vendor_create';
+  const isCreateMode = mode === 'admin_create';
   const hasRequiredFields =
     title.trim().length >= 3 &&
     description.trim().length >= 20 &&

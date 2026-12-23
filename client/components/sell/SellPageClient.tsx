@@ -1,12 +1,11 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, AlertTriangle, Check, CheckCircle2, Copy, KeyRound, Tag, X } from 'lucide-react';
+import { AlertCircle, KeyRound, Tag, X } from 'lucide-react';
 import { apiFetch, BD_DIVISIONS } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
@@ -20,6 +19,8 @@ import {
 import { SellSellerSection } from './SellSellerSection';
 import { SellProductSection } from './SellProductSection';
 import { SellSidebarSection } from './SellSidebarSection';
+import { SellSuccessCard } from './SellSuccessCard';
+import { SellExpiryPopup } from './SellExpiryPopup';
 
 function PublicSellContent() {
   const { lang, t } = useLanguage();
@@ -79,7 +80,6 @@ function PublicSellContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
   const [submittedProductCode, setSubmittedProductCode] = useState<string | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
   const [deviceUploadCount, setDeviceUploadCount] = useState(0);
   const [showExpiryPopup, setShowExpiryPopup] = useState(false);
 
@@ -263,149 +263,37 @@ function PublicSellContent() {
 
   if (submittedTitle) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: MOTION_EASE }}
-        className="mx-auto max-w-2xl rounded border border-border bg-surface p-8 text-center shadow-sm"
-      >
-        <CheckCircle2 className="mx-auto h-12 w-12 text-brand-primary" aria-hidden="true" />
-        <h1 className="mt-4 text-2xl font-bold text-ink-primary">{t.sell.successTitle}</h1>
-        <p className="mt-2 text-sm text-ink-secondary">{t.sell.successBody}</p>
-
-        {submittedProductCode && (
-          <div className="mx-auto mt-6 max-w-md rounded-md border border-border bg-input p-4 text-left shadow-sm">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-              <KeyRound className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-              {lang === 'bn' ? 'আপনার প্রোডাক্ট আইডি (সংরক্ষণ করুন)' : 'Your Product ID (Save this)'}
-            </p>
-            <div className="mt-2 flex items-center justify-between gap-2 rounded border border-border bg-surface px-3 py-2.5">
-              <span className="font-mono text-lg font-extrabold tracking-widest text-ink-primary tabular-nums">
-                {submittedProductCode}
-              </span>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(submittedProductCode);
-                    setCopiedCode(true);
-                    setTimeout(() => setCopiedCode(false), 2000);
-                  } catch {
-                    // ignore clipboard errors
-                  }
-                }}
-                className="inline-flex min-h-[32px] items-center gap-1.5 rounded border border-border bg-surface-warm px-2.5 text-xs font-bold text-ink-primary hover:border-brand-primary"
-              >
-                {copiedCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedCode
-                  ? lang === 'bn'
-                    ? 'কপি হয়েছে'
-                    : 'Copied'
-                  : lang === 'bn'
-                  ? 'কপি'
-                  : 'Copy'}
-              </button>
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-ink-secondary">
-              {lang === 'bn'
-                ? 'এই প্রোডাক্ট আইডি এবং আপনার দেওয়া পাসওয়ার্ড ব্যবহার করে যেকোনো সময় পণ্যের অবস্থা দেখতে, সম্পাদনা করতে, আনলিস্ট করতে বা মুছে ফেলতে পারবেন।'
-                : 'Keep this Product ID and your password safe. Use them anytime on Manage Products to check status, edit, unlist, or delete your listing.'}
-            </p>
-          </div>
-        )}
-
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          {submittedProductCode && (
-            <Link
-              href={`/manage-products?productId=${encodeURIComponent(submittedProductCode)}`}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded bg-brand-primary px-5 text-xs font-bold text-white hover:bg-brand-secondary"
-            >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              {lang === 'bn' ? 'পণ্য পরিচালনা' : 'Manage Product'}
-            </Link>
-          )}
-          <Link
-            href="/products"
-            className="inline-flex min-h-[40px] items-center rounded border border-border bg-surface-warm px-5 text-xs font-bold text-ink-primary hover:border-brand-primary"
-          >
-            {t.sell.browseBtn}
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              setSubmittedTitle(null);
-              setSubmittedProductCode(null);
-              setCopiedCode(false);
-              setManagePassword('');
-              setTitle('');
-              setTitleBn('');
-              setShortDescription('');
-              setDescription('');
-              setListingType(defaultType);
-              setPrice(defaultType === 'donate' ? '0' : '');
-              setPriceOnRequest(false);
-              setDiscountType('percent');
-              setDiscountValue('');
-              setHasWarranty(false);
-              setWarrantyDays('');
-              setSpecs([{ key: '', value: '' }]);
-              setImages([]);
-            }}
-            className="inline-flex min-h-[40px] items-center rounded border border-border bg-surface-warm px-5 text-xs font-bold text-ink-primary hover:border-brand-primary"
-          >
-            {t.sell.postAnotherBtn}
-          </button>
-        </div>
-      </motion.div>
+      <SellSuccessCard
+        productCode={submittedProductCode}
+        onReset={() => {
+          setSubmittedTitle(null);
+          setSubmittedProductCode(null);
+          setManagePassword('');
+          setTitle('');
+          setTitleBn('');
+          setShortDescription('');
+          setDescription('');
+          setListingType(defaultType);
+          setPrice(defaultType === 'donate' ? '0' : '');
+          setPriceOnRequest(false);
+          setDiscountType('percent');
+          setDiscountValue('');
+          setHasWarranty(false);
+          setWarrantyDays('');
+          setSpecs([{ key: '', value: '' }]);
+          setImages([]);
+        }}
+      />
     );
   }
 
   return (
     <>
-      {typeof document !== 'undefined' &&
-        createPortal(
-          <AnimatePresence>
-            {showExpiryPopup && (
-              <motion.div
-                role="status"
-                aria-live="polite"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.25, ease: MOTION_EASE }}
-                className="fixed right-4 top-20 z-50 w-[min(360px,calc(100vw-2rem))] rounded-md border border-[#989a9e] bg-surface p-4 text-ink-primary shadow-xl"
-              >
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#545659]" aria-hidden="true" />
-                    <div className="text-xs leading-relaxed">
-                      <p className="font-bold">{t.sell.expiryWarningTitle}</p>
-                      <p className="mt-0.5 text-ink-secondary">{t.sell.expiryWarningBody}</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowExpiryPopup(false)}
-                    aria-label="Close notice"
-                    className="shrink-0 rounded p-0.5 text-ink-secondary hover:bg-surface-warm hover:text-ink-primary"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="mt-3 flex justify-end border-t border-border pt-2">
-                  <button
-                    type="button"
-                    onClick={dismissExpiryForever}
-                    className="text-[11px] font-bold text-ink-secondary underline underline-offset-2 transition-colors hover:text-ink-primary"
-                  >
-                    {lang === 'bn' ? 'আর দেখাবেন না' : "Don't show again"}
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>,
-          document.body
-        )}
+      <SellExpiryPopup
+        open={showExpiryPopup}
+        onClose={() => setShowExpiryPopup(false)}
+        onDismissForever={dismissExpiryForever}
+      />
 
       <motion.div
         initial={{ opacity: 0, y: 12 }}

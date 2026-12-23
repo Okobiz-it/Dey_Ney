@@ -1,0 +1,346 @@
+'use client';
+
+import {
+  DollarSign,
+  EyeOff,
+  GripVertical,
+  ImagePlus,
+  Loader2,
+  Save,
+  Trash2,
+  Truck,
+} from 'lucide-react';
+import { resolveAssetUrl } from '@/lib/api';
+import { useLanguage } from '@/lib/i18n';
+import { ScrollableSelect } from '@/components/ScrollableSelect';
+import { ProductImageItem } from '@/types/marketplace';
+
+export function ManageProductSidebarCards(props: {
+  status: string;
+  listingType: 'sell' | 'donate';
+  price: string;
+  setPrice: (v: string) => void;
+  priceOnRequest: boolean;
+  setPriceOnRequest: (v: boolean) => void;
+  discountType: 'percent' | 'fixed';
+  setDiscountType: (v: 'percent' | 'fixed') => void;
+  discountValue: string;
+  setDiscountValue: (v: string) => void;
+  images: ProductImageItem[];
+  setImages: React.Dispatch<React.SetStateAction<ProductImageItem[]>>;
+  draggedIdx: number | null;
+  setDraggedIdx: (v: number | null) => void;
+  reorderImages: (from: number, to: number) => void;
+  uploading: boolean;
+  handleUpload: (files: FileList | null) => Promise<void>;
+  deliveryAvailable: boolean;
+  setDeliveryAvailable: (v: boolean) => void;
+  hasWarranty: boolean;
+  setHasWarranty: (v: boolean) => void;
+  warrantyDays: string;
+  setWarrantyDays: (v: string) => void;
+  saving: boolean;
+  isDirty: boolean;
+  actionLoading: 'unlist' | 'delete' | null;
+  onRequestUnlist: () => void;
+  onRequestDelete: () => void;
+  onBack: () => void;
+}) {
+  const {
+    status,
+    listingType,
+    price,
+    setPrice,
+    priceOnRequest,
+    setPriceOnRequest,
+    discountType,
+    setDiscountType,
+    discountValue,
+    setDiscountValue,
+    images,
+    setImages,
+    draggedIdx,
+    setDraggedIdx,
+    reorderImages,
+    uploading,
+    handleUpload,
+    deliveryAvailable,
+    setDeliveryAvailable,
+    hasWarranty,
+    setHasWarranty,
+    warrantyDays,
+    setWarrantyDays,
+    saving,
+    isDirty,
+    actionLoading,
+    onRequestUnlist,
+    onRequestDelete,
+    onBack,
+  } = props;
+  const { lang } = useLanguage();
+
+  return (
+    <div className="space-y-5 lg:col-span-4">
+      <section className="space-y-4 rounded border border-border bg-surface p-4 shadow-sm sm:p-5">
+        <h2 className="flex items-center gap-2 border-b border-border pb-2.5 text-sm font-bold text-ink-primary">
+          <DollarSign className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+          {lang === 'bn' ? 'মূল্য ও ছাড়' : 'Pricing & Discount'}
+        </h2>
+
+        {listingType === 'donate' ? (
+          <p className="rounded border border-border bg-surface-warm p-3 text-xs font-semibold text-ink-primary">
+            {lang === 'bn'
+              ? 'এই পণ্যটি বিনামূল্যে (Donate) হিসেবে তালিকাভুক্ত হবে।'
+              : 'This item is listed as Give for Free (Donate).'}
+          </p>
+        ) : (
+          <>
+            <div>
+              <label className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'দাম (BDT ৳)' : 'Price (BDT ৳)'}
+              </label>
+              <input
+                type={priceOnRequest ? 'text' : 'number'}
+                min={0}
+                disabled={priceOnRequest}
+                required={!priceOnRequest}
+                value={
+                  priceOnRequest
+                    ? lang === 'bn'
+                      ? 'আলোচনা সাপেক্ষে'
+                      : 'Price on request'
+                    : price
+                }
+                onChange={(e) => setPrice(e.target.value)}
+                className="mt-1 min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm text-ink-primary disabled:opacity-60 focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
+              />
+              <label className="mt-2 flex items-center gap-2 text-xs font-medium text-ink-secondary">
+                <input
+                  type="checkbox"
+                  checked={priceOnRequest}
+                  onChange={(e) => setPriceOnRequest(e.target.checked)}
+                />
+                {lang === 'bn' ? 'আলোচনা সাপেক্ষে' : 'Price on request'}
+              </label>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'ছাড় (ঐচ্ছিক)' : 'Discount (Optional)'}
+              </label>
+              <div className="mt-1 flex gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  disabled={priceOnRequest}
+                  value={discountValue}
+                  onChange={(e) => setDiscountValue(e.target.value)}
+                  className="min-h-[40px] w-full rounded border border-border bg-input px-3 text-sm text-ink-primary disabled:opacity-60 focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
+                />
+                <ScrollableSelect
+                  value={discountType}
+                  onValueChange={(v) => setDiscountType(v as 'percent' | 'fixed')}
+                  buttonClassName="min-h-[40px] w-28 bg-input text-xs font-semibold"
+                  options={[
+                    { value: 'percent', label: lang === 'bn' ? '% শতাংশ' : '% Percent' },
+                    { value: 'fixed', label: lang === 'bn' ? '৳ টাকা' : '৳ Fixed' },
+                  ]}
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="space-y-3 rounded border border-border bg-surface p-4 shadow-sm sm:p-5">
+        <div className="flex items-center justify-between border-b border-border pb-2.5">
+          <div>
+            <h2 className="text-sm font-bold text-ink-primary">
+              {lang === 'bn' ? 'পণ্যের ছবি' : 'Product Images'}
+            </h2>
+            <p className="text-[11px] text-ink-secondary">
+              {lang === 'bn'
+                ? 'JPEG, PNG বা WebP (সর্বোচ্চ ৩টি)'
+                : 'JPEG, PNG, or WebP up to 5MB (max 3)'}
+            </p>
+          </div>
+          <span className="rounded border border-border bg-surface-warm px-2 py-0.5 text-[11px] font-bold text-ink-primary">
+            {images.length}/3
+          </span>
+        </div>
+
+        {images.length > 0 && (
+          <div className="grid grid-cols-3 gap-2">
+            {images.map((img, idx) => (
+              <div
+                key={img.url + idx}
+                draggable
+                onDragStart={() => setDraggedIdx(idx)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => {
+                  if (draggedIdx !== null) reorderImages(draggedIdx, idx);
+                  setDraggedIdx(null);
+                }}
+                className="group relative cursor-grab overflow-hidden rounded border border-border bg-input p-1 active:cursor-grabbing"
+              >
+                <img
+                  src={resolveAssetUrl(img.url)}
+                  alt=""
+                  className="aspect-[4/3] w-full rounded object-cover"
+                />
+                <GripVertical className="absolute left-1.5 top-1.5 h-3.5 w-3.5 rounded bg-black/55 p-0.5 text-white" />
+                <div className="mt-1 flex items-center justify-between px-0.5">
+                  {idx === 0 ? (
+                    <span className="rounded bg-brand-primary px-1.5 py-0.5 text-[9px] font-bold text-white">
+                      {lang === 'bn' ? 'প্রধান' : 'Main'}
+                    </span>
+                  ) : (
+                    <span className="text-[9px] font-medium text-ink-secondary">#{idx + 1}</span>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Remove image"
+                    onClick={() =>
+                      setImages((prev) =>
+                        prev.filter((_, i) => i !== idx).map((im, i) => ({ ...im, isMain: i === 0 }))
+                      )
+                    }
+                    className="rounded p-0.5 text-rose-700 hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {images.length < 3 && (
+          <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded border-2 border-dashed border-[#989a9e] bg-input px-4 py-6 text-center transition-colors hover:border-brand-primary hover:bg-surface-warm/70">
+            {uploading ? (
+              <Loader2 className="h-6 w-6 animate-spin text-brand-primary" aria-hidden="true" />
+            ) : (
+              <ImagePlus className="h-6 w-6 text-brand-primary" aria-hidden="true" />
+            )}
+            <span className="text-xs font-bold text-ink-primary">
+              {uploading
+                ? lang === 'bn'
+                  ? 'আপলোড হচ্ছে...'
+                  : 'Uploading...'
+                : lang === 'bn'
+                ? 'ছবি আপলোড করতে ক্লিক করুন'
+                : 'Click to upload Image'}
+            </span>
+            <span className="text-[11px] text-ink-secondary">
+              {lang === 'bn'
+                ? `আরও ${3 - images.length}টি ছবি যোগ করা যাবে`
+                : `Drag & drop or click to browse (${3 - images.length} remaining)`}
+            </span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={uploading}
+              className="hidden"
+              onChange={(e) => {
+                void handleUpload(e.target.files);
+                e.target.value = '';
+              }}
+            />
+          </label>
+        )}
+      </section>
+
+      <section className="space-y-3 rounded border border-border bg-surface p-4 shadow-sm sm:p-5">
+        <h2 className="flex items-center gap-2 border-b border-border pb-2.5 text-sm font-bold text-ink-primary">
+          <Truck className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+          {lang === 'bn' ? 'ডেলিভারি ও অ্যাকশন' : 'Delivery & Actions'}
+        </h2>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded border border-border bg-input px-3 py-2.5 text-xs font-semibold text-ink-primary">
+          <input
+            type="checkbox"
+            checked={deliveryAvailable}
+            onChange={(e) => setDeliveryAvailable(e.target.checked)}
+          />
+          {lang === 'bn' ? 'কুরিয়ার / ডেলিভারি সুবিধা আছে' : 'Courier / Delivery Eligible'}
+        </label>
+
+        <div className="space-y-2 rounded border border-border bg-input px-3 py-2.5">
+          <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-ink-primary">
+            <input
+              type="checkbox"
+              checked={hasWarranty}
+              onChange={(e) => setHasWarranty(e.target.checked)}
+            />
+            {lang === 'bn' ? 'ওয়ারেন্টি আছে' : 'Has Warranty'}
+          </label>
+          {hasWarranty && (
+            <input
+              type="number"
+              min={1}
+              placeholder={lang === 'bn' ? 'ওয়ারেন্টির দিন সংখ্যা' : 'Warranty days'}
+              value={warrantyDays}
+              onChange={(e) => setWarrantyDays(e.target.value)}
+              className="min-h-[36px] w-full rounded border border-border bg-surface px-3 text-xs text-ink-primary focus:border-brand-primary focus:outline-none"
+            />
+          )}
+        </div>
+
+        <div className="space-y-2 pt-2">
+          <button
+            type="submit"
+            disabled={saving || uploading || !isDirty}
+            className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded bg-brand-primary px-4 text-xs font-bold text-white shadow transition-colors hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {lang === 'bn' ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes'}
+          </button>
+
+          <p className="text-center text-[11px] text-ink-secondary">
+            {status === 'approved'
+              ? lang === 'bn'
+                ? 'আপনার বর্তমান অনুমোদিত পণ্যটি লাইভ থাকবে এবং নতুন পরিবর্তন অ্যাডমিন অনুমোদনের জন্য পাঠানো হবে।'
+                : 'Your current approved listing stays live while edits await admin approval.'
+              : lang === 'bn'
+              ? 'সংরক্ষণ করলে পুনরায় অ্যাডমিন অনুমোদনের জন্য পাঠানো হবে।'
+              : 'Saving sends edits back to admin approval.'}
+          </p>
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {status !== 'archived' && (
+              <button
+                type="button"
+                disabled={Boolean(actionLoading)}
+                onClick={onRequestUnlist}
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded border border-border bg-surface-warm px-3 text-xs font-bold text-ink-primary hover:border-brand-primary disabled:opacity-50"
+              >
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                {lang === 'bn' ? 'আনলিস্ট' : 'Unlist'}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={Boolean(actionLoading)}
+              onClick={onRequestDelete}
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-600 hover:text-white disabled:opacity-50 ${
+                status === 'archived' ? 'col-span-2' : ''
+              }`}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {lang === 'bn' ? 'মুছে ফেলুন' : 'Delete'}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex min-h-[38px] w-full items-center justify-center rounded border border-border bg-input px-4 text-xs font-bold text-ink-primary hover:border-brand-primary hover:bg-surface-warm"
+          >
+            {lang === 'bn' ? 'পেছনে যান' : 'Back'}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

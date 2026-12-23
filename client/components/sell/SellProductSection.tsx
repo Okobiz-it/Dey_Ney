@@ -242,13 +242,19 @@ export function SellProductSection(props: {
               {/* Specifications */}
               <div className="space-y-2.5 sm:col-span-2 border-t border-border pt-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-ink-primary">
-                    {t.sell.specsOptional}
+                  <span className="flex items-center gap-2 text-xs font-bold text-ink-primary">
+                    <span>{t.sell.specsOptional}</span>
+                    <span className="rounded bg-surface-warm px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary">
+                      {specs.length}/10
+                    </span>
                   </span>
                   <button
                     type="button"
-                    onClick={() => setSpecs((prev) => [...prev, { key: '', value: '' }])}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"
+                    disabled={specs.length >= 10}
+                    onClick={() =>
+                      setSpecs((prev) => (prev.length >= 10 ? prev : [...prev, { key: '', value: '' }]))
+                    }
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline"
                   >
                     <Plus className="h-3.5 w-3.5" /> {t.sell.addAttribute}
                   </button>

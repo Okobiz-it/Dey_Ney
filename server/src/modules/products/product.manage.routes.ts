@@ -56,7 +56,10 @@ const manageEditSchema = z.object({
   locationDivision: z.string().min(2).max(80).optional(),
   locationDistrict: z.string().min(2).max(80).optional(),
   streetAddress: z.string().max(300).optional(),
-  specifications: z.record(z.string().max(80), z.string().max(300)).optional(),
+  specifications: z
+    .record(z.string().max(80), z.string().max(300))
+    .refine((s) => Object.keys(s).length <= 10, 'Maximum 10 specifications allowed')
+    .optional(),
   images: z
     .array(productImageSchema)
     .min(1, 'At least one product photo is required')

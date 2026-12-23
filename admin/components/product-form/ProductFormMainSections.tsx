@@ -176,7 +176,7 @@ export function ProductFormMainSections(props: {
                 if (!initialProduct && val) {
                   const cat = allCats.find((c) => c._id === val);
                   if (cat?.attributeSchema?.length && specs.every((s) => !s.key.trim() && !s.value.trim())) {
-                    setSpecs(cat.attributeSchema.map((k) => ({ key: k, value: '' })));
+                    setSpecs(cat.attributeSchema.slice(0, 10).map((k) => ({ key: k, value: '' })));
                   }
                 }
               }}
@@ -328,11 +328,15 @@ export function ProductFormMainSections(props: {
           <div className="flex items-center gap-2">
             <Tag className="h-4 w-4 text-brand-primary" />
             <h2 className="text-sm font-bold text-ink-primary">Specifications &amp; Attributes</h2>
+            <span className="rounded bg-surface-warm px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary">
+              {specs.length}/10
+            </span>
           </div>
           <button
             type="button"
-            onClick={() => setSpecs((prev) => [...prev, { key: '', value: '' }])}
-            className="inline-flex items-center gap-1 rounded-lg border border-brand-primary/30 bg-brand-primary/5 px-3 py-1.5 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10"
+            disabled={specs.length >= 10}
+            onClick={() => setSpecs((prev) => (prev.length >= 10 ? prev : [...prev, { key: '', value: '' }]))}
+            className="inline-flex items-center gap-1 rounded-lg border border-brand-primary/30 bg-brand-primary/5 px-3 py-1.5 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" /> Add Attribute
           </button>
