@@ -107,14 +107,45 @@ router.post(
     const totalAmount = Math.max(0, unitPrice * body.quantity + deliveryFee);
     const orderNumber = generateOrderNumber();
 
+    const matchedVariant = Array.isArray(product.stockVariants)
+      ? product.stockVariants.find(
+          (v) => body.variantId && v._id && String(v._id) === body.variantId
+        ) ||
+        product.stockVariants.find((v) => {
+          const formatted = v.color ? `${v.label} · ${v.color}` : v.label;
+          return body.variantLabel && formatted === body.variantLabel;
+        })
+      : undefined;
+    const resolvedVariantColor =
+      body.variantColor?.trim() ||
+      (matchedVariant
+        ? product.stockOptionType === 'color'
+          ? matchedVariant.label
+          : matchedVariant.color
+        : undefined);
+    const resolvedVariantLabel =
+      body.variantLabel?.trim() ||
+      (matchedVariant
+        ? matchedVariant.color
+          ? `${matchedVariant.label} · ${matchedVariant.color}`
+          : matchedVariant.label
+        : undefined);
+    const resolvedOptionType =
+      body.variantOptionType?.trim() ||
+      (product.stockOptionType && product.stockOptionType !== 'simple'
+        ? product.stockOptionType
+        : undefined);
+
     let order;
     try {
       order = await OrderModel.create({
         orderNumber,
         productId: product._id,
         productTitle: product.title,
-        variantId: body.variantId?.trim() || null,
-        variantLabel: body.variantLabel ? sanitizePlainText(body.variantLabel, 140) : null,
+        variantId: body.variantId?.trim() || (matchedVariant?._id ? String(matchedVariant._id) : null),
+        variantLabel: resolvedVariantLabel ? sanitizePlainText(resolvedVariantLabel, 140) : null,
+        variantColor: resolvedVariantColor ? sanitizePlainText(resolvedVariantColor, 60) : null,
+        variantOptionType: resolvedOptionType ? sanitizePlainText(resolvedOptionType, 40) : null,
         quantity: body.quantity,
         unitPrice,
         totalAmount,
@@ -215,6 +246,7 @@ router.get(
       filter.$or = [
         { orderNumber: regex },
         { productTitle: regex },
+        { variantLabel: regex },
         { customerName: regex },
         { customerPhone: regex },
         { trackingCode: regex },
@@ -223,7 +255,7 @@ router.get(
 
     const [orders, filteredTotal, total, pending, dispatched, delivered] = await Promise.all([
       OrderModel.find(filter)
-        .populate('productId', 'title slug images')
+        .populate('productId', 'title slug images stockOptionType stockVariants productCode')
         .populate('courierShipmentId', 'trackingCode status provider')
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -367,7 +399,7 @@ router.get(
     const order = await OrderModel.findById(id)
       .populate(
         'productId',
-        'title titleBn slug images price priceType discountType discountValue discountPercent locationDistrict'
+        'title titleBn slug images price priceType discountType discountValue discountPercent locationDistrict productCode condition availability inventoryQuantity stockOptionType stockVariants'
       )
       .populate(
         'courierShipmentId',

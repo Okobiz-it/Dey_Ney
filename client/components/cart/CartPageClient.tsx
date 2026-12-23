@@ -87,6 +87,7 @@ export function CartPageClient() {
             productId: item.productId,
             variantId: item.variantId || undefined,
             variantLabel: item.variantLabel || undefined,
+            variantColor: item.variantColor || undefined,
             quantity: item.quantity,
             customerName: customerName.trim(),
             customerPhone: customerPhone.trim(),

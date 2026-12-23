@@ -78,6 +78,8 @@ export const publicOrderSchema = z.object({
   productId: z.string().optional(),
   variantId: z.string().max(60).optional(),
   variantLabel: z.string().max(140).optional(),
+  variantColor: z.string().max(60).optional(),
+  variantOptionType: z.string().max(40).optional(),
   quantity: z.number().int().min(1).max(50).default(1),
   customerName: z.string().min(2).max(120),
   customerPhone: z

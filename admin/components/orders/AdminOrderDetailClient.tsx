@@ -165,6 +165,42 @@ export function AdminOrderDetailClient({ orderId }: { orderId: string }) {
   const itemSubtotal = (Number(order?.unitPrice) || 0) * (Number(order?.quantity) || 1);
   const deliveryFee = Number(order?.deliveryFee) || 0;
 
+  const optionTypeLabels: Record<string, string> = {
+    size: 'Size',
+    color: 'Color',
+    size_color: 'Size + Color',
+    weight: 'Weight',
+    weight_color: 'Weight + Color',
+    year: 'Year',
+    year_color: 'Year + Color',
+    volume: 'Volume / Capacity',
+    pack: 'Pack / Set',
+    custom: 'Option',
+  };
+  const effectiveOptionType = order?.variantOptionType || product?.stockOptionType || 'simple';
+  const matchedVariant = Array.isArray(product?.stockVariants)
+    ? product.stockVariants.find(
+        (v: any) => order?.variantId && v._id && String(v._id) === String(order.variantId)
+      ) ||
+      product.stockVariants.find((v: any) => {
+        const formatted = v.color ? `${v.label} · ${v.color}` : v.label;
+        return order?.variantLabel && formatted === order.variantLabel;
+      })
+    : null;
+  const resolvedVariantColor =
+    order?.variantColor ||
+    (matchedVariant
+      ? effectiveOptionType === 'color'
+        ? matchedVariant.label
+        : matchedVariant.color
+      : null);
+  const currentOptionQty =
+    matchedVariant && typeof matchedVariant.quantity === 'number'
+      ? matchedVariant.quantity
+      : typeof product?.inventoryQuantity === 'number'
+      ? product.inventoryQuantity
+      : null;
+
   return (
     <PortalShell portalKind="admin">
       <div className="w-full space-y-5">
@@ -343,7 +379,62 @@ export function AdminOrderDetailClient({ orderId }: { orderId: string }) {
                         <span className="rounded-md border border-border bg-background px-2.5 py-1 font-semibold text-ink-primary">
                           Quantity: <span className="tabular-nums">&times;{order.quantity}</span>
                         </span>
+                        {product?.condition && (
+                          <span className="rounded-md border border-border bg-background px-2.5 py-1 font-semibold capitalize text-ink-secondary">
+                            Condition: {String(product.condition).replace('_', ' ')}
+                          </span>
+                        )}
+                        {product?.productCode && (
+                          <span className="rounded-md border border-border bg-background px-2.5 py-1 font-mono text-[11px] font-bold text-ink-secondary">
+                            {product.productCode}
+                          </span>
+                        )}
                       </div>
+
+                      {/* Ordered Stock / Variant Fulfillment Box (Admin-only stock count included) */}
+                      {(order.variantLabel || resolvedVariantColor || currentOptionQty !== null) && (
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-brand-primary/25 bg-emerald-50/50 px-3.5 py-2.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-brand-primary">
+                              {order.variantLabel
+                                ? `Selected ${optionTypeLabels[effectiveOptionType] || 'Option'}:`
+                                : 'Stock Info:'}
+                            </span>
+
+                            {resolvedVariantColor && (
+                              <span
+                                title={resolvedVariantColor}
+                                className="inline-flex h-5 w-5 shrink-0 rounded-full border border-white shadow-sm ring-1 ring-black/20"
+                                style={{ backgroundColor: resolvedVariantColor }}
+                              />
+                            )}
+
+                            {order.variantLabel ? (
+                              <span className="font-extrabold text-ink-primary">
+                                {order.variantLabel}
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-ink-secondary">
+                                Standard (Single Stock)
+                              </span>
+                            )}
+                          </div>
+
+                          {currentOptionQty !== null && (
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                                currentOptionQty === 0
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : currentOptionQty <= 5
+                                  ? 'bg-amber-100 text-amber-900'
+                                  : 'bg-emerald-100 text-emerald-900'
+                              }`}
+                            >
+                              {currentOptionQty} in stock now
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -591,6 +682,20 @@ export function AdminOrderDetailClient({ orderId }: { orderId: string }) {
                       {formatBdt(order.codAmount, 'fixed')}
                     </dd>
                   </div>
+                  <div className="flex items-center justify-between border-t border-border/70 pt-2">
+                    <dt className="text-ink-secondary">Parcel Weight</dt>
+                    <dd className="font-semibold tabular-nums text-ink-primary">
+                      {order.weightKg ?? 0.5} kg
+                    </dd>
+                  </div>
+                  {order.deliveryZone && (
+                    <div className="flex items-center justify-between">
+                      <dt className="text-ink-secondary">Delivery Zone</dt>
+                      <dd className="font-semibold text-ink-primary">
+                        {order.deliveryZone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </section>
 

@@ -14,6 +14,8 @@ export interface IOrder extends Document {
   productTitle: string;
   variantId?: string | null;
   variantLabel?: string | null;
+  variantColor?: string | null;
+  variantOptionType?: string | null;
   quantity: number;
   unitPrice: number;
   totalAmount: number;
@@ -48,6 +50,8 @@ const OrderSchema = new Schema<IOrder>(
     productTitle: { type: String, required: true },
     variantId: { type: String, default: null },
     variantLabel: { type: String, trim: true, maxlength: 140, default: null },
+    variantColor: { type: String, trim: true, maxlength: 60, default: null },
+    variantOptionType: { type: String, trim: true, maxlength: 40, default: null },
     quantity: { type: Number, required: true, min: 1, default: 1 },
     unitPrice: { type: Number, required: true, min: 0, default: 0 },
     totalAmount: { type: Number, required: true, min: 0, default: 0 },

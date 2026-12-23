@@ -471,6 +471,18 @@ export function AdminOrdersClient() {
                             <p className="max-w-[200px] truncate font-semibold text-ink-primary">
                               {o.productTitle} &times; {o.quantity}
                             </p>
+                            {o.variantLabel && (
+                              <span className="mt-0.5 inline-flex items-center gap-1 rounded border border-border bg-surface-warm px-1.5 py-0.5 text-[10px] font-bold text-ink-primary">
+                                {o.variantColor && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/20"
+                                    style={{ backgroundColor: o.variantColor }}
+                                  />
+                                )}
+                                <span className="max-w-[140px] truncate">{o.variantLabel}</span>
+                              </span>
+                            )}
                             <p className="text-[11px] font-bold tabular-nums text-brand-primary">
                               {formatBdt(o.totalAmount, 'fixed')} (
                               {o.paymentMethod === 'cod' ? `COD ৳${o.codAmount}` : 'Paid'})
