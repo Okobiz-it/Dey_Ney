@@ -4,6 +4,11 @@ import { Globe, Truck } from 'lucide-react';
 import { ScrollableSelect } from '../ScrollableSelect';
 import { UploadedImage } from './ProductFormDraftModals';
 import { ProductFormImagesCard } from './ProductFormImagesCard';
+import {
+  ProductFormStockSection,
+  StockOptionType,
+  StockVariantDraft,
+} from './ProductFormStockSection';
 
 export function ProductFormSidebarCards(props: {
   mode: 'admin_create' | 'admin_edit';
@@ -22,6 +27,10 @@ export function ProductFormSidebarCards(props: {
   setAvailability: (v: string) => void;
   inventoryQuantity: string;
   setInventoryQuantity: (v: string) => void;
+  stockOptionType: StockOptionType;
+  setStockOptionType: (v: StockOptionType) => void;
+  stockVariants: StockVariantDraft[];
+  setStockVariants: React.Dispatch<React.SetStateAction<StockVariantDraft[]>>;
   images: UploadedImage[];
   setImages: React.Dispatch<React.SetStateAction<UploadedImage[]>>;
   uploading: boolean;
@@ -64,6 +73,10 @@ export function ProductFormSidebarCards(props: {
     setAvailability,
     inventoryQuantity,
     setInventoryQuantity,
+    stockOptionType,
+    setStockOptionType,
+    stockVariants,
+    setStockVariants,
     images,
     setImages,
     uploading,
@@ -172,37 +185,33 @@ export function ProductFormSidebarCards(props: {
             </div>
           </div>
 
-          <div>
-            <label htmlFor="prod-avail" className="block text-xs font-semibold text-ink-primary">
-              Availability
-            </label>
-            <ScrollableSelect
-              id="prod-avail"
-              value={availability}
-              onValueChange={setAvailability}
-              className="mt-1.5"
-              buttonClassName="min-h-[42px] bg-background"
-              options={[
-                { value: 'in_stock', label: 'In Stock' },
-                { value: 'out_of_stock', label: 'Out of Stock' },
-                { value: 'discontinued', label: 'Discontinued' },
-              ]}
-            />
-          </div>
+          {mode === 'admin_edit' && (
+            <div>
+              <label htmlFor="prod-avail" className="block text-xs font-semibold text-ink-primary">
+                Availability
+              </label>
+              <ScrollableSelect
+                id="prod-avail"
+                value={availability === 'out_of_stock' ? 'out_of_stock' : 'in_stock'}
+                onValueChange={setAvailability}
+                className="mt-1.5"
+                buttonClassName="min-h-[42px] bg-background"
+                options={[
+                  { value: 'in_stock', label: 'In Stock' },
+                  { value: 'out_of_stock', label: 'Out of Stock' },
+                ]}
+              />
+            </div>
+          )}
 
-          <div>
-            <label htmlFor="prod-qty" className="block text-xs font-semibold text-ink-primary">
-              Stock Qty (Optional)
-            </label>
-            <input
-              id="prod-qty"
-              type="number"
-              min={0}
-              value={inventoryQuantity}
-              onChange={(e) => setInventoryQuantity(e.target.value)}
-              className="mt-1.5 min-h-[42px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-            />
-          </div>
+          <ProductFormStockSection
+            stockOptionType={stockOptionType}
+            setStockOptionType={setStockOptionType}
+            stockVariants={stockVariants}
+            setStockVariants={setStockVariants}
+            inventoryQuantity={inventoryQuantity}
+            setInventoryQuantity={setInventoryQuantity}
+          />
         </div>
       </section>
 

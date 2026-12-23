@@ -1,5 +1,6 @@
 import { portalFetch } from '@/lib/api';
 import { UploadedImage } from './ProductFormDraftModals';
+import { StockOptionType, StockVariantDraft } from './ProductFormStockSection';
 
 export interface ProductDraftData {
   title: string;
@@ -17,6 +18,8 @@ export interface ProductDraftData {
   discountValue: string;
   availability: string;
   inventoryQuantity: string;
+  stockOptionType: StockOptionType;
+  stockVariants: StockVariantDraft[];
   locationDivision: string;
   locationDistrict: string;
   streetAddress: string;
@@ -113,8 +116,25 @@ export function buildProductPayload(
         : Number(data.price) > 0
         ? Math.min(99, Math.round((Math.max(0, Number(data.discountValue)) / Number(data.price)) * 100))
         : 0,
-    availability: data.availability,
-    inventoryQuantity: data.inventoryQuantity !== '' ? Number(data.inventoryQuantity) : null,
+    availability: data.availability === 'out_of_stock' ? 'out_of_stock' : 'in_stock',
+    stockOptionType: data.stockOptionType || 'simple',
+    stockVariants:
+      data.stockOptionType && data.stockOptionType !== 'simple'
+        ? data.stockVariants
+            .filter((v) => v.label.trim().length > 0 && v.quantity !== '')
+            .map((v) => ({
+              ...(v._id ? { _id: v._id } : {}),
+              label: v.label.trim(),
+              ...(v.color.trim() ? { color: v.color.trim() } : {}),
+              quantity: Math.max(0, Math.round(Number(v.quantity) || 0)),
+            }))
+        : [],
+    inventoryQuantity:
+      data.stockOptionType && data.stockOptionType !== 'simple'
+        ? data.stockVariants.reduce((sum, v) => sum + Math.max(0, Math.round(Number(v.quantity) || 0)), 0)
+        : data.inventoryQuantity !== ''
+        ? Math.max(0, Math.round(Number(data.inventoryQuantity) || 0))
+        : 0,
     locationDivision: data.locationDivision,
     locationDistrict: data.locationDistrict,
     streetAddress: data.streetAddress || undefined,

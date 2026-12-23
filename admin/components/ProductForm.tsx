@@ -13,6 +13,11 @@ import {
 import { ProductFormMainSections } from './product-form/ProductFormMainSections';
 import { ProductFormSidebarCards } from './product-form/ProductFormSidebarCards';
 import {
+  isStockVariantRowComplete,
+  StockOptionType,
+  StockVariantDraft,
+} from './product-form/ProductFormStockSection';
+import {
   buildProductPayload,
   ProductDraftData,
   readDraftFromStorage,
@@ -65,12 +70,29 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
       ? String(initialProduct.discountPercent)
       : ''
   );
-  const [availability, setAvailability] = useState(initialProduct?.availability || 'in_stock');
+  const [availability, setAvailability] = useState(
+    initialProduct?.availability === 'out_of_stock' ? 'out_of_stock' : 'in_stock'
+  );
   const [inventoryQuantity, setInventoryQuantity] = useState(
     initialProduct?.inventoryQuantity !== null && initialProduct?.inventoryQuantity !== undefined
       ? String(initialProduct.inventoryQuantity)
       : ''
   );
+  const [stockOptionType, setStockOptionType] = useState<StockOptionType>(
+    (initialProduct?.stockOptionType as StockOptionType) || 'simple'
+  );
+  const [stockVariants, setStockVariants] = useState<StockVariantDraft[]>(() => {
+    const raw = initialProduct?.stockVariants;
+    if (Array.isArray(raw) && raw.length > 0) {
+      return raw.map((v: any) => ({
+        _id: v._id ? String(v._id) : undefined,
+        label: String(v.label || ''),
+        color: String(v.color || ''),
+        quantity: v.quantity !== undefined && v.quantity !== null ? String(v.quantity) : '',
+      }));
+    }
+    return [{ label: '', color: '', quantity: '' }];
+  });
   const [locationDivision, setLocationDivision] = useState(
     initialProduct?.locationDivision || getDivisionForDistrict(initialProduct?.locationDistrict)
   );
@@ -98,10 +120,9 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const [specs, setSpecs] = useState<{ key: string; value: string }[]>(() => {
     const raw = initialProduct?.specifications;
     if (raw && typeof raw === 'object') {
-      const entries = Object.entries(raw).map(([key, value]) => ({ key, value: String(value) }));
-      return entries.length > 0 ? entries : [{ key: '', value: '' }];
+      return Object.entries(raw).map(([key, value]) => ({ key, value: String(value) }));
     }
-    return [{ key: '', value: '' }];
+    return [];
   });
   const [images, setImages] = useState<UploadedImage[]>(initialProduct?.images || []);
   const [uploading, setUploading] = useState(false);
@@ -124,6 +145,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     () => ({
       title, titleBn, shortDescription, description, categoryId, subcategoryId, childCategoryId, brandId, modelId,
       price, priceOnRequest, discountType, discountValue, availability, inventoryQuantity,
+      stockOptionType, stockVariants,
       locationDivision, locationDistrict, streetAddress, condition, listingType,
       deliveryAvailable, hasWarranty, warrantyDays, isFeatured, keywordsText,
       seoTitle, seoDescription, specs, images,
@@ -131,6 +153,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     [
       title, titleBn, shortDescription, description, categoryId, subcategoryId, childCategoryId, brandId, modelId,
       price, priceOnRequest, discountType, discountValue, availability, inventoryQuantity,
+      stockOptionType, stockVariants,
       locationDivision, locationDistrict, streetAddress, condition, listingType,
       deliveryAvailable, hasWarranty, warrantyDays, isFeatured, keywordsText,
       seoTitle, seoDescription, specs, images,
@@ -143,6 +166,14 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     baselineJsonRef.current !== null &&
     currentDraftJson !== baselineJsonRef.current;
 
+  const hasValidStock =
+    stockOptionType === 'simple'
+      ? inventoryQuantity !== '' && Number(inventoryQuantity) >= 0
+      : stockVariants.length > 0 &&
+        stockVariants.every((v) => isStockVariantRowComplete(v, stockOptionType));
+  const hasValidSpecs = specs.every(
+    (s) => s.key.trim().length > 0 && s.value.trim().length > 0
+  );
   const isCreateMode = mode === 'admin_create';
   const hasRequiredFields =
     title.trim().length >= 3 &&
@@ -150,6 +181,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     Boolean(categoryId) &&
     Boolean(locationDivision) &&
     Boolean(locationDistrict) &&
+    hasValidStock &&
+    hasValidSpecs &&
     (listingType === 'donate' || priceOnRequest || (price !== '' && Number(price) >= 0)) &&
     (!hasWarranty || (warrantyDays !== '' && Number(warrantyDays) >= 1));
   const isCreateReady = hasRequiredFields && images.length > 0;
@@ -225,8 +258,10 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     if (typeof d.priceOnRequest === 'boolean') setPriceOnRequest(d.priceOnRequest);
     if (d.discountType === 'fixed' || d.discountType === 'percent') setDiscountType(d.discountType);
     if (typeof d.discountValue === 'string') setDiscountValue(d.discountValue);
-    if (typeof d.availability === 'string') setAvailability(d.availability);
+    if (typeof d.availability === 'string') setAvailability(d.availability === 'out_of_stock' ? 'out_of_stock' : 'in_stock');
     if (typeof d.inventoryQuantity === 'string') setInventoryQuantity(d.inventoryQuantity);
+    if (typeof d.stockOptionType === 'string') setStockOptionType(d.stockOptionType as StockOptionType);
+    if (Array.isArray(d.stockVariants)) setStockVariants(d.stockVariants);
     if (typeof d.locationDivision === 'string') setLocationDivision(d.locationDivision);
     if (typeof d.locationDistrict === 'string') setLocationDistrict(d.locationDistrict);
     if (typeof d.streetAddress === 'string') setStreetAddress(d.streetAddress);
@@ -478,6 +513,10 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
           setAvailability={setAvailability}
           inventoryQuantity={inventoryQuantity}
           setInventoryQuantity={setInventoryQuantity}
+          stockOptionType={stockOptionType}
+          setStockOptionType={setStockOptionType}
+          stockVariants={stockVariants}
+          setStockVariants={setStockVariants}
           images={images}
           setImages={setImages}
           uploading={uploading}

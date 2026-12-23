@@ -187,12 +187,6 @@ export function ProductFormMainSections(props: {
                 setChildCategoryId('');
                 setBrandId('');
                 setModelId('');
-                if (!initialProduct && val) {
-                  const cat = allCats.find((c) => c._id === val);
-                  if (cat?.attributeSchema?.length && specs.every((s) => !s.key.trim() && !s.value.trim())) {
-                    setSpecs(cat.attributeSchema.slice(0, 10).map((k) => ({ key: k, value: '' })));
-                  }
-                }
               }}
               placeholder="Select category"
               options={[
@@ -397,8 +391,17 @@ export function ProductFormMainSections(props: {
           </div>
           <button
             type="button"
-            disabled={specs.length >= 10}
-            onClick={() => setSpecs((prev) => (prev.length >= 10 ? prev : [...prev, { key: '', value: '' }]))}
+            disabled={
+              specs.length >= 10 ||
+              specs.some((r) => !r.key.trim() || !r.value.trim())
+            }
+            onClick={() =>
+              setSpecs((prev) =>
+                prev.length >= 10 || prev.some((r) => !r.key.trim() || !r.value.trim())
+                  ? prev
+                  : [...prev, { key: '', value: '' }]
+              )
+            }
             className="inline-flex items-center gap-1 rounded-lg border border-brand-primary/30 bg-brand-primary/5 px-3 py-1.5 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" /> Add Attribute
