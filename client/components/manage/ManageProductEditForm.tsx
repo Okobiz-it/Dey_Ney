@@ -158,7 +158,7 @@ export function ManageProductEditForm({
   const [streetAddress, setStreetAddress] = useState(product.streetAddress || '');
   const [specs, setSpecs] = useState<{ key: string; value: string }[]>(() => {
     const entries = Object.entries(product.specifications || {});
-    return entries.length > 0 ? entries.map(([key, value]) => ({ key, value })) : [{ key: '', value: '' }];
+    return entries.map(([key, value]) => ({ key, value }));
   });
   const [images, setImages] = useState<ProductImageItem[]>(product.images || []);
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
@@ -221,10 +221,7 @@ export function ManageProductEditForm({
         locationDivision: product.locationDivision || 'Dhaka',
         locationDistrict: product.locationDistrict || 'Dhaka',
         streetAddress: product.streetAddress || '',
-        specs: (() => {
-          const e = Object.entries(product.specifications || {});
-          return e.length > 0 ? e.map(([key, value]) => ({ key, value })) : [{ key: '', value: '' }];
-        })(),
+        specs: Object.entries(product.specifications || {}).map(([key, value]) => ({ key, value })),
         images: (product.images || []).map((i) => ({ url: i.url, isMain: i.isMain })),
       }),
     [product, initialCatId, resolvedInitialChain]
@@ -285,6 +282,14 @@ export function ManageProductEditForm({
     }
     if (hasWarranty && (!warrantyDays || Number(warrantyDays) < 1)) {
       onError(lang === 'bn' ? 'ওয়ারেন্টির দিন সংখ্যা লিখুন।' : 'Please enter the number of warranty days.');
+      return;
+    }
+    if (specs.some((r) => !r.key.trim() || !r.value.trim())) {
+      onError(
+        lang === 'bn'
+          ? 'পণ্যের বৈশিষ্ট্যের সব খালি ঘর পূরণ করুন অথবা মুছে ফেলুন।'
+          : 'Please complete or remove empty specification rows before saving.'
+      );
       return;
     }
     const specRecord: Record<string, string> = {};

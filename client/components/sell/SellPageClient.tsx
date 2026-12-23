@@ -73,7 +73,7 @@ function PublicSellContent() {
   const [deliveryAvailable, setDeliveryAvailable] = useState(true);
   const [hasWarranty, setHasWarranty] = useState(false);
   const [warrantyDays, setWarrantyDays] = useState('');
-  const [specs, setSpecs] = useState<{ key: string; value: string }[]>([{ key: '', value: '' }]);
+  const [specs, setSpecs] = useState<{ key: string; value: string }[]>([]);
   const [images, setImages] = useState<ProductImageItem[]>([]);
   const [managePassword, setManagePassword] = useState('');
 
@@ -137,6 +137,15 @@ function PublicSellContent() {
 
   const handleOpenPreview = () => {
     const subCatObj = allCats.find((c) => c._id === effectiveSubcategoryId);
+    if (specs.some((r) => !r.key.trim() || !r.value.trim())) {
+      setErrorMsg(
+        lang === 'bn'
+          ? 'পণ্যের বৈশিষ্ট্যের সব খালি ঘর পূরণ করুন অথবা মুছে ফেলুন।'
+          : 'Please complete or remove empty specification rows before submitting.'
+      );
+      return;
+    }
+
     const specRecord: Record<string, string> = {};
     for (const row of specs) {
       if (row.key.trim() && row.value.trim()) {
@@ -283,6 +292,15 @@ function PublicSellContent() {
         lang === 'bn'
           ? 'পণ্য পরিচালনার জন্য কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন।'
           : 'Please enter a product password of at least 4 characters.'
+      );
+      return;
+    }
+
+    if (specs.some((r) => !r.key.trim() || !r.value.trim())) {
+      setErrorMsg(
+        lang === 'bn'
+          ? 'পণ্যের বৈশিষ্ট্যের সব খালি ঘর পূরণ করুন অথবা মুছে ফেলুন।'
+          : 'Please complete or remove empty specification rows before submitting.'
       );
       return;
     }

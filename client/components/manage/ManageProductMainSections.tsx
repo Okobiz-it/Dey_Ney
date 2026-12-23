@@ -370,9 +370,16 @@ export function ManageProductMainSections(props: {
           </h2>
           <button
             type="button"
-            disabled={specs.length >= 10}
+            disabled={
+              specs.length >= 10 ||
+              specs.some((r) => !r.key.trim() || !r.value.trim())
+            }
             onClick={() =>
-              setSpecs((prev) => (prev.length >= 10 ? prev : [...prev, { key: '', value: '' }]))
+              setSpecs((prev) =>
+                prev.length >= 10 || prev.some((r) => !r.key.trim() || !r.value.trim())
+                  ? prev
+                  : [...prev, { key: '', value: '' }]
+              )
             }
             className="inline-flex min-h-[32px] items-center gap-1 rounded border border-border bg-input px-3 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -407,11 +414,7 @@ export function ManageProductMainSections(props: {
               <button
                 type="button"
                 aria-label="Remove attribute"
-                onClick={() =>
-                  setSpecs((prev) =>
-                    prev.length === 1 ? [{ key: '', value: '' }] : prev.filter((_, i) => i !== idx)
-                  )
-                }
+                onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
                 className="col-span-1 flex min-h-[38px] items-center justify-center rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

@@ -325,9 +325,16 @@ export function SellProductSection(props: {
                   </span>
                   <button
                     type="button"
-                    disabled={specs.length >= 10}
+                    disabled={
+                      specs.length >= 10 ||
+                      specs.some((r) => !r.key.trim() || !r.value.trim())
+                    }
                     onClick={() =>
-                      setSpecs((prev) => (prev.length >= 10 ? prev : [...prev, { key: '', value: '' }]))
+                      setSpecs((prev) =>
+                        prev.length >= 10 || prev.some((r) => !r.key.trim() || !r.value.trim())
+                          ? prev
+                          : [...prev, { key: '', value: '' }]
+                      )
                     }
                     className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline"
                   >
