@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Check,
   Mail,
@@ -60,6 +60,7 @@ export function ProductDetailSidebar({
   categoryObj,
   openChatForProduct,
 }: ProductDetailSidebarProps) {
+  const router = useRouter();
   const { lang, t } = useLanguage();
   const { addItem, hasItem } = useCart();
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
@@ -286,13 +287,34 @@ export function ProductDetailSidebar({
           )}
 
           {canOrderOnline && (
-            <Link
-              href={`/checkout?product=${encodeURIComponent(product.slug)}`}
+            <button
+              type="button"
+              onClick={() => {
+                if (!inCart) {
+                  addItem({
+                    productId: product._id,
+                    slug: product.slug,
+                    title: product.title,
+                    titleBn: product.titleBn,
+                    imageUrl: product.images?.[0]?.url,
+                    price: discountInfo.finalPrice,
+                    originalPrice: discountInfo.originalPrice,
+                    hasDiscount,
+                    priceType: product.priceType || 'fixed',
+                    listingType: product.listingType || 'sell',
+                    isOfficial: isOfficialProduct,
+                    sellerName,
+                    locationDistrict: product.locationDistrict,
+                    canOrderOnline,
+                  });
+                }
+                router.push('/cart');
+              }}
               className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary"
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               {t.detail.orderNow}
-            </Link>
+            </button>
           )}
         </div>
       </div>
