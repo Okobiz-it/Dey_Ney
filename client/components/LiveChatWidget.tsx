@@ -31,6 +31,7 @@ export function LiveChatWidget() {
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const vendorTypingClearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
+  const lastTypingEmitRef = useRef(0);
 
   const [connected, setConnected] = useState(false);
   const [readyForSocket, setReadyForSocket] = useState(false);
@@ -58,6 +59,7 @@ export function LiveChatWidget() {
       socketRef.current.emit('typing:stop', { conversationId: targetId });
     }
     isTypingRef.current = false;
+    lastTypingEmitRef.current = 0;
   };
 
   useEffect(() => {
@@ -239,7 +241,7 @@ export function LiveChatWidget() {
           setVendorTyping(true);
           vendorTypingClearRef.current = setTimeout(() => {
             setVendorTyping(false);
-          }, 4000);
+          }, 5000);
         } else {
           setVendorTyping(false);
         }
@@ -481,9 +483,14 @@ export function LiveChatWidget() {
           onDraftChange={(val) => {
             setDraft(val);
             if (val.trim().length > 0) {
-              if (!isTypingRef.current && socketRef.current?.connected) {
+              const now = Date.now();
+              if (
+                (!isTypingRef.current || now - lastTypingEmitRef.current >= 1500) &&
+                socketRef.current?.connected
+              ) {
                 socketRef.current.emit('typing:start', { conversationId: selectedConvId });
                 isTypingRef.current = true;
+                lastTypingEmitRef.current = now;
               }
               if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
               typingTimeoutRef.current = setTimeout(() => {

@@ -13,6 +13,7 @@ self.addEventListener('push', (event) => {
     icon: '/images/deyney-icon.png',
     badge: '/images/deyney-icon.png',
     tag: payload.tag || `deyney-${Date.now()}`,
+    renotify: true,
     data: { url: payload.url || '/admin/dashboard' },
   };
 

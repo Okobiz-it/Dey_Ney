@@ -299,6 +299,8 @@ router.post(
     }
     await conv.save();
 
+    const guestDisplayName =
+      conv.guestDisplayName || `Guest-${conv.visitorId.slice(0, 6).toUpperCase()}`;
     const io = getIO();
     if (io) {
       io.to(`conv:${conv._id}`).emit('message:new', msg);
@@ -309,8 +311,6 @@ router.post(
           unreadByVendor: conv.unreadByVendor,
         });
       } else {
-        const guestDisplayName =
-          conv.guestDisplayName || `Guest-${conv.visitorId.slice(0, 6).toUpperCase()}`;
         io.to('admin:support').emit('conversation:updated', {
           conversationId: String(conv._id),
           guestDisplayName,
@@ -319,15 +319,16 @@ router.post(
           unreadByVendor: conv.unreadByVendor,
           isNewVisitorMessage: true,
         });
-        if (!isAdminOnline() && shouldSendChatWebPush(String(conv._id))) {
-          void sendAdminWebPush({
-            title: `New Live Chat · ${guestDisplayName}`,
-            body: conv.lastMessagePreview || conv.productTitleSnapshot || 'Sent a new message',
-            url: '/admin/chats',
-            tag: `chat-${String(conv._id)}`,
-          });
-        }
       }
+    }
+
+    if (!conv.vendorId && !isAdminOnline()) {
+      void sendAdminWebPush({
+        title: `New Live Chat · ${guestDisplayName}`,
+        body: conv.lastMessagePreview || conv.productTitleSnapshot || 'Sent a new message',
+        url: '/admin/chats',
+        tag: `chat-${String(conv._id)}-${String(msg._id)}`,
+      });
     }
 
     const autoReply = await sendFirstMessageAutoReplyIfNeeded({

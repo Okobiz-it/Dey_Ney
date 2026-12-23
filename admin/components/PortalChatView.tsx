@@ -25,6 +25,7 @@ export function PortalChatView({ heading }: { heading: string }) {
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const guestTypingClearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
+  const lastTypingEmitRef = useRef(0);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileShowThread, setMobileShowThread] = useState(false);
@@ -44,6 +45,7 @@ export function PortalChatView({ heading }: { heading: string }) {
       socketRef.current.emit('typing:stop', { conversationId: targetId });
     }
     isTypingRef.current = false;
+    lastTypingEmitRef.current = 0;
   };
 
   useEffect(() => {
@@ -168,7 +170,7 @@ export function PortalChatView({ heading }: { heading: string }) {
           setGuestTyping(true);
           guestTypingClearRef.current = setTimeout(() => {
             setGuestTyping(false);
-          }, 4000);
+          }, 5000);
         } else {
           setGuestTyping(false);
         }
@@ -277,9 +279,14 @@ export function PortalChatView({ heading }: { heading: string }) {
   const handleDraftChange = (val: string) => {
     setDraft(val);
     if (val.trim().length > 0) {
-      if (!isTypingRef.current && socketRef.current?.connected) {
+      const now = Date.now();
+      if (
+        (!isTypingRef.current || now - lastTypingEmitRef.current >= 1500) &&
+        socketRef.current?.connected
+      ) {
         socketRef.current.emit('typing:start', { conversationId: selectedId });
         isTypingRef.current = true;
+        lastTypingEmitRef.current = now;
       }
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = setTimeout(() => {

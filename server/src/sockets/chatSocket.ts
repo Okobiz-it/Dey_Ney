@@ -13,7 +13,6 @@ import { sanitizePlainText } from '../utils/sanitize';
 import { isAdminRole } from '../middleware/authMiddleware';
 import { activePublicFilter } from '../modules/products/product.routes';
 import { sendAdminWebPush } from '../modules/notifications/push.service';
-import { shouldSendChatWebPush } from '../modules/conversations/conversation.routes';
 import { sendFirstMessageAutoReplyIfNeeded } from '../modules/conversations/autoReply';
 import { logger } from '../utils/logger';
 
@@ -371,12 +370,12 @@ export function attachChatSocket(server: http.Server): Server {
               unreadByVendor: conv.unreadByVendor,
               isNewVisitorMessage: true,
             });
-            if (!isAdminOnline() && shouldSendChatWebPush(String(conv._id))) {
+            if (!isAdminOnline()) {
               void sendAdminWebPush({
                 title: `New Live Chat · ${guestDisplayName}`,
                 body: conv.lastMessagePreview || conv.productTitleSnapshot || 'Sent a new message',
                 url: '/admin/chats',
-                tag: `chat-${String(conv._id)}`,
+                tag: `chat-${String(conv._id)}-${String(msg._id)}`,
               });
             }
           }
