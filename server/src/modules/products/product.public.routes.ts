@@ -342,21 +342,54 @@ router.get(
 
     if (q) {
       const tokens = q.split(/\s+/).filter((t) => t.length >= 2).slice(0, 6);
-      const regexConditions = tokens.length > 0
-        ? tokens.map((tok) => {
-            const rx = new RegExp(escapeRegex(tok), 'i');
-            return {
-              $or: [
-                { title: rx },
-                { titleBn: rx },
-                { shortDescription: rx },
-                { searchKeywords: rx },
-              ],
-            };
-          })
-        : [{ title: new RegExp(escapeRegex(q), 'i') }];
+      const qRegex = new RegExp(escapeRegex(q), 'i');
+      const matchedVendors = await VendorProfileModel.find({
+        businessName: qRegex,
+        status: 'active',
+      })
+        .select('_id')
+        .lean();
+      const vendorIds = matchedVendors.map((v) => v._id);
+      const matchesOfficial = /dey\s*ney|official|দেইনেই|অফিশিয়াল/i.test(q);
 
-      filter.$and = [...((filter.$and as unknown[]) || []), ...regexConditions];
+      const tokenConditions =
+        tokens.length > 0
+          ? tokens.map((tok) => {
+              const rx = new RegExp(escapeRegex(tok), 'i');
+              return {
+                $or: [
+                  { title: rx },
+                  { titleBn: rx },
+                  { shortDescription: rx },
+                  { searchKeywords: rx },
+                  { 'sellerInfo.name': rx },
+                  ...(vendorIds.length > 0 ? [{ vendorId: { $in: vendorIds } }] : []),
+                  ...(matchesOfficial ? [{ ownershipType: 'admin' }] : []),
+                ],
+              };
+            })
+          : [
+              {
+                $or: [
+                  { title: qRegex },
+                  { titleBn: qRegex },
+                  { 'sellerInfo.name': qRegex },
+                  ...(vendorIds.length > 0 ? [{ vendorId: { $in: vendorIds } }] : []),
+                  ...(matchesOfficial ? [{ ownershipType: 'admin' }] : []),
+                ],
+              },
+            ];
+
+      filter.$and = [
+        ...((filter.$and as unknown[]) || []),
+        {
+          $or: [
+            { $and: tokenConditions },
+            { 'sellerInfo.name': qRegex },
+            ...(vendorIds.length > 0 ? [{ vendorId: { $in: vendorIds } }] : []),
+          ],
+        },
+      ];
     }
 
     if (sortParam === 'popularity') {

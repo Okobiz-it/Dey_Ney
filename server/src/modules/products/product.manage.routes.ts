@@ -359,6 +359,95 @@ router.patch(
   })
 );
 
+const manageAvailabilitySchema = z.object({
+  password: z.string().min(1, 'Password is required').max(100),
+  availability: z.enum(['in_stock', 'out_of_stock']),
+});
+
+// POST /api/v1/products/manage/:productCode/availability (No admin approval required)
+router.post(
+  '/manage/:productCode/availability',
+  authRateLimiter,
+  validateBody(manageAvailabilitySchema),
+  asyncHandler(async (req, res) => {
+    const { password, availability } = req.body as z.infer<typeof manageAvailabilitySchema>;
+    const product = await verifyManagedProduct(String(req.params.productCode || ''), password);
+
+    product.availability = availability;
+    await product.save();
+
+    return sendSuccess(
+      res,
+      sanitizeManagedProduct(product.toObject() as unknown as Record<string, unknown>),
+      availability === 'out_of_stock'
+        ? 'Product marked as stock out.'
+        : 'Product is back in stock.'
+    );
+  })
+);
+
+// POST /api/v1/products/manage/:productCode/renew (Sends renewal request to admin approval queue)
+router.post(
+  '/manage/:productCode/renew',
+  authRateLimiter,
+  validateBody(managePasswordSchema),
+  asyncHandler(async (req, res) => {
+    const { password } = req.body as z.infer<typeof managePasswordSchema>;
+    const product = await verifyManagedProduct(String(req.params.productCode || ''), password);
+
+    if (product.status !== 'approved') {
+      throw new AppError(400, 'Only approved live listings can be renewed.', 'INVALID_STATUS');
+    }
+    if (product.pendingRenewal) {
+      throw new AppError(409, 'A renewal request is already pending admin approval.', 'ALREADY_PENDING');
+    }
+
+    product.pendingRenewal = true;
+    product.renewalRequestedAt = new Date();
+    product.seenByAdmin = false;
+    await product.save();
+
+    getIO()?.to('admin:support').emit('approval:new', {
+      id: String(product._id),
+      title: `Review: ${product.title}`,
+    });
+    getIO()?.to('admin:support').emit('admin:counts_changed');
+
+    await ProductModerationLogModel.create({
+      productId: product._id,
+      vendorId: product.vendorId || null,
+      action: 'renewal_requested',
+      actorId: new Types.ObjectId(),
+      actorRole: 'visitor',
+      previousStatus: product.status,
+      newStatus: product.status,
+      reason: 'Listing renewal requested by seller via Product ID & password',
+    });
+
+    const admins = await UserModel.find({ role: { $in: ['admin', 'super_admin'] }, status: 'active' })
+      .select('_id role')
+      .lean();
+    if (admins.length > 0) {
+      await NotificationModel.insertMany(
+        admins.map((a) => ({
+          recipientUserId: a._id,
+          recipientRole: a.role,
+          type: 'product_submitted',
+          title: 'Listing Renewal Request',
+          message: `Review: ${product.title} (${product.productCode}) — seller requested a 2-month renewal.`,
+          link: `/admin/approvals/${product._id}`,
+        }))
+      );
+    }
+
+    return sendSuccess(
+      res,
+      sanitizeManagedProduct(product.toObject() as unknown as Record<string, unknown>),
+      'Renewal request sent to admin for approval.'
+    );
+  })
+);
+
 // POST /api/v1/products/manage/:productCode/unlist (No admin approval required)
 router.post(
   '/manage/:productCode/unlist',

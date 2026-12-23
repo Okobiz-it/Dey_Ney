@@ -100,6 +100,8 @@ export interface IProduct extends Document {
   publishedAt?: Date;
   pendingRevision?: ProductRevisionSnapshot | null;
   hasPendingRevision: boolean;
+  pendingRenewal: boolean;
+  renewalRequestedAt?: Date | null;
   viewCount: number;
   clickCount: number;
   inquiryCount: number;
@@ -191,6 +193,8 @@ const productSchema = new Schema<IProduct>(
     publishedAt: { type: Date, index: true },
     pendingRevision: { type: Schema.Types.Mixed, default: null },
     hasPendingRevision: { type: Boolean, default: false, index: true },
+    pendingRenewal: { type: Boolean, default: false, index: true },
+    renewalRequestedAt: { type: Date, default: null },
     viewCount: { type: Number, default: 0, min: 0 },
     clickCount: { type: Number, default: 0, min: 0 },
     inquiryCount: { type: Number, default: 0, min: 0 },

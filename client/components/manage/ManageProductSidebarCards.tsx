@@ -2,12 +2,16 @@
 
 import { useState } from 'react';
 import {
+  Clock,
   DollarSign,
   EyeOff,
   GripVertical,
   ImagePlus,
   Loader2,
+  PackageCheck,
+  PackageX,
   Play,
+  RefreshCw,
   Save,
   Trash2,
   Truck,
@@ -20,6 +24,9 @@ import { ProductImageItem } from '@/types/marketplace';
 
 export function ManageProductSidebarCards(props: {
   status: string;
+  availability?: 'in_stock' | 'out_of_stock' | 'made_to_order' | 'discontinued';
+  expiresAt?: string | null;
+  pendingRenewal?: boolean;
   listingType: 'sell' | 'donate';
   price: string;
   setPrice: (v: string) => void;
@@ -44,13 +51,18 @@ export function ManageProductSidebarCards(props: {
   setWarrantyDays: (v: string) => void;
   saving: boolean;
   isDirty: boolean;
-  actionLoading: 'unlist' | 'delete' | null;
+  actionLoading: 'unlist' | 'delete' | 'stock' | 'renew' | null;
+  onToggleStock: (next: 'in_stock' | 'out_of_stock') => void;
+  onRequestRenew: () => void;
   onRequestUnlist: () => void;
   onRequestDelete: () => void;
   onBack: () => void;
 }) {
   const {
     status,
+    availability,
+    expiresAt,
+    pendingRenewal,
     listingType,
     price,
     setPrice,
@@ -76,11 +88,30 @@ export function ManageProductSidebarCards(props: {
     saving,
     isDirty,
     actionLoading,
+    onToggleStock,
+    onRequestRenew,
     onRequestUnlist,
     onRequestDelete,
     onBack,
   } = props;
   const { lang } = useLanguage();
+  const isOutOfStock = availability === 'out_of_stock';
+  const expiryInfo = (() => {
+    if (status !== 'approved' || !expiresAt) return null;
+    const target = new Date(expiresAt);
+    if (Number.isNaN(target.getTime())) return null;
+    const diffMs = target.getTime() - Date.now();
+    const expired = diffMs <= 0;
+    const totalHours = Math.max(0, Math.floor(diffMs / 3600000));
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    const formattedDate = target.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    return { expired, days, hours, formattedDate };
+  })();
   const [youtubeInput, setYoutubeInput] = useState('');
   const [youtubeError, setYoutubeError] = useState<string | null>(null);
 
@@ -429,6 +460,76 @@ export function ManageProductSidebarCards(props: {
               ? 'সংরক্ষণ করলে পুনরায় অ্যাডমিন অনুমোদনের জন্য পাঠানো হবে।'
               : 'Saving sends edits back to admin approval.'}
           </p>
+
+          {expiryInfo && (
+            <div className="rounded border border-amber-300/80 bg-amber-50/90 px-3 py-2.5 text-xs text-amber-950">
+              <div className="flex items-center gap-1.5 font-bold">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                <span>
+                  {lang === 'bn' ? 'স্বয়ংক্রিয় মুছে যাওয়ার সময়সীমা' : 'Auto-Delete Time Limit'}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-snug text-amber-900">
+                {expiryInfo.expired
+                  ? lang === 'bn'
+                    ? 'এই বিজ্ঞাপনের ২ মাসের মেয়াদ শেষ হয়েছে।'
+                    : 'The 2-month listing duration has expired.'
+                  : lang === 'bn'
+                  ? `বাকি আছে: ${new Intl.NumberFormat('bn-BD').format(expiryInfo.days)} দিন ${new Intl.NumberFormat('bn-BD').format(expiryInfo.hours)} ঘণ্টা (শেষ: ${expiryInfo.formattedDate})`
+                  : `${expiryInfo.days} day${expiryInfo.days === 1 ? '' : 's'} ${expiryInfo.hours} hr${expiryInfo.hours === 1 ? '' : 's'} left (expires ${expiryInfo.formattedDate})`}
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-2 pt-1">
+            <button
+              type="button"
+              disabled={Boolean(actionLoading)}
+              onClick={() => onToggleStock(isOutOfStock ? 'in_stock' : 'out_of_stock')}
+              className={`inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded border px-3 text-xs font-bold transition-colors disabled:opacity-50 ${
+                isOutOfStock
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                  : 'border-border bg-input text-ink-primary hover:border-brand-primary hover:bg-surface-warm'
+              }`}
+            >
+              {actionLoading === 'stock' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : isOutOfStock ? (
+                <PackageCheck className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+              ) : (
+                <PackageX className="h-3.5 w-3.5 text-rose-700" aria-hidden="true" />
+              )}
+              {isOutOfStock
+                ? lang === 'bn'
+                  ? 'পুনরায় স্টকে আনুন'
+                  : 'Undo Stock Out'
+                : lang === 'bn'
+                ? 'স্টক শেষ করুন'
+                : 'Mark Stock Out'}
+            </button>
+
+            {status === 'approved' && (
+              <button
+                type="button"
+                disabled={Boolean(actionLoading) || Boolean(pendingRenewal)}
+                onClick={onRequestRenew}
+                className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded border border-blue-300 bg-blue-50 px-3 text-xs font-bold text-blue-900 transition-colors hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {actionLoading === 'renew' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {pendingRenewal
+                  ? lang === 'bn'
+                    ? 'নবায়নের অনুরোধ অপেক্ষমাণ'
+                    : 'Renewal Pending Approval'
+                  : lang === 'bn'
+                  ? 'বিজ্ঞাপন নবায়ন করুন'
+                  : 'Renew Listing'}
+              </button>
+            )}
+          </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             {status !== 'archived' && (

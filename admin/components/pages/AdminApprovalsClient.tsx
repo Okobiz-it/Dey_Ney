@@ -16,11 +16,12 @@ type PendingConfirm =
       productId: string;
       title: string;
       isRevision: boolean;
+      isRenewal: boolean;
     }
   | {
       kind: 'bulk';
       decision: 'approve' | 'reject';
-      items: { productId: string; approveRevision: boolean }[];
+      items: { productId: string; approveRevision: boolean; approveRenewal: boolean }[];
     };
 
 export default function AdminApprovalsPage() {
@@ -79,14 +80,18 @@ export default function AdminApprovalsPage() {
           body: JSON.stringify({
             decision: confirmState.decision,
             approveRevision: confirmState.isRevision,
+            approveRenewal: confirmState.isRenewal,
           }),
         });
         setFeedback({
           type: 'ok',
-          text:
-            confirmState.decision === 'approve'
-              ? 'Listing approved and published.'
-              : 'Listing rejected and permanently removed.',
+          text: confirmState.isRenewal
+            ? confirmState.decision === 'approve'
+              ? 'Listing renewed for the next 2 months.'
+              : 'Renewal declined. The live listing will remain until its current expiry.'
+            : confirmState.decision === 'approve'
+            ? 'Listing approved and published.'
+            : 'Listing rejected and permanently removed.',
         });
         setSelectedIds((prev) => {
           const next = new Set(prev);
@@ -130,6 +135,7 @@ export default function AdminApprovalsPage() {
         approveRevision: Boolean(
           item.status === 'approved' && item.hasPendingRevision && item.pendingRevision
         ),
+        approveRenewal: Boolean(item.status === 'approved' && item.pendingRenewal),
       }));
     if (selectedItems.length === 0) return;
     setConfirmState({ kind: 'bulk', decision, items: selectedItems });
@@ -137,7 +143,11 @@ export default function AdminApprovalsPage() {
 
   const confirmTitle = confirmState
     ? confirmState.kind === 'single'
-      ? confirmState.decision === 'approve'
+      ? confirmState.isRenewal
+        ? confirmState.decision === 'approve'
+          ? 'Approve renewal for 2 more months?'
+          : 'Decline renewal request?'
+        : confirmState.decision === 'approve'
         ? 'Approve this listing?'
         : 'Reject this listing?'
       : confirmState.decision === 'approve'
@@ -147,12 +157,16 @@ export default function AdminApprovalsPage() {
 
   const confirmDescription = confirmState
     ? confirmState.kind === 'single'
-      ? confirmState.decision === 'approve'
+      ? confirmState.isRenewal
+        ? confirmState.decision === 'approve'
+          ? `"${confirmState.title}" will remain live on the marketplace for the next 2 months.`
+          : `Renewal for "${confirmState.title}" will be declined. It will remain active until its existing 2-month limit expires.`
+        : confirmState.decision === 'approve'
         ? `"${confirmState.title}" will be published live on the marketplace.`
         : `"${confirmState.title}" and its uploaded images will be permanently deleted.`
       : confirmState.decision === 'approve'
-      ? `All ${confirmState.items.length} selected listings will be published live on the marketplace.`
-      : `All ${confirmState.items.length} selected listings and their images will be permanently deleted.`
+      ? `All ${confirmState.items.length} selected listings will be published/renewed live on the marketplace.`
+      : `Selected new listings will be deleted. Any selected renewal requests will be declined without deleting active listings.`
     : '';
 
   return (
@@ -250,7 +264,9 @@ export default function AdminApprovalsPage() {
               {items.map((item) => {
                 const isRevision =
                   item.status === 'approved' && item.hasPendingRevision && item.pendingRevision;
+                const isRenewal = item.status === 'approved' && Boolean(item.pendingRenewal);
                 const display = isRevision ? item.pendingRevision : item;
+                const displayTitle = isRenewal ? `Review: ${display.title}` : display.title;
                 const sellerName =
                   item.sellerInfo?.name || item.vendorId?.businessName || 'Community Seller';
                 const sellerDistrict = item.locationDistrict || item.vendorId?.district || 'Dhaka';
@@ -290,9 +306,14 @@ export default function AdminApprovalsPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="truncate text-sm font-bold text-ink-primary hover:text-brand-primary">
-                              {display.title}
+                              {displayTitle}
                             </span>
-                            {isUnseen && (
+                            {isRenewal && (
+                              <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                                Renewal
+                              </span>
+                            )}
+                            {isUnseen && !isRenewal && (
                               <span
                                 className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                                   isRevision ? 'bg-blue-50 text-blue-800' : 'bg-amber-50 text-amber-800'
@@ -332,12 +353,13 @@ export default function AdminApprovalsPage() {
                             kind: 'single',
                             decision: 'approve',
                             productId: item._id,
-                            title: display.title,
+                            title: displayTitle,
                             isRevision: Boolean(isRevision),
+                            isRenewal,
                           })
                         }
-                        title="Approve & Publish"
-                        aria-label={`Approve ${display.title}`}
+                        title={isRenewal ? 'Approve Renewal (+2 Months)' : 'Approve & Publish'}
+                        aria-label={`Approve ${displayTitle}`}
                         className="inline-flex h-9 w-9 items-center justify-center rounded border border-emerald-200 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white disabled:opacity-40"
                       >
                         <Check className="h-4 w-4" />
@@ -350,12 +372,13 @@ export default function AdminApprovalsPage() {
                             kind: 'single',
                             decision: 'reject',
                             productId: item._id,
-                            title: display.title,
+                            title: displayTitle,
                             isRevision: Boolean(isRevision),
+                            isRenewal,
                           })
                         }
-                        title="Reject Listing"
-                        aria-label={`Reject ${display.title}`}
+                        title={isRenewal ? 'Decline Renewal' : 'Reject Listing'}
+                        aria-label={`Reject ${displayTitle}`}
                         className="inline-flex h-9 w-9 items-center justify-center rounded border border-rose-200 bg-rose-50 text-rose-700 transition-colors hover:bg-rose-600 hover:text-white disabled:opacity-40"
                       >
                         <X className="h-4 w-4" />

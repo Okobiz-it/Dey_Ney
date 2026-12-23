@@ -37,7 +37,10 @@ export interface ManagedProduct {
   specifications?: Record<string, string>;
   images: ProductImageItem[];
   status: 'draft' | 'pending_review' | 'approved' | 'rejected' | 'archived' | 'suspended';
+  availability?: 'in_stock' | 'out_of_stock' | 'made_to_order' | 'discontinued';
   hasPendingRevision?: boolean;
+  pendingRenewal?: boolean;
+  renewalRequestedAt?: string | null;
   rejectionReason?: string;
   expiresAt?: string | null;
   createdAt?: string;
@@ -80,6 +83,8 @@ export function ManageProductEditForm({
   password,
   onSaved,
   onBack,
+  onToggleStock,
+  onRequestRenew,
   onRequestUnlist,
   onRequestDelete,
   actionLoading,
@@ -89,9 +94,11 @@ export function ManageProductEditForm({
   password: string;
   onSaved: (updated: ManagedProduct, msg: string) => void;
   onBack: () => void;
+  onToggleStock: (next: 'in_stock' | 'out_of_stock') => void;
+  onRequestRenew: () => void;
   onRequestUnlist: () => void;
   onRequestDelete: () => void;
-  actionLoading: 'unlist' | 'delete' | null;
+  actionLoading: 'unlist' | 'delete' | 'stock' | 'renew' | null;
   onError: (msg: string) => void;
 }) {
   const { lang } = useLanguage();
@@ -319,6 +326,16 @@ export function ManageProductEditForm({
                 {lang === 'bn' ? 'পরিবর্তন অনুমোদনের অপেক্ষায়' : 'Edit Pending Approval'}
               </span>
             )}
+            {product.status === 'approved' && product.pendingRenewal && (
+              <span className="rounded border border-blue-300 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-900">
+                {lang === 'bn' ? 'নবায়ন অনুমোদনের অপেক্ষায়' : 'Renewal Pending Approval'}
+              </span>
+            )}
+            {product.availability === 'out_of_stock' && (
+              <span className="rounded border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                {lang === 'bn' ? 'স্টক শেষ' : 'Stock Out'}
+              </span>
+            )}
           </div>
           <h1 className="truncate text-lg font-extrabold text-ink-primary sm:text-xl">
             {lang === 'bn' ? 'সম্পাদনা: ' : 'Edit: '}
@@ -366,6 +383,9 @@ export function ManageProductEditForm({
 
         <ManageProductSidebarCards
           status={product.status}
+          availability={product.availability}
+          expiresAt={product.expiresAt}
+          pendingRenewal={Boolean(product.pendingRenewal)}
           listingType={listingType}
           price={price} setPrice={setPrice}
           priceOnRequest={priceOnRequest} setPriceOnRequest={setPriceOnRequest}
@@ -380,6 +400,8 @@ export function ManageProductEditForm({
           warrantyDays={warrantyDays} setWarrantyDays={setWarrantyDays}
           saving={saving} isDirty={isDirty}
           actionLoading={actionLoading}
+          onToggleStock={onToggleStock}
+          onRequestRenew={onRequestRenew}
           onRequestUnlist={onRequestUnlist}
           onRequestDelete={onRequestDelete}
           onBack={onBack}

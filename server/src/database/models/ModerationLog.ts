@@ -10,6 +10,9 @@ export interface IProductModerationLog extends Document {
     | 'revision_submitted'
     | 'revision_approved'
     | 'revision_rejected'
+    | 'renewal_requested'
+    | 'renewal_approved'
+    | 'renewal_rejected'
     | 'suspended'
     | 'archived'
     | 'admin_published';
@@ -34,6 +37,9 @@ const moderationLogSchema = new Schema<IProductModerationLog>(
         'revision_submitted',
         'revision_approved',
         'revision_rejected',
+        'renewal_requested',
+        'renewal_approved',
+        'renewal_rejected',
         'suspended',
         'archived',
         'admin_published',

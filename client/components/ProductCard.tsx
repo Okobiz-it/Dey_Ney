@@ -68,8 +68,9 @@ export function ProductCard({
     });
   };
 
+  const isOutOfStock = product.availability === 'out_of_stock';
   const isFree = product.listingType === 'donate' || product.price === 0;
-  const discountInfo = !isFree
+  const discountInfo = !isFree && !isOutOfStock
     ? getDiscountedPrice(
         product.price,
         product.discountType,
@@ -79,7 +80,11 @@ export function ProductCard({
     : { hasDiscount: false, finalPrice: 0, originalPrice: null, badgeLabel: '' };
   const hasDiscount = discountInfo.hasDiscount;
   const discountLabel = discountInfo.badgeLabel;
-  const priceDisplay = isFree
+  const priceDisplay = isOutOfStock
+    ? lang === 'bn'
+      ? 'স্টক শেষ'
+      : 'Stock Out'
+    : isFree
     ? t.card.giveForFree
     : product.priceType === 'on_request'
     ? t.card.priceOnRequest
@@ -151,10 +156,10 @@ export function ProductCard({
             <div className="flex min-w-0 flex-wrap items-baseline gap-1 sm:gap-1.5">
               <span
                 className={`whitespace-nowrap font-extrabold tabular-nums ${
-                  isFree || product.priceType === 'on_request'
+                  isOutOfStock || isFree || product.priceType === 'on_request'
                     ? 'text-[11px] sm:text-sm'
                     : 'text-xs sm:text-base'
-                } ${isFree ? 'text-[#404245]' : 'text-ink-primary'}`}
+                } ${isOutOfStock ? 'text-rose-700' : isFree ? 'text-[#404245]' : 'text-ink-primary'}`}
               >
                 {priceDisplay}
               </span>

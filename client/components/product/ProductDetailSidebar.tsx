@@ -66,10 +66,11 @@ export function ProductDetailSidebar({
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
 
+  const isOutOfStock = product.availability === 'out_of_stock';
   const canOrderOnline =
     isOfficialProduct &&
+    !isOutOfStock &&
     product.priceType !== 'on_request' &&
-    product.availability !== 'out_of_stock' &&
     product.availability !== 'discontinued' &&
     product.deliveryAvailable !== false;
   const inCart = hasItem(product._id);
@@ -102,28 +103,32 @@ export function ProductDetailSidebar({
           <div className="flex flex-wrap items-baseline gap-2.5">
             <p
               className={`text-lg font-extrabold tabular-nums sm:text-2xl ${
-                isFree ? 'text-[#404245]' : 'text-ink-primary'
+                isOutOfStock ? 'text-rose-700' : isFree ? 'text-[#404245]' : 'text-ink-primary'
               }`}
             >
-              {isFree
+              {isOutOfStock
+                ? lang === 'bn'
+                  ? 'স্টক শেষ'
+                  : 'Stock Out'
+                : isFree
                 ? t.card.giveForFree
                 : product.priceType === 'on_request'
                 ? `${lang === 'bn' ? 'দাম:' : 'Price:'} ${t.card.priceOnRequest}`
                 : `${lang === 'bn' ? 'দাম:' : 'Price:'} ${formatBdtPrice(discountInfo.finalPrice, 'fixed', lang)}`}
             </p>
-            {hasDiscount && discountInfo.originalPrice !== null && (
+            {!isOutOfStock && hasDiscount && discountInfo.originalPrice !== null && (
               <span className="text-sm font-semibold tabular-nums text-ink-secondary/75 line-through">
                 {formatBdtPrice(discountInfo.originalPrice, 'fixed', lang)}
               </span>
             )}
-            {hasDiscount && (
+            {!isOutOfStock && hasDiscount && (
               <span className="self-center rounded bg-[#19191a] px-2 py-0.5 text-xs font-extrabold text-[#fafafa]">
                 {discountLabel}
               </span>
             )}
           </div>
 
-          {isFree && <p className="mt-1 text-xs text-ink-secondary">{t.detail.freeGiveaway}</p>}
+          {!isOutOfStock && isFree && <p className="mt-1 text-xs text-ink-secondary">{t.detail.freeGiveaway}</p>}
         </div>
 
         <div className="border-t border-border pt-4">
@@ -154,7 +159,7 @@ export function ProductDetailSidebar({
         </div>
 
         <div className="space-y-2.5 border-t border-border pt-4">
-          {!isOfficialProduct && (sellerPhone || sellerEmail || whatsappHref) && (
+          {!isOutOfStock && !isOfficialProduct && (sellerPhone || sellerEmail || whatsappHref) && (
             <label className="flex cursor-pointer items-start gap-2 rounded-md border border-[#989a9e]/70 bg-input p-2.5 text-[11px] leading-snug text-ink-secondary">
               <input
                 type="checkbox"
@@ -173,8 +178,9 @@ export function ProductDetailSidebar({
           {(sellerPhone || sellerEmail) && (
             <button
               type="button"
-              disabled={!isOfficialProduct && !showContact && !disclaimerAccepted}
+              disabled={isOutOfStock || (!isOfficialProduct && !showContact && !disclaimerAccepted)}
               onClick={() => {
+                if (isOutOfStock) return;
                 const next = !showContact;
                 setShowContact(next);
                 if (next) {
@@ -189,11 +195,11 @@ export function ProductDetailSidebar({
               className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Phone className="h-4 w-4" aria-hidden="true" />
-              {showContact ? t.detail.hideContact : t.detail.showContact}
+              {showContact && !isOutOfStock ? t.detail.hideContact : t.detail.showContact}
             </button>
           )}
 
-          {showContact && (sellerPhone || sellerEmail) && (
+          {!isOutOfStock && showContact && (sellerPhone || sellerEmail) && (
             <div className="space-y-1.5 rounded-md border border-border bg-surface-warm/80 p-3 text-xs">
               {sellerPhone && (
                 <a
@@ -219,7 +225,9 @@ export function ProductDetailSidebar({
           {isOfficialProduct || !whatsappHref ? (
             <button
               type="button"
+              disabled={isOutOfStock}
               onClick={() => {
+                if (isOutOfStock) return;
                 trackEvent({
                   eventType: 'chat_open',
                   productId: product._id,
@@ -227,12 +235,12 @@ export function ProductDetailSidebar({
                 });
                 openChatForProduct(product);
               }}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-border bg-surface-warm text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-border bg-surface-warm text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary disabled:cursor-not-allowed disabled:opacity-45"
             >
               <MessageSquare className="h-4 w-4 text-brand-primary" aria-hidden="true" />
               {t.detail.chatAdmin}
             </button>
-          ) : !disclaimerAccepted ? (
+          ) : isOutOfStock || !disclaimerAccepted ? (
             <button
               type="button"
               disabled

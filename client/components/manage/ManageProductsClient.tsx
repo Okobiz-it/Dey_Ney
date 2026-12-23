@@ -29,11 +29,11 @@ function ManageProductsContent() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [actionLoading, setActionLoading] = useState<'unlist' | 'delete' | null>(null);
+  const [actionLoading, setActionLoading] = useState<'unlist' | 'delete' | 'stock' | 'renew' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [product, setProduct] = useState<ManagedProduct | null>(null);
-  const [confirmAction, setConfirmAction] = useState<'unlist' | 'delete' | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'unlist' | 'delete' | 'renew' | null>(null);
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,6 +61,67 @@ function ManageProductsContent() {
       setErrorMsg((err as Error).message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleStock = async (next: 'in_stock' | 'out_of_stock') => {
+    if (!product) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setActionLoading('stock');
+    try {
+      const res = await apiFetch<ManagedProduct>(
+        `/products/manage/${encodeURIComponent(product.productCode)}/availability`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ password, availability: next }),
+        }
+      );
+      setProduct(res.data);
+      setSuccessMsg(
+        next === 'out_of_stock'
+          ? lang === 'bn'
+            ? 'পণ্যটি স্টক শেষ হিসেবে চিহ্নিত করা হয়েছে।'
+            : 'Product marked as Stock Out immediately.'
+          : lang === 'bn'
+          ? 'পণ্যটি পুনরায় স্টকে আনা হয়েছে।'
+          : 'Product is back in stock immediately.'
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRenew = async () => {
+    if (!product) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setActionLoading('renew');
+    try {
+      const res = await apiFetch<ManagedProduct>(
+        `/products/manage/${encodeURIComponent(product.productCode)}/renew`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ password }),
+        }
+      );
+      setProduct(res.data);
+      setConfirmAction(null);
+      setSuccessMsg(
+        lang === 'bn'
+          ? 'বিজ্ঞাপন নবায়নের অনুরোধ অ্যাডমিনের কাছে পাঠানো হয়েছে।'
+          : 'Renewal request sent to admin for approval.'
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      setActionLoading(null);
     }
   };
 
@@ -295,6 +356,8 @@ function ManageProductsContent() {
               setConfirmAction(null);
               setErrorMsg(null);
             }}
+            onToggleStock={(next) => void handleToggleStock(next)}
+            onRequestRenew={() => setConfirmAction('renew')}
             onRequestUnlist={() => setConfirmAction('unlist')}
             onRequestDelete={() => setConfirmAction('delete')}
             actionLoading={actionLoading}
@@ -313,7 +376,11 @@ function ManageProductsContent() {
             >
               <div className="w-full max-w-sm space-y-4 rounded border border-border bg-surface p-5 shadow-2xl">
                 <h3 className="text-base font-bold text-ink-primary">
-                  {confirmAction === 'unlist'
+                  {confirmAction === 'renew'
+                    ? lang === 'bn'
+                      ? 'বিজ্ঞাপন নবায়ন করবেন?'
+                      : 'Renew this listing?'
+                    : confirmAction === 'unlist'
                     ? lang === 'bn'
                       ? 'পণ্যটি আনলিস্ট করবেন?'
                       : 'Unlist this product?'
@@ -322,7 +389,11 @@ function ManageProductsContent() {
                     : 'Delete this product permanently?'}
                 </h3>
                 <p className="text-xs leading-relaxed text-ink-secondary">
-                  {confirmAction === 'unlist'
+                  {confirmAction === 'renew'
+                    ? lang === 'bn'
+                      ? 'অ্যাডমিন অনুমোদনের জন্য একটি নবায়নের অনুরোধ পাঠানো হবে। অনুমোদিত হলে পণ্যটি পরবর্তী ২ মাসের জন্য মার্কেটপ্লেসে থাকবে।'
+                      : 'A renewal request will be sent to admin for approval. Once approved, your listing stays live for the next 2 months. If declined or ignored, it will be automatically deleted after its current 2-month limit.'
+                    : confirmAction === 'unlist'
                     ? lang === 'bn'
                       ? 'এটি সাথে সাথেই ওয়েবসাইট থেকে লুকিয়ে যাবে। অ্যাডমিন অনুমোদনের প্রয়োজন নেই।'
                       : 'It will be removed from the marketplace immediately without needing admin approval.'
@@ -342,7 +413,13 @@ function ManageProductsContent() {
                   <button
                     type="button"
                     disabled={Boolean(actionLoading)}
-                    onClick={() => void (confirmAction === 'unlist' ? handleUnlist() : handleDelete())}
+                    onClick={() =>
+                      void (confirmAction === 'renew'
+                        ? handleRenew()
+                        : confirmAction === 'unlist'
+                        ? handleUnlist()
+                        : handleDelete())
+                    }
                     className={`inline-flex min-h-[36px] items-center gap-1.5 rounded px-4 text-xs font-bold text-white disabled:opacity-50 ${
                       confirmAction === 'delete'
                         ? 'bg-rose-600 hover:bg-rose-700'
@@ -350,7 +427,11 @@ function ManageProductsContent() {
                     }`}
                   >
                     {actionLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {confirmAction === 'unlist'
+                    {confirmAction === 'renew'
+                      ? lang === 'bn'
+                        ? 'হ্যাঁ, নবায়ন করুন'
+                        : 'Yes, Request Renewal'
+                      : confirmAction === 'unlist'
                       ? lang === 'bn'
                         ? 'হ্যাঁ, আনলিস্ট করুন'
                         : 'Yes, Unlist'

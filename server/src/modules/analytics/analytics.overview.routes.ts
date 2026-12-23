@@ -112,7 +112,11 @@ router.get(
       ProductModel.countDocuments({ status: { $ne: 'archived' }, createdAt: dateRangeFilter }),
       ProductModel.countDocuments({ status: 'approved', createdAt: dateRangeFilter }),
       ProductModel.countDocuments({
-        $or: [{ status: 'pending_review' }, { status: 'approved', hasPendingRevision: true }],
+        $or: [
+          { status: 'pending_review' },
+          { status: 'approved', hasPendingRevision: true },
+          { status: 'approved', pendingRenewal: true },
+        ],
         updatedAt: dateRangeFilter,
       }),
       ProductModel.countDocuments({ status: 'rejected', createdAt: dateRangeFilter }),

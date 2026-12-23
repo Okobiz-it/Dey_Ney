@@ -58,7 +58,11 @@ router.get(
         },
       ]),
       ProductModel.countDocuments({
-        $or: [{ status: 'pending_review' }, { status: 'approved', hasPendingRevision: true }],
+        $or: [
+          { status: 'pending_review' },
+          { status: 'approved', hasPendingRevision: true },
+          { status: 'approved', pendingRenewal: true },
+        ],
         seenByAdmin: { $ne: true },
       }),
       OrderModel.countDocuments({

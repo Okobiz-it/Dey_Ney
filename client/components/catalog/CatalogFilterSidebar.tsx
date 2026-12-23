@@ -147,7 +147,8 @@ export function CatalogFilterSidebar(props: {
               />
               <input
                 id="sidebar-product-search"
-                type="search"
+                type="text"
+                inputMode="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={t.nav.searchPlaceholder}

@@ -21,6 +21,7 @@ const moderationDecisionSchema = z.object({
   decision: z.enum(['approve', 'reject', 'suspend']),
   reason: z.string().max(1000).optional(),
   approveRevision: z.boolean().optional(),
+  approveRenewal: z.boolean().optional(),
 });
 
 const bulkDecisionSchema = z.object({
@@ -30,6 +31,7 @@ const bulkDecisionSchema = z.object({
       z.object({
         productId: z.string().min(1),
         approveRevision: z.boolean().optional(),
+        approveRenewal: z.boolean().optional(),
       })
     )
     .min(1)
@@ -41,19 +43,30 @@ async function applyModerationDecision(params: {
   decision: 'approve' | 'reject' | 'suspend';
   reason?: string;
   approveRevision?: boolean;
+  approveRenewal?: boolean;
   actorId: string;
   actorRole: string;
   req: Request;
 }) {
-  const { productId, decision, reason, approveRevision, actorId, actorRole, req } = params;
+  const { productId, decision, reason, approveRevision, approveRenewal, actorId, actorRole, req } = params;
   const product = await ProductModel.findById(productId);
   if (!product) throw new AppError(404, 'Product not found', 'NOT_FOUND');
 
   const prevStatus = product.status;
   const cleanReason = reason ? sanitizePlainText(reason, 1000) : '';
+  const isRenewalDecision = Boolean(
+    product.status === 'approved' &&
+      product.pendingRenewal &&
+      (approveRenewal || !approveRevision) &&
+      decision !== 'suspend'
+  );
 
   // Rejecting a newly submitted listing permanently deletes it from MongoDB and Cloudinary
-  if (decision === 'reject' && !(approveRevision && product.hasPendingRevision && product.pendingRevision)) {
+  if (
+    decision === 'reject' &&
+    !isRenewalDecision &&
+    !(approveRevision && product.hasPendingRevision && product.pendingRevision)
+  ) {
     const allImages = [
       ...(Array.isArray(product.images) ? product.images : []),
       ...(Array.isArray(product.pendingRevision?.images) ? product.pendingRevision.images : []),
@@ -114,11 +127,27 @@ async function applyModerationDecision(params: {
     | 'rejected'
     | 'revision_approved'
     | 'revision_rejected'
+    | 'renewal_approved'
+    | 'renewal_rejected'
     | 'suspended' = 'approved';
 
   let replacedImages: typeof product.images = [];
 
-  if (approveRevision && product.hasPendingRevision && product.pendingRevision && decision !== 'suspend') {
+  if (isRenewalDecision) {
+    if (decision === 'approve') {
+      product.expiresAt = addTwoMonths(new Date());
+      product.pendingRenewal = false;
+      product.renewalRequestedAt = null;
+      product.approvedBy = new Types.ObjectId(actorId);
+      product.approvedAt = new Date();
+      logAction = 'renewal_approved';
+    } else {
+      // Declining a renewal leaves the current approved listing active until its original 2-month expiry
+      product.pendingRenewal = false;
+      product.renewalRequestedAt = null;
+      logAction = 'renewal_rejected';
+    }
+  } else if (approveRevision && product.hasPendingRevision && product.pendingRevision && decision !== 'suspend') {
     if (decision === 'approve') {
       const rev = product.pendingRevision;
       const prevImages = Array.isArray(product.images) ? [...product.images] : [];
@@ -281,7 +310,11 @@ router.get(
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 20, 100);
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const baseCondition = {
-      $or: [{ status: 'pending_review' }, { status: 'approved', hasPendingRevision: true }],
+      $or: [
+        { status: 'pending_review' },
+        { status: 'approved', hasPendingRevision: true },
+        { status: 'approved', pendingRenewal: true },
+      ],
     };
 
     const filter: Record<string, unknown> = q
@@ -350,6 +383,7 @@ router.post(
           productId: item.productId,
           decision,
           approveRevision: item.approveRevision,
+          approveRenewal: item.approveRenewal,
           actorId: req.auth!.sub,
           actorRole: req.auth!.role,
           req,
@@ -408,12 +442,13 @@ router.post(
   requireRole('admin', 'super_admin'),
   validateBody(moderationDecisionSchema),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const { decision, reason, approveRevision } = req.body as z.infer<typeof moderationDecisionSchema>;
+    const { decision, reason, approveRevision, approveRenewal } = req.body as z.infer<typeof moderationDecisionSchema>;
     const outcome = await applyModerationDecision({
       productId: String(req.params.productId),
       decision,
       reason,
       approveRevision,
+      approveRenewal,
       actorId: req.auth!.sub,
       actorRole: req.auth!.role,
       req,

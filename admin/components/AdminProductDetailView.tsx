@@ -58,7 +58,10 @@ export function AdminProductDetailView({
   const isPendingRevision = Boolean(
     product?.status === 'approved' && product?.hasPendingRevision && product?.pendingRevision
   );
-  const needsApprovalDecision = Boolean(product?.status === 'pending_review' || isPendingRevision);
+  const isPendingRenewal = Boolean(product?.status === 'approved' && product?.pendingRenewal);
+  const needsApprovalDecision = Boolean(
+    product?.status === 'pending_review' || isPendingRevision || isPendingRenewal
+  );
 
   useEffect(() => {
     if (!product?._id) return;
@@ -76,6 +79,7 @@ export function AdminProductDetailView({
         body: JSON.stringify({
           decision,
           ...(isPendingRevision ? { approveRevision: true } : {}),
+          ...(isPendingRenewal ? { approveRenewal: true } : {}),
         }),
       });
       void qc.invalidateQueries({ queryKey: ['admin-moderation-queue'] });
@@ -128,7 +132,11 @@ export function AdminProductDetailView({
     }
   }, [mode, product, needsApprovalDecision, router]);
 
-  const display = isPendingRevision && product?.pendingRevision ? product.pendingRevision : product;
+  const rawDisplay = isPendingRevision && product?.pendingRevision ? product.pendingRevision : product;
+  const display =
+    rawDisplay && isPendingRenewal
+      ? { ...rawDisplay, title: `Review: ${rawDisplay.title}` }
+      : rawDisplay;
   const images = display?.images || product?.images || [];
   const activeImg = images[selectedIdx] || images[0];
   const specs = display?.specifications ? Object.entries(display.specifications) : [];
@@ -323,7 +331,11 @@ export function AdminProductDetailView({
                         className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-brand-primary text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-secondary disabled:opacity-50"
                       >
                         <Check className="h-4 w-4" />
-                        {isPendingRevision ? 'Approve Revision' : 'Approve Listing'}
+                        {isPendingRenewal
+                          ? 'Approve Renewal (+2 Mo)'
+                          : isPendingRevision
+                          ? 'Approve Revision'
+                          : 'Approve Listing'}
                       </button>
                       <button
                         type="button"
@@ -332,7 +344,11 @@ export function AdminProductDetailView({
                         className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded border border-rose-200 bg-rose-50 text-xs font-bold text-danger transition-colors hover:bg-rose-600 hover:text-white disabled:opacity-50"
                       >
                         <X className="h-4 w-4" />
-                        {isPendingRevision ? 'Reject Revision' : 'Reject Listing'}
+                        {isPendingRenewal
+                          ? 'Decline Renewal'
+                          : isPendingRevision
+                          ? 'Reject Revision'
+                          : 'Reject Listing'}
                       </button>
                     </div>
                   ) : (
@@ -402,10 +418,24 @@ export function AdminProductDetailView({
 
       <ConfirmDialog
         open={Boolean(confirmDecision)}
-        title={confirmDecision === 'approve' ? 'Approve this listing?' : 'Reject this listing?'}
+        title={
+          isPendingRenewal
+            ? confirmDecision === 'approve'
+              ? 'Approve renewal for 2 more months?'
+              : 'Decline renewal request?'
+            : confirmDecision === 'approve'
+            ? 'Approve this listing?'
+            : 'Reject this listing?'
+        }
         description={
-          confirmDecision === 'approve'
+          isPendingRenewal
+            ? confirmDecision === 'approve'
+              ? `"${display?.title || 'This listing'}" will stay live on the marketplace for the next 2 months.`
+              : `Renewal for "${display?.title || 'This listing'}" will be declined. It will remain active until its original 2-month limit expires.`
+            : confirmDecision === 'approve'
             ? `"${display?.title || 'This listing'}" will be published live on the marketplace.`
+            : isPendingRevision
+            ? `Pending edits for "${display?.title || 'This listing'}" will be rejected. The live version remains unchanged.`
             : `"${display?.title || 'This listing'}" and its uploaded images will be permanently deleted.`
         }
         confirmLabel="Yes"
