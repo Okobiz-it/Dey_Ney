@@ -5,6 +5,7 @@ import { VendorProfileModel } from '../../database/models/VendorProfile';
 import { AppError } from '../../utils/apiResponse';
 import { isSafeUrl, isValidBdPhone, sanitizePlainText, slugify } from '../../utils/sanitize';
 import { deleteProductImages, isOwnedStorageKey } from '../uploads/storageAdapter';
+import { isYouTubeUrl } from '../../utils/youtube';
 
 export const PUBLIC_PRODUCT_PROJECTION =
   '-pendingRevision -hasPendingRevision -submittedByVisitorId -approvedBy -rejectionReason -seenByAdmin -lowStockThreshold -managePasswordHash';
@@ -110,6 +111,12 @@ export function assertOwnedProductImages(
   }
 
   for (const img of images) {
+    if (img.type === 'video' || isYouTubeUrl(img.url)) {
+      if (!isYouTubeUrl(img.url)) {
+        throw new AppError(400, 'Invalid YouTube video URL', 'INVALID_VIDEO_URL');
+      }
+      continue;
+    }
     const refs = [img.key, img.url, img.variants?.medium, img.variants?.thumb].filter(
       (v): v is string => typeof v === 'string' && v.trim().length > 0
     );
@@ -132,6 +139,8 @@ export const productImageSchema = z.object({
   url: safeUrlSchema,
   key: z.string().max(300).optional(),
   alt: z.string().max(200).optional(),
+  type: z.enum(['image', 'video']).optional(),
+  videoId: z.string().max(20).optional(),
   isMain: z.boolean().default(false),
   variants: z
     .object({
@@ -204,7 +213,10 @@ export const publicSubmitSchema = z.object({
   searchKeywords: z.array(z.string().max(60)).max(20).optional(),
   shortDescription: z.string().max(400).optional(),
   description: z.string().min(10).max(10000),
-  images: z.array(productImageSchema).min(1, 'At least one product photo is required').max(3, 'Maximum 3 photos allowed'),
+  images: z
+    .array(productImageSchema)
+    .min(1, 'At least one product photo or video is required')
+    .max(5, 'Maximum 5 photos/videos allowed'),
   deliveryAvailable: z.boolean().default(true),
   hasWarranty: z.boolean().default(false),
   warrantyDays: z.number().int().min(1).max(3650).nullable().optional(),

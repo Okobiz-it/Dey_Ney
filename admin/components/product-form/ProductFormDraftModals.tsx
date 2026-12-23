@@ -13,6 +13,8 @@ export interface UploadedImage {
   url: string;
   key?: string;
   alt?: string;
+  type?: 'image' | 'video';
+  videoId?: string;
   isMain: boolean;
   variants?: { thumb?: string; medium?: string };
 }

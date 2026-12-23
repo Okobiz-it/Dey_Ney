@@ -62,8 +62,8 @@ const manageEditSchema = z.object({
     .optional(),
   images: z
     .array(productImageSchema)
-    .min(1, 'At least one product photo is required')
-    .max(3, 'Maximum 3 photos allowed'),
+    .min(1, 'At least one product photo or video is required')
+    .max(5, 'Maximum 5 photos/videos allowed'),
 });
 
 function sanitizeManagedProduct(doc: Record<string, unknown>) {

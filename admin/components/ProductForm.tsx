@@ -295,7 +295,7 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
             variants: u.variants,
           };
         });
-        return [...prev, ...added].slice(0, 3);
+        return [...prev, ...added].slice(0, 5);
       });
     } catch (err) {
       setErrorMsg((err as Error).message);

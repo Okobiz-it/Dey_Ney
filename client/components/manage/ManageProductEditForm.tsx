@@ -199,7 +199,7 @@ export function ManageProductEditForm({
     try {
       const formData = new FormData();
       Array.from(files)
-        .slice(0, Math.max(1, 3 - images.length))
+        .slice(0, Math.max(1, 5 - images.length))
         .forEach((f) => formData.append('images', f));
       const res = await apiFetch<
         { key?: string; url: string; variants?: { thumb?: string; medium?: string } }[]
@@ -211,7 +211,7 @@ export function ManageProductEditForm({
           ...uploaded.map((u, idx) => ({
             url: u.url, key: u.key, variants: u.variants, isMain: prev.length === 0 && idx === 0,
           })),
-        ].slice(0, 3)
+        ].slice(0, 5)
       );
     } catch (err) {
       onError((err as Error).message);

@@ -137,7 +137,7 @@ export async function uploadProductImages(
   currentCount: number
 ): Promise<{ key: string; url: string; variants?: any }[]> {
   const formData = new FormData();
-  const remaining = Math.max(1, 3 - currentCount);
+  const remaining = Math.max(1, 5 - currentCount);
   Array.from(fileList)
     .slice(0, remaining)
     .forEach((f) => formData.append('images', f));

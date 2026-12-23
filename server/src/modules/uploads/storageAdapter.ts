@@ -3,6 +3,7 @@ import path from 'path';
 import { v2 as cloudinary } from 'cloudinary';
 import { env } from '../../config/env';
 import { ProductModel } from '../../database/models/Product';
+import { isYouTubeUrl } from '../../utils/youtube';
 
 export interface StoredFileResult {
   key: string;
@@ -208,6 +209,7 @@ export async function deleteProductImages(
   const targets = new Set<string>();
   for (const img of images) {
     if (!img) continue;
+    if ((img as { type?: string }).type === 'video' || isYouTubeUrl(img.url)) continue;
     const refs = [img.key, img.url, img.variants?.medium, img.variants?.thumb].filter(
       (v): v is string => typeof v === 'string' && v.trim().length > 0
     );

@@ -2,8 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Camera, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { resolveAssetUrl } from '@/lib/api';
+import { extractYouTubeVideoId, getYouTubeEmbedUrl, getYouTubeThumbUrl } from '@/lib/youtube';
 import { ProductImageItem } from '@/types/marketplace';
 import { MOTION_EASE } from '../MotionPrimitives';
 
@@ -46,7 +47,14 @@ export function ProductDetailGallery({
   const safeImages =
     images.length > 0 ? images : [{ url: '/images/product-placeholder.svg', isMain: true }];
   const activeImg = safeImages[selectedIdx] || safeImages[0];
-  const resolvedActiveUrl = resolveAssetUrl(activeImg.url);
+  const activeVideoId =
+    activeImg.type === 'video'
+      ? activeImg.videoId || extractYouTubeVideoId(activeImg.url)
+      : extractYouTubeVideoId(activeImg.url);
+  const isActiveVideo = Boolean(activeVideoId);
+  const resolvedActiveUrl = isActiveVideo
+    ? getYouTubeThumbUrl(activeVideoId!)
+    : resolveAssetUrl(activeImg.url);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (
@@ -122,50 +130,65 @@ export function ProductDetailGallery({
     <div className="rounded-lg border border-border bg-surface p-3 shadow-sm">
       <div
         ref={frameRef}
-        onMouseMove={handleMouseMove}
+        onMouseMove={isActiveVideo ? undefined : handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        className="relative aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-md bg-surface-warm"
+        className={`relative aspect-[4/3] w-full overflow-hidden rounded-md bg-surface-warm ${
+          isActiveVideo ? '' : 'cursor-zoom-in'
+        }`}
       >
-        <img
-          src={resolvedActiveUrl}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl"
-        />
-        <AnimatePresence mode="wait">
-          <motion.img
-            ref={imgRef}
-            key={activeImg.url}
-            src={resolvedActiveUrl}
-            alt={activeImg.alt || title}
-            initial={{ opacity: 0, scale: 0.99 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: MOTION_EASE }}
-            className="pointer-events-none relative z-10 h-full w-full select-none object-contain"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = '/images/product-placeholder.svg';
-            }}
+        {isActiveVideo && activeVideoId ? (
+          <iframe
+            key={activeVideoId}
+            src={getYouTubeEmbedUrl(activeVideoId)}
+            title={activeImg.alt || `${title} video`}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            className="relative z-10 h-full w-full border-0 bg-black"
           />
-        </AnimatePresence>
+        ) : (
+          <>
+            <img
+              src={resolvedActiveUrl}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl"
+            />
+            <AnimatePresence mode="wait">
+              <motion.img
+                ref={imgRef}
+                key={activeImg.url}
+                src={resolvedActiveUrl}
+                alt={activeImg.alt || title}
+                initial={{ opacity: 0, scale: 0.99 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22, ease: MOTION_EASE }}
+                className="pointer-events-none relative z-10 h-full w-full select-none object-contain"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = '/images/product-placeholder.svg';
+                }}
+              />
+            </AnimatePresence>
 
-        {/* Square Magnifier Loupe (1/5 of frame width, zooms only hovered region) */}
-        {loupe.active && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute z-15 border-2 border-[#fafafa] bg-surface-warm shadow-2xl ring-1 ring-[#19191a]/30"
-            style={{
-              width: `${lensSize}px`,
-              height: `${lensSize}px`,
-              left: `${lensLeft}px`,
-              top: `${lensTop}px`,
-              backgroundImage: `url("${resolvedActiveUrl}")`,
-              backgroundRepeat: 'no-repeat',
-              backgroundSize: `${loupe.drawW * ZOOM_FACTOR}px ${loupe.drawH * ZOOM_FACTOR}px`,
-              backgroundPosition: `${bgPosX}px ${bgPosY}px`,
-              zIndex: 15,
-            }}
-          />
+            {/* Square Magnifier Loupe (1/5 of frame width, zooms only hovered region) */}
+            {loupe.active && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute z-15 border-2 border-[#fafafa] bg-surface-warm shadow-2xl ring-1 ring-[#19191a]/30"
+                style={{
+                  width: `${lensSize}px`,
+                  height: `${lensSize}px`,
+                  left: `${lensLeft}px`,
+                  top: `${lensTop}px`,
+                  backgroundImage: `url("${resolvedActiveUrl}")`,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundSize: `${loupe.drawW * ZOOM_FACTOR}px ${loupe.drawH * ZOOM_FACTOR}px`,
+                  backgroundPosition: `${bgPosX}px ${bgPosY}px`,
+                  zIndex: 15,
+                }}
+              />
+            )}
+          </>
         )}
 
         {safeImages.length > 1 && (
@@ -198,31 +221,49 @@ export function ProductDetailGallery({
         )}
 
         <span className="pointer-events-none absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 rounded bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
-          <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+          {isActiveVideo ? (
+            <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+          ) : (
+            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
           {selectedIdx + 1}/{safeImages.length}
         </span>
       </div>
 
       {safeImages.length > 1 && (
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-          {safeImages.map((img, i) => (
-            <button
-              key={`${img.url}-${i}`}
-              type="button"
-              onClick={() => setSelectedIdx(i)}
-              className={`h-16 w-20 shrink-0 overflow-hidden rounded border-2 transition-opacity ${
-                i === selectedIdx
-                  ? 'border-brand-primary opacity-100'
-                  : 'border-border opacity-70 hover:opacity-100'
-              }`}
-            >
-              <img
-                src={resolveAssetUrl(img.variants?.thumb || img.url)}
-                alt={`${title} preview ${i + 1}`}
-                className="h-full w-full object-cover"
-              />
-            </button>
-          ))}
+          {safeImages.map((img, i) => {
+            const vidId =
+              img.type === 'video' ? img.videoId || extractYouTubeVideoId(img.url) : extractYouTubeVideoId(img.url);
+            const thumbUrl = vidId
+              ? getYouTubeThumbUrl(vidId)
+              : resolveAssetUrl(img.variants?.thumb || img.url);
+            return (
+              <button
+                key={`${img.url}-${i}`}
+                type="button"
+                onClick={() => setSelectedIdx(i)}
+                className={`relative h-16 w-20 shrink-0 overflow-hidden rounded border-2 transition-opacity ${
+                  i === selectedIdx
+                    ? 'border-brand-primary opacity-100'
+                    : 'border-border opacity-70 hover:opacity-100'
+                }`}
+              >
+                <img
+                  src={thumbUrl}
+                  alt={`${title} preview ${i + 1}`}
+                  className="h-full w-full object-cover"
+                />
+                {vidId && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/30">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white shadow">
+                      <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                    </span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

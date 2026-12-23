@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { Eye, EyeOff, GripVertical, ImagePlus, KeyRound, Loader2, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, GripVertical, ImagePlus, KeyRound, Loader2, Play, Trash2 } from 'lucide-react';
 import { apiFetch, resolveAssetUrl } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
+import { extractYouTubeVideoId, getYouTubeThumbUrl, getYouTubeWatchUrl } from '@/lib/youtube';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { ProductImageItem } from '@/types/marketplace';
 
@@ -71,6 +72,48 @@ export function SellSidebarSection(props: {
   } = props;
   const { lang, t } = useLanguage();
   const [showPassword, setShowPassword] = useState(false);
+  const [youtubeInput, setYoutubeInput] = useState('');
+  const [youtubeError, setYoutubeError] = useState<string | null>(null);
+
+  const handleAddYouTubeVideo = () => {
+    setYoutubeError(null);
+    if (images.length >= 5) {
+      setYoutubeError(
+        lang === 'bn' ? 'সর্বোচ্চ ৫টি ছবি বা ভিডিও যোগ করা যাবে।' : 'Maximum 5 photos/videos allowed.'
+      );
+      return;
+    }
+    const videoId = extractYouTubeVideoId(youtubeInput);
+    if (!videoId) {
+      setYoutubeError(
+        lang === 'bn'
+          ? 'সঠিক YouTube ভিডিও লিংক দিন।'
+          : 'Please enter a valid YouTube video URL.'
+      );
+      return;
+    }
+    if (images.some((item) => (item.videoId || extractYouTubeVideoId(item.url)) === videoId)) {
+      setYoutubeError(
+        lang === 'bn' ? 'এই ভিডিওটি আগেই যোগ করা হয়েছে।' : 'This video is already added.'
+      );
+      return;
+    }
+    const thumb = getYouTubeThumbUrl(videoId);
+    setImages((prev) =>
+      [
+        ...prev,
+        {
+          url: getYouTubeWatchUrl(videoId),
+          type: 'video' as const,
+          videoId,
+          alt: 'YouTube video',
+          isMain: prev.length === 0,
+          variants: { thumb, medium: thumb },
+        },
+      ].slice(0, 5)
+    );
+    setYoutubeInput('');
+  };
 
   return (
         <div className="space-y-6 lg:col-span-4">
@@ -224,11 +267,11 @@ export function SellSidebarSection(props: {
             </div>
           </section>
 
-          {/* Section 3: Product Images */}
+          {/* Section 3: Product Images & Videos */}
           <section className="space-y-4 rounded border border-border bg-surface p-4 shadow-sm sm:p-6">
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <h2 className="text-sm font-bold text-ink-primary">{t.sell.step3}</h2>
-              <span className="text-xs font-semibold text-ink-secondary">{images.length}/3</span>
+              <span className="text-xs font-semibold text-ink-secondary">{images.length}/5</span>
             </div>
 
             {images.length > 0 && (
@@ -236,122 +279,145 @@ export function SellSidebarSection(props: {
                 {images.length > 1 && (
                   <p className="text-[11px] font-medium text-ink-secondary">
                     {lang === 'bn'
-                      ? 'ছবি টেনে সামনে-পেছনে সাজাতে পারবেন'
-                      : 'Drag images to reorder how they appear on the product page.'}
+                      ? 'ছবি বা ভিডিও টেনে সামনে-পেছনে সাজাতে পারবেন'
+                      : 'Drag images or videos to reorder how they appear on the product page.'}
                   </p>
                 )}
                 <div className="grid grid-cols-3 gap-2.5">
-                  {images.map((img, i) => (
-                    <div
-                      key={`${img.url}-${i}`}
-                      draggable
-                      onDragStart={(e) => {
-                        setDraggedImgIdx(i);
-                        e.dataTransfer.effectAllowed = 'move';
-                      }}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = 'move';
-                        if (dragOverImgIdx !== i) setDragOverImgIdx(i);
-                      }}
-                      onDragLeave={() => {
-                        if (dragOverImgIdx === i) setDragOverImgIdx(null);
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (draggedImgIdx === null || draggedImgIdx === i) {
+                  {images.map((img, i) => {
+                    const videoId =
+                      img.type === 'video'
+                        ? img.videoId || extractYouTubeVideoId(img.url)
+                        : extractYouTubeVideoId(img.url);
+                    const isVideo = Boolean(videoId);
+                    const thumbSrc = videoId
+                      ? getYouTubeThumbUrl(videoId)
+                      : resolveAssetUrl(img.variants?.thumb || img.url);
+                    return (
+                      <div
+                        key={`${img.url}-${i}`}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggedImgIdx(i);
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverImgIdx !== i) setDragOverImgIdx(i);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverImgIdx === i) setDragOverImgIdx(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (draggedImgIdx === null || draggedImgIdx === i) {
+                            setDraggedImgIdx(null);
+                            setDragOverImgIdx(null);
+                            return;
+                          }
+                          setImages((prev) => {
+                            const next = [...prev];
+                            const [moved] = next.splice(draggedImgIdx, 1);
+                            next.splice(i, 0, moved);
+                            return next;
+                          });
                           setDraggedImgIdx(null);
                           setDragOverImgIdx(null);
-                          return;
-                        }
-                        setImages((prev) => {
-                          const next = [...prev];
-                          const [moved] = next.splice(draggedImgIdx, 1);
-                          next.splice(i, 0, moved);
-                          return next;
-                        });
-                        setDraggedImgIdx(null);
-                        setDragOverImgIdx(null);
-                      }}
-                      onDragEnd={() => {
-                        setDraggedImgIdx(null);
-                        setDragOverImgIdx(null);
-                      }}
-                      className={`relative cursor-grab overflow-hidden rounded border bg-input p-1.5 transition-all active:cursor-grabbing ${
-                        dragOverImgIdx === i && draggedImgIdx !== i
-                          ? 'border-brand-primary ring-2 ring-brand-primary/30'
-                          : draggedImgIdx === i
-                          ? 'border-brand-primary opacity-50'
-                          : 'border-border'
-                      }`}
-                    >
-                      <span
-                        title={lang === 'bn' ? 'টেনে সাজান' : 'Drag to reorder'}
-                        className="absolute left-2.5 top-2.5 z-10 rounded bg-black/55 p-0.5 text-white backdrop-blur-sm"
+                        }}
+                        onDragEnd={() => {
+                          setDraggedImgIdx(null);
+                          setDragOverImgIdx(null);
+                        }}
+                        className={`relative cursor-grab overflow-hidden rounded border bg-input p-1.5 transition-all active:cursor-grabbing ${
+                          dragOverImgIdx === i && draggedImgIdx !== i
+                            ? 'border-brand-primary ring-2 ring-brand-primary/30'
+                            : draggedImgIdx === i
+                            ? 'border-brand-primary opacity-50'
+                            : 'border-border'
+                        }`}
                       >
-                        <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
-                      <img
-                        src={resolveAssetUrl(img.variants?.thumb || img.url)}
-                        alt={`Upload ${i + 1}`}
-                        draggable={false}
-                        className="aspect-square w-full rounded object-cover"
-                      />
-                      <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setImages((prev) =>
-                              prev.map((item, idx) => ({ ...item, isMain: idx === i }))
-                            )
-                          }
-                          className={`rounded px-1.5 py-0.5 font-semibold ${
-                            img.isMain
-                              ? 'bg-brand-primary text-white'
-                              : 'bg-surface-warm text-ink-secondary hover:text-ink-primary'
-                          }`}
+                        <span
+                          title={lang === 'bn' ? 'টেনে সাজান' : 'Drag to reorder'}
+                          className="absolute left-2.5 top-2.5 z-10 rounded bg-black/55 p-0.5 text-white backdrop-blur-sm"
                         >
-                          {img.isMain
-                            ? lang === 'bn'
-                              ? 'মূল ছবি'
-                              : 'Main'
-                            : lang === 'bn'
-                            ? 'মূল ছবি করুন'
-                            : 'Set Main'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const removed = images[i];
-                            setImages((prev) => {
-                              const next = prev.filter((_, idx) => idx !== i);
-                              if (next.length > 0 && !next.some((item) => item.isMain)) {
-                                next[0] = { ...next[0], isMain: true };
-                              }
-                              return next;
-                            });
-                            const deleteKey = removed?.key || removed?.url;
-                            if (deleteKey) {
-                              void apiFetch('/uploads/public-images', {
-                                method: 'DELETE',
-                                body: JSON.stringify({ key: deleteKey }),
-                              }).catch(() => undefined);
+                          <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <div className="relative">
+                          <img
+                            src={thumbSrc}
+                            alt={isVideo ? 'YouTube video' : `Upload ${i + 1}`}
+                            draggable={false}
+                            className="aspect-square w-full rounded object-cover"
+                          />
+                          {isVideo && (
+                            <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded bg-black/25">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white shadow">
+                                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setImages((prev) =>
+                                prev.map((item, idx) => ({ ...item, isMain: idx === i }))
+                              )
                             }
-                          }}
-                          aria-label="Remove image"
-                          className="rounded p-1 text-danger hover:bg-rose-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                            className={`rounded px-1.5 py-0.5 font-semibold ${
+                              img.isMain
+                                ? 'bg-brand-primary text-white'
+                                : 'bg-surface-warm text-ink-secondary hover:text-ink-primary'
+                            }`}
+                          >
+                            {img.isMain
+                              ? lang === 'bn'
+                                ? 'মূল'
+                                : 'Main'
+                              : lang === 'bn'
+                              ? 'মূল করুন'
+                              : 'Set Main'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const removed = images[i];
+                              const removedIsVideo =
+                                removed?.type === 'video' || Boolean(extractYouTubeVideoId(removed?.url));
+                              setImages((prev) => {
+                                const next = prev.filter((_, idx) => idx !== i);
+                                if (next.length > 0 && !next.some((item) => item.isMain)) {
+                                  next[0] = { ...next[0], isMain: true };
+                                }
+                                return next;
+                              });
+                              if (!removedIsVideo) {
+                                const deleteKey = removed?.key || removed?.url;
+                                if (deleteKey) {
+                                  void apiFetch('/uploads/public-images', {
+                                    method: 'DELETE',
+                                    body: JSON.stringify({ key: deleteKey }),
+                                  }).catch(() => undefined);
+                                }
+                              }
+                            }}
+                            aria-label={isVideo ? 'Remove video' : 'Remove image'}
+                            className="rounded p-1 text-danger hover:bg-rose-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {images.length < 3 && (
+            {images.length < 5 && (
               <label
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
@@ -384,7 +450,7 @@ export function SellSidebarSection(props: {
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   multiple
-                  disabled={uploading || images.length >= 3}
+                  disabled={uploading || images.length >= 5}
                   onChange={(e) => {
                     const files = e.target.files;
                     void handleImageUpload(files);
@@ -393,6 +459,47 @@ export function SellSidebarSection(props: {
                   className="hidden"
                 />
               </label>
+            )}
+
+            {images.length < 5 && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="sell-youtube-url"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-ink-primary"
+                >
+                  <Play className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                  {lang === 'bn' ? 'YouTube ভিডিও লিংক (ঐচ্ছিক)' : 'YouTube Video URL (Optional)'}
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="sell-youtube-url"
+                    type="url"
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    value={youtubeInput}
+                    onChange={(e) => {
+                      setYoutubeInput(e.target.value);
+                      if (youtubeError) setYoutubeError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddYouTubeVideo();
+                      }
+                    }}
+                    className="min-h-[38px] w-full flex-1 rounded border border-border bg-input px-3 text-xs text-ink-primary placeholder:text-[#545659] focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddYouTubeVideo}
+                    className="inline-flex min-h-[38px] shrink-0 items-center justify-center rounded bg-brand-primary px-3.5 text-xs font-bold text-white transition-colors hover:bg-brand-secondary"
+                  >
+                    {lang === 'bn' ? 'যোগ করুন' : 'Add'}
+                  </button>
+                </div>
+                {youtubeError && (
+                  <p className="text-[11px] font-medium text-danger">{youtubeError}</p>
+                )}
+              </div>
             )}
 
             <div className="space-y-1.5 border-t border-border pt-3">

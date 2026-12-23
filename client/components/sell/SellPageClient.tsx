@@ -210,7 +210,7 @@ function PublicSellContent() {
     setUploading(true);
     try {
       const formData = new FormData();
-      const remaining = Math.max(1, 3 - images.length);
+      const remaining = Math.max(1, 5 - images.length);
       Array.from(files)
         .slice(0, remaining)
         .forEach((f) => formData.append('images', f));
@@ -231,7 +231,7 @@ function PublicSellContent() {
             variants: u.variants,
             isMain: prev.length === 0 && idx === 0,
           })),
-        ].slice(0, 3)
+        ].slice(0, 5)
       );
     } catch (err) {
       setErrorMsg((err as Error).message);

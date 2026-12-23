@@ -32,6 +32,8 @@ export interface ProductImage {
   url: string;
   key?: string;
   alt?: string;
+  type?: 'image' | 'video';
+  videoId?: string;
   isMain: boolean;
   variants?: {
     thumb?: string;
@@ -139,6 +141,8 @@ const productImageSchema = new Schema<ProductImage>(
     url: { type: String, required: true },
     key: { type: String },
     alt: { type: String, maxlength: 200 },
+    type: { type: String, enum: ['image', 'video'], default: 'image' },
+    videoId: { type: String, maxlength: 20 },
     isMain: { type: Boolean, default: false },
     variants: {
       thumb: { type: String },

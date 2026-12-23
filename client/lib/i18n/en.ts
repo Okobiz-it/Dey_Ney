@@ -225,7 +225,7 @@ export const en = {
       attrKeyPlaceholder: 'Attribute (e.g. Brand, Material)',
       attrValPlaceholder: 'Value (e.g. Samsung, Cotton)',
       deliveryAvailable: 'Courier / Delivery Available Across Bangladesh',
-      step3: '3. Product Photos * (Up to 3 - 1024×768px)',
+      step3: '3. Product Photos & Videos * (Up to 5)',
       addPhotos: 'Add Photos',
       uploading: 'Uploading...',
       photoHint: 'Upload clear JPEG, PNG, or WebP photos (max 5MB).',
