@@ -1,13 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { ChevronDown, MapPin, Search } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
 import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
-import { getLocalSearchHistory, pushLocalSearchHistory, trackEvent } from '@/lib/tracker';
-import { CategoryItem, ProductItem } from '@/types/marketplace';
+import { pushLocalSearchHistory, trackEvent } from '@/lib/tracker';
 import { LocationPickerModal } from './LocationPickerModal';
 
 interface MarketplaceSearchBarProps {
@@ -22,51 +19,11 @@ export function MarketplaceSearchBar({
   const router = useRouter();
   const { lang, t } = useLanguage();
   const inputId = useId();
-  const containerRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState('');
   const [selectedDivision, setSelectedDivision] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState('');
   const [locationModalOpen, setLocationModalOpen] = useState(false);
-  const [suggestions, setSuggestions] = useState<{
-    products: Pick<ProductItem, '_id' | 'title' | 'slug' | 'price' | 'priceType'>[];
-    categories: Pick<CategoryItem, '_id' | 'name' | 'slug'>[];
-  } | null>(null);
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>([]);
-
-  useEffect(() => {
-    setRecentSearches(getLocalSearchHistory());
-  }, [showDropdown]);
-
-  useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setSuggestions(null);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      try {
-        const res = await apiFetch<NonNullable<typeof suggestions>>(
-          `/products/suggestions?q=${encodeURIComponent(trimmed)}`
-        );
-        setSuggestions(res.data);
-      } catch {
-        setSuggestions(null);
-      }
-    }, 240);
-    return () => clearTimeout(timer);
-  }, [query]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setShowDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const submitSearch = (
     term: string,
@@ -75,7 +32,6 @@ export function MarketplaceSearchBar({
     const clean = term.trim();
     const div = locOverride !== undefined ? locOverride.division : selectedDivision;
     const dist = locOverride !== undefined ? locOverride.district : selectedDistrict;
-    setShowDropdown(false);
     const params = new URLSearchParams();
     if (clean) {
       pushLocalSearchHistory(clean);
@@ -100,7 +56,7 @@ export function MarketplaceSearchBar({
 
   if (variant === 'compact') {
     return (
-      <div ref={containerRef} className="space-y-2">
+      <div className="space-y-2">
         <button
           type="button"
           onClick={() => setLocationModalOpen(true)}
@@ -160,7 +116,7 @@ export function MarketplaceSearchBar({
   }
 
   return (
-    <div ref={containerRef} className="relative z-30 w-full max-w-2xl">
+    <div className="relative z-30 w-full max-w-2xl">
       <div className="flex flex-row items-stretch gap-1.5 sm:gap-2">
         <button
           type="button"
@@ -191,11 +147,7 @@ export function MarketplaceSearchBar({
               type="search"
               name="q"
               value={query}
-              onFocus={() => setShowDropdown(true)}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setShowDropdown(true);
-              }}
+              onChange={(e) => setQuery(e.target.value)}
               placeholder={t.nav.searchPlaceholder}
               autoCorrect="off"
               autoCapitalize="none"
@@ -212,82 +164,6 @@ export function MarketplaceSearchBar({
           </form>
         </search>
       </div>
-
-      {showDropdown && (suggestions || recentSearches.length > 0) && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 rounded-md border border-border bg-surface p-3.5 text-left text-ink-primary shadow-2xl">
-          {suggestions && (suggestions.categories.length > 0 || suggestions.products.length > 0) ? (
-            <div className="space-y-3">
-              {suggestions.categories.length > 0 && (
-                <div>
-                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-                    {t.nav.categories}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {suggestions.categories.map((c) => (
-                      <Link
-                        key={c._id}
-                        href={`/products?category=${encodeURIComponent(c.slug)}`}
-                        onClick={() => setShowDropdown(false)}
-                        className="rounded border border-border bg-surface-warm px-2.5 py-1 text-xs font-medium text-ink-primary hover:border-brand-primary hover:text-brand-primary"
-                      >
-                        {c.name}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {suggestions.products.length > 0 && (
-                <div>
-                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-                    {t.nav.products}
-                  </p>
-                  <ul className="divide-y divide-border">
-                    {suggestions.products.map((p) => (
-                      <li key={p._id}>
-                        <Link
-                          href={`/products/${p.slug}`}
-                          onClick={() => setShowDropdown(false)}
-                          className="flex items-center justify-between px-2 py-2 text-sm text-ink-primary hover:bg-surface-warm hover:text-brand-primary"
-                        >
-                          <span className="truncate font-medium">{p.title}</span>
-                          <span className="ml-3 shrink-0 rounded bg-surface-warm px-2 py-0.5 text-xs font-bold tabular-nums text-ink-primary">
-                            {p.priceType === 'on_request'
-                              ? t.card.priceOnRequest
-                              : p.price === 0
-                              ? t.card.giveForFree
-                              : `৳${new Intl.NumberFormat(lang === 'bn' ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 0 }).format(p.price ?? 0)}`}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          ) : recentSearches.length > 0 ? (
-            <div>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-                {t.nav.recentSearches}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {recentSearches.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    onClick={() => {
-                      setQuery(term);
-                      submitSearch(term);
-                    }}
-                    className="rounded border border-border bg-surface-warm px-2.5 py-1 text-xs font-medium text-ink-primary hover:border-brand-primary hover:text-brand-primary"
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      )}
 
       <LocationPickerModal
         open={locationModalOpen}

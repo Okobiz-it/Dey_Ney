@@ -46,7 +46,7 @@ export function CatalogBrowser({
 
   const [q, setQ] = useState(searchParams.get('q') || '');
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '');
-  const lastSearchThrottleRef = useRef<number>(0);
+  const lastCommittedQRef = useRef<string>(searchParams.get('q') || '');
   const [category, setCategory] = useState(
     lockedCategory ? lockedCategory.slug : searchParams.get('category') || ''
   );
@@ -85,8 +85,11 @@ export function CatalogBrowser({
     const nextMin = searchParams.get('minPrice') || '';
     const nextMax = searchParams.get('maxPrice') || '';
     const nextQ = searchParams.get('q') || '';
-    setQ(nextQ);
-    setSearchInput(nextQ);
+    if (nextQ !== lastCommittedQRef.current) {
+      lastCommittedQRef.current = nextQ;
+      setQ(nextQ);
+      setSearchInput(nextQ);
+    }
     setCategory(lockedCategory ? lockedCategory.slug : searchParams.get('category') || '');
     setDivision(searchParams.get('division') || '');
     setDistrict(searchParams.get('district') || '');
@@ -103,33 +106,23 @@ export function CatalogBrowser({
     setSort(searchParams.get('sort') || 'popularity');
   }, [searchParams, lockedCategory]);
 
-  // Combined leading-edge throttle (450ms) + trailing-edge debounce (280ms) for live sidebar search
+  // Trailing-edge debounce (500ms) so search fires only after the user finishes typing
   useEffect(() => {
     const trimmed = searchInput.trim();
-    if (trimmed === q) return;
+    if (trimmed === lastCommittedQRef.current) return;
 
-    const commitSearch = (val: string) => {
-      lastSearchThrottleRef.current = Date.now();
-      setQ(val);
+    const timer = setTimeout(() => {
+      lastCommittedQRef.current = trimmed;
+      setQ(trimmed);
       const next = new URLSearchParams(searchParams.toString());
-      if (val) next.set('q', val);
+      if (trimmed) next.set('q', trimmed);
       else next.delete('q');
       const qs = next.toString();
       router.replace(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
-    };
-
-    const elapsed = Date.now() - lastSearchThrottleRef.current;
-    if (elapsed >= 450) {
-      commitSearch(trimmed);
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      commitSearch(trimmed);
-    }, 280);
+    }, 500);
 
     return () => clearTimeout(timer);
-  }, [searchInput, q, searchParams, basePath, router]);
+  }, [searchInput, searchParams, basePath, router]);
 
   const categoriesQuery = useQuery({
     queryKey: ['categories', 'all'],
@@ -243,6 +236,7 @@ export function CatalogBrowser({
   };
 
   const clearAllFilters = () => {
+    lastCommittedQRef.current = '';
     setQ('');
     setSearchInput('');
     if (!lockedCategory) setCategory('');
