@@ -20,6 +20,9 @@ export interface CartItem {
   sellerName: string;
   locationDistrict?: string;
   canOrderOnline?: boolean;
+  variantId?: string;
+  variantLabel?: string;
+  variantColor?: string;
 }
 
 interface CartContextValue {
@@ -27,11 +30,14 @@ interface CartContextValue {
   totalCount: number;
   hydrated: boolean;
   addItem: (item: Omit<CartItem, 'quantity'>, quantity?: number) => void;
-  removeItem: (productId: string) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
+  removeItem: (productId: string, variantLabel?: string) => void;
+  updateQuantity: (productId: string, quantity: number, variantLabel?: string) => void;
   clearCart: () => void;
-  hasItem: (productId: string) => boolean;
+  hasItem: (productId: string, variantLabel?: string) => boolean;
 }
+
+const cartMatch = (item: CartItem, productId: string, variantLabel?: string) =>
+  item.productId === productId && (item.variantLabel || '') === (variantLabel || '');
 
 const CartContext = createContext<CartContextValue | null>(null);
 
@@ -89,7 +95,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     (incoming: Omit<CartItem, 'quantity'>, quantity = 1) => {
       const qtyToAdd = Math.max(1, Math.min(99, Math.round(quantity)));
       persist((prev) => {
-        const idx = prev.findIndex((i) => i.productId === incoming.productId);
+        const idx = prev.findIndex((i) => cartMatch(i, incoming.productId, incoming.variantLabel));
         if (idx >= 0) {
           const copy = [...prev];
           copy[idx] = {
@@ -106,17 +112,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const removeItem = useCallback(
-    (productId: string) => {
-      persist((prev) => prev.filter((i) => i.productId !== productId));
+    (productId: string, variantLabel?: string) => {
+      persist((prev) => prev.filter((i) => !cartMatch(i, productId, variantLabel)));
     },
     [persist]
   );
 
   const updateQuantity = useCallback(
-    (productId: string, quantity: number) => {
+    (productId: string, quantity: number, variantLabel?: string) => {
       const nextQty = Math.max(1, Math.min(99, Math.round(quantity)));
       persist((prev) =>
-        prev.map((i) => (i.productId === productId ? { ...i, quantity: nextQty } : i))
+        prev.map((i) => (cartMatch(i, productId, variantLabel) ? { ...i, quantity: nextQty } : i))
       );
     },
     [persist]
@@ -127,7 +133,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [persist]);
 
   const hasItem = useCallback(
-    (productId: string) => items.some((i) => i.productId === productId),
+    (productId: string, variantLabel?: string) =>
+      items.some((i) => cartMatch(i, productId, variantLabel)),
     [items]
   );
 

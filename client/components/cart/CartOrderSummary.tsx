@@ -24,8 +24,8 @@ export function CartOrderSummary({
   nonOrderableCount: number;
   pricing: { subtotal: number; discountTotal: number; deliveryFee: number; totalPayable: number };
   submitting: boolean;
-  onUpdateQuantity: (productId: string, qty: number) => void;
-  onRemoveItem: (productId: string) => void;
+  onUpdateQuantity: (productId: string, qty: number, variantLabel?: string) => void;
+  onRemoveItem: (productId: string, variantLabel?: string) => void;
   onClearCart: () => void;
 }) {
   const { lang, t } = useLanguage();
@@ -67,7 +67,7 @@ export function CartOrderSummary({
               : finalUnit;
 
             return (
-              <div key={item.productId} className="flex gap-3 py-3.5">
+              <div key={`${item.productId}::${item.variantLabel || ''}`} className="flex gap-3 py-3.5">
                 <Link
                   href={`/products/${encodeURIComponent(item.slug)}`}
                   className="h-16 w-16 shrink-0 overflow-hidden rounded border border-border bg-input"
@@ -90,12 +90,25 @@ export function CartOrderSummary({
                     <button
                       type="button"
                       aria-label="Remove item"
-                      onClick={() => onRemoveItem(item.productId)}
+                      onClick={() => onRemoveItem(item.productId, item.variantLabel)}
                       className="shrink-0 rounded p-1 text-ink-secondary hover:bg-rose-50 hover:text-rose-700"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
+
+                  {item.variantLabel && (
+                    <span className="inline-flex items-center gap-1.5 rounded border border-border bg-surface-warm px-1.5 py-0.5 text-[10px] font-semibold text-ink-primary">
+                      {item.variantColor && (
+                        <span
+                          aria-hidden="true"
+                          className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/15"
+                          style={{ backgroundColor: item.variantColor }}
+                        />
+                      )}
+                      {item.variantLabel}
+                    </span>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-ink-secondary">
                     <span className={item.isOfficial ? 'font-bold text-ink-primary' : 'font-medium'}>
@@ -122,7 +135,7 @@ export function CartOrderSummary({
                       <button
                         type="button"
                         aria-label="Decrease quantity"
-                        onClick={() => onUpdateQuantity(item.productId, item.quantity - 1)}
+                        onClick={() => onUpdateQuantity(item.productId, item.quantity - 1, item.variantLabel)}
                         className="flex h-6 w-6 items-center justify-center text-ink-primary hover:bg-surface-warm"
                       >
                         <Minus className="h-3 w-3" aria-hidden="true" />
@@ -135,7 +148,7 @@ export function CartOrderSummary({
                       <button
                         type="button"
                         aria-label="Increase quantity"
-                        onClick={() => onUpdateQuantity(item.productId, item.quantity + 1)}
+                        onClick={() => onUpdateQuantity(item.productId, item.quantity + 1, item.variantLabel)}
                         className="flex h-6 w-6 items-center justify-center text-ink-primary hover:bg-surface-warm"
                       >
                         <Plus className="h-3 w-3" aria-hidden="true" />

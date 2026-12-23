@@ -53,6 +53,25 @@ export interface ProductImageItem {
 
 export type ProductCondition = 'new' | 'like_new' | 'good' | 'fair' | 'used';
 export type ListingType = 'sell' | 'deal' | 'donate';
+export type StockOptionType =
+  | 'simple'
+  | 'size'
+  | 'color'
+  | 'size_color'
+  | 'weight'
+  | 'weight_color'
+  | 'year'
+  | 'year_color'
+  | 'volume'
+  | 'pack'
+  | 'custom';
+
+export interface PublicStockVariant {
+  _id?: string;
+  label: string;
+  color?: string;
+  inStock: boolean;
+}
 
 export interface ProductItem {
   _id: string;
@@ -79,6 +98,8 @@ export interface ProductItem {
   images: ProductImageItem[];
   availability: 'in_stock' | 'out_of_stock' | 'made_to_order' | 'discontinued';
   inventoryQuantity?: number | null;
+  stockOptionType?: StockOptionType;
+  stockVariants?: PublicStockVariant[];
   searchKeywords?: string[];
   seoTitle?: string;
   seoDescription?: string;

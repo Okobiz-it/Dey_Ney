@@ -17,8 +17,14 @@ import { formatBdtPrice } from '@/lib/api';
 import { useCart } from '@/lib/cartStore';
 import { useLanguage } from '@/lib/i18n';
 import { trackEvent } from '@/lib/tracker';
-import { CategoryItem, ProductItem, VendorSummary } from '@/types/marketplace';
+import {
+  CategoryItem,
+  ProductItem,
+  PublicStockVariant,
+  VendorSummary,
+} from '@/types/marketplace';
 import { InquiryForm } from '../InquiryForm';
+import { ProductDetailVariantPicker } from './ProductDetailVariantPicker';
 
 interface ProductDetailSidebarProps {
   product: ProductItem;
@@ -27,19 +33,25 @@ interface ProductDetailSidebarProps {
   hasDiscount: boolean;
   discountLabel: string;
   discountInfo: {
+    hasDiscount: boolean;
     finalPrice: number | null;
     originalPrice: number | null;
+    badgeLabel: string;
   };
   sellerName: string;
   fullLocationText: string;
-  sellerPhone?: string;
-  sellerEmail?: string;
-  whatsappHref: string | null;
+  sellerPhone?: string | null;
+  sellerEmail?: string | null;
+  whatsappHref?: string | null;
   showContact: boolean;
   setShowContact: (v: boolean) => void;
-  vendorObj: VendorSummary | null;
-  categoryObj: CategoryItem | null;
-  openChatForProduct: (product: ProductItem) => void;
+  vendorObj?: VendorSummary | null;
+  categoryObj?: CategoryItem | null;
+  openChatForProduct: (p: ProductItem) => void;
+}
+
+function formatVariantLabel(v: PublicStockVariant): string {
+  return v.color ? `${v.label} · ${v.color}` : v.label;
 }
 
 export function ProductDetailSidebar({
@@ -65,39 +77,100 @@ export function ProductDetailSidebar({
   const { addItem, hasItem } = useCart();
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+  const [variantError, setVariantError] = useState<string | null>(null);
 
-  const isOutOfStock = product.availability === 'out_of_stock';
+  const variants =
+    product.stockOptionType &&
+    product.stockOptionType !== 'simple' &&
+    Array.isArray(product.stockVariants)
+      ? product.stockVariants
+      : [];
+  const hasVariants = variants.length > 0;
+  const inStockVariants = variants.filter((v) => v.inStock !== false);
+
+  // Auto-select by default when there is only 1 option (or only 1 in-stock option)
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState<number | null>(() => {
+    if (variants.length === 1 && variants[0].inStock !== false) return 0;
+    if (inStockVariants.length === 1) {
+      const soleIdx = variants.findIndex((v) => v === inStockVariants[0]);
+      return soleIdx >= 0 ? soleIdx : null;
+    }
+    return null;
+  });
+
+  const selectedVariant =
+    selectedVariantIdx !== null ? variants[selectedVariantIdx] || null : null;
+  const selectedVariantLabel = selectedVariant ? formatVariantLabel(selectedVariant) : undefined;
+
+  const isOutOfStock =
+    product.availability === 'out_of_stock' ||
+    (hasVariants && inStockVariants.length === 0);
+
   const canOrderOnline =
     isOfficialProduct &&
     !isOutOfStock &&
     product.priceType !== 'on_request' &&
     product.availability !== 'discontinued' &&
     product.deliveryAvailable !== false;
-  const inCart = hasItem(product._id);
+
+  const inCart = hasItem(product._id, selectedVariantLabel);
+
+  const ensureVariantSelected = (): boolean => {
+    if (!hasVariants) return true;
+    if (selectedVariant && selectedVariant.inStock !== false) {
+      setVariantError(null);
+      return true;
+    }
+    setVariantError(
+      lang === 'bn'
+        ? 'অনুগ্রহ করে একটি উপলব্ধ অপশন নির্বাচন করুন।'
+        : 'Please select an available option first.'
+    );
+    return false;
+  };
+
+  const buildCartPayload = () => ({
+    productId: product._id,
+    slug: product.slug,
+    title: product.title,
+    titleBn: product.titleBn,
+    imageUrl: product.images?.[0]?.url,
+    price: discountInfo.finalPrice,
+    originalPrice: discountInfo.originalPrice,
+    hasDiscount,
+    priceType: product.priceType || 'fixed',
+    listingType: product.listingType || 'sell',
+    isOfficial: isOfficialProduct,
+    sellerName,
+    locationDistrict: product.locationDistrict,
+    canOrderOnline,
+    variantId: selectedVariant?._id,
+    variantLabel: selectedVariantLabel,
+    variantColor: selectedVariant
+      ? product.stockOptionType === 'color'
+        ? selectedVariant.label
+        : selectedVariant.color
+      : undefined,
+  });
 
   const handleAddToCart = () => {
-    addItem({
-      productId: product._id,
-      slug: product.slug,
-      title: product.title,
-      titleBn: product.titleBn,
-      imageUrl: product.images?.[0]?.url,
-      price: discountInfo.finalPrice,
-      originalPrice: discountInfo.originalPrice,
-      hasDiscount,
-      priceType: product.priceType || 'fixed',
-      listingType: product.listingType || 'sell',
-      isOfficial: isOfficialProduct,
-      sellerName,
-      locationDistrict: product.locationDistrict,
-      canOrderOnline,
-    });
+    if (!ensureVariantSelected()) return;
+    addItem(buildCartPayload());
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1800);
   };
 
+  const handleOrderNow = () => {
+    if (!ensureVariantSelected()) return;
+    if (!inCart) {
+      addItem(buildCartPayload());
+    }
+    router.push('/cart');
+  };
+
   return (
     <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
+      {/* Card 1: Price, Variant Options, Add to Cart & Order Now */}
       <div className="space-y-4 rounded-lg border border-border bg-surface p-5 shadow-sm">
         <div>
           <div className="flex flex-wrap items-baseline gap-2.5">
@@ -114,7 +187,11 @@ export function ProductDetailSidebar({
                 ? t.card.giveForFree
                 : product.priceType === 'on_request'
                 ? `${lang === 'bn' ? 'দাম:' : 'Price:'} ${t.card.priceOnRequest}`
-                : `${lang === 'bn' ? 'দাম:' : 'Price:'} ${formatBdtPrice(discountInfo.finalPrice, 'fixed', lang)}`}
+                : `${lang === 'bn' ? 'দাম:' : 'Price:'} ${formatBdtPrice(
+                    discountInfo.finalPrice,
+                    'fixed',
+                    lang
+                  )}`}
             </p>
             {!isOutOfStock && hasDiscount && discountInfo.originalPrice !== null && (
               <span className="text-sm font-semibold tabular-nums text-ink-secondary/75 line-through">
@@ -128,37 +205,92 @@ export function ProductDetailSidebar({
             )}
           </div>
 
-          {!isOutOfStock && isFree && <p className="mt-1 text-xs text-ink-secondary">{t.detail.freeGiveaway}</p>}
+          {!isOutOfStock && isFree && (
+            <p className="mt-1 text-xs text-ink-secondary">{t.detail.freeGiveaway}</p>
+          )}
         </div>
 
-        <div className="border-t border-border pt-4">
-          <div className="flex items-center gap-3">
-            {isOfficialProduct ? (
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface-warm p-1">
-                <img src="/images/deyney-icon.png" alt="DeyNey" className="h-8 w-8 object-contain" />
-              </span>
-            ) : (
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-warm p-1">
-                <img
-                  src="/images/seller-store-default.webp"
-                  alt={sellerName}
-                  className="h-8 w-8 object-contain"
-                />
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-ink-primary">{sellerName}</p>
-              {fullLocationText && (
-                <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
-                  <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
-                  <span className="truncate">{fullLocationText}</span>
-                </p>
+        {/* Variant Option Selector (circular swatches for colors, pills for sizes/weights/years) */}
+        {hasVariants && !isOutOfStock && (
+          <ProductDetailVariantPicker
+            stockOptionType={product.stockOptionType}
+            variants={variants}
+            selectedVariantIdx={selectedVariantIdx}
+            onSelectVariantIdx={(idx) => {
+              setSelectedVariantIdx(idx);
+              setVariantError(null);
+            }}
+            variantError={variantError}
+            lang={lang}
+          />
+        )}
+
+        {/* Primary Purchase CTAs (Official online-orderable items) */}
+        {isOfficialProduct && canOrderOnline && (
+          <div className="space-y-2.5 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#989a9e] bg-input text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
+            >
+              {justAdded ? (
+                <Check className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+              ) : (
+                <ShoppingCart className="h-4 w-4 text-brand-primary" aria-hidden="true" />
               )}
-            </div>
+              {justAdded
+                ? lang === 'bn'
+                  ? 'কার্টে যোগ হয়েছে'
+                  : 'Added to Cart'
+                : inCart
+                ? lang === 'bn'
+                  ? 'কার্টে আরও যোগ করুন'
+                  : 'Add Another to Cart'
+                : lang === 'bn'
+                ? 'কার্টে যোগ করুন'
+                : 'Add to Cart'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOrderNow}
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary"
+            >
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              {t.detail.orderNow}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Card 2: Store Info & Direct Communication (Separated from Purchase Card) */}
+      <div className="space-y-3.5 rounded-lg border border-border bg-surface p-5 shadow-sm">
+        <div className="flex items-center gap-3">
+          {isOfficialProduct ? (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface-warm p-1">
+              <img src="/images/deyney-icon.png" alt="DeyNey" className="h-8 w-8 object-contain" />
+            </span>
+          ) : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-warm p-1">
+              <img
+                src="/images/seller-store-default.webp"
+                alt={sellerName}
+                className="h-8 w-8 object-contain"
+              />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold text-ink-primary">{sellerName}</p>
+            {fullLocationText && (
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+                <span className="truncate">{fullLocationText}</span>
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="space-y-2.5 border-t border-border pt-4">
+        <div className="space-y-2.5 border-t border-border pt-3.5">
           {!isOutOfStock && !isOfficialProduct && (sellerPhone || sellerEmail || whatsappHref) && (
             <label className="flex cursor-pointer items-start gap-2 rounded-md border border-[#989a9e]/70 bg-input p-2.5 text-[11px] leading-snug text-ink-secondary">
               <input
@@ -268,66 +400,11 @@ export function ProductDetailSidebar({
               {t.detail.chatSeller}
             </a>
           )}
-
-          {isOfficialProduct && canOrderOnline && (
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#989a9e] bg-input text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
-            >
-              {justAdded ? (
-                <Check className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-              ) : (
-                <ShoppingCart className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-              )}
-              {justAdded
-                ? lang === 'bn'
-                  ? 'কার্টে যোগ হয়েছে'
-                  : 'Added to Cart'
-                : inCart
-                ? lang === 'bn'
-                  ? 'কার্টে আরও যোগ করুন'
-                  : 'Add Another to Cart'
-                : lang === 'bn'
-                ? 'কার্টে যোগ করুন'
-                : 'Add to Cart'}
-            </button>
-          )}
-
-          {canOrderOnline && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!inCart) {
-                  addItem({
-                    productId: product._id,
-                    slug: product.slug,
-                    title: product.title,
-                    titleBn: product.titleBn,
-                    imageUrl: product.images?.[0]?.url,
-                    price: discountInfo.finalPrice,
-                    originalPrice: discountInfo.originalPrice,
-                    hasDiscount,
-                    priceType: product.priceType || 'fixed',
-                    listingType: product.listingType || 'sell',
-                    isOfficial: isOfficialProduct,
-                    sellerName,
-                    locationDistrict: product.locationDistrict,
-                    canOrderOnline,
-                  });
-                }
-                router.push('/cart');
-              }}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-xs font-bold text-[#fafafa] shadow-sm transition-colors hover:bg-brand-secondary"
-            >
-              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-              {t.detail.orderNow}
-            </button>
-          )}
         </div>
       </div>
 
-      {!isOfficialProduct && (
+      {/* Card 3: Safety Tips (community sellers) or Direct Inquiry (official products) */}
+      {!isOfficialProduct ? (
         <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
           <h2 className="flex items-center gap-1.5 text-sm font-bold text-ink-primary">
             <ShieldAlert className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -341,18 +418,10 @@ export function ProductDetailSidebar({
             <li>{t.detail.tip5}</li>
           </ul>
         </div>
-      )}
-
-      {isOfficialProduct && (
-        <section
-          id="inquiry-section"
-          className="rounded-lg border border-border bg-surface p-5 shadow-sm"
-        >
-          <h2 className="mb-3 text-sm font-bold text-ink-primary">
-            {t.detail.sendDirectInquiry}
-          </h2>
+      ) : (
+        <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
           <InquiryForm productId={product._id} productTitle={product.title} />
-        </section>
+        </div>
       )}
     </aside>
   );

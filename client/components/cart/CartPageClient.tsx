@@ -78,13 +78,15 @@ export function CartPageClient() {
 
     setSubmitting(true);
     const created: OrderConfirmation[] = [];
-    const orderedIds: string[] = [];
+    const orderedKeys: { id: string; variantLabel?: string }[] = [];
     try {
       for (const item of orderableItems) {
         const res = await apiFetch<OrderConfirmation>('/orders/public', {
           method: 'POST',
           body: JSON.stringify({
             productId: item.productId,
+            variantId: item.variantId || undefined,
+            variantLabel: item.variantLabel || undefined,
             quantity: item.quantity,
             customerName: customerName.trim(),
             customerPhone: customerPhone.trim(),
@@ -96,13 +98,13 @@ export function CartPageClient() {
           }),
         });
         created.push(res.data);
-        orderedIds.push(item.productId);
+        orderedKeys.push({ id: item.productId, variantLabel: item.variantLabel });
       }
-      for (const id of orderedIds) removeItem(id);
+      for (const key of orderedKeys) removeItem(key.id, key.variantLabel);
       setConfirmations(created);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      for (const id of orderedIds) removeItem(id);
+      for (const key of orderedKeys) removeItem(key.id, key.variantLabel);
       setErrorMsg((err as Error).message);
     } finally {
       setSubmitting(false);
