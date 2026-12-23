@@ -246,6 +246,15 @@ export function ProductFormStockSection({
             Add each available {meta.label.toLowerCase()} option with its stock count. Buyers only see available options, never exact quantities.
           </p>
 
+          <div
+            className={`space-y-2 ${
+              stockVariants.length > 3
+                ? meta.hasColor
+                  ? 'max-h-[410px] overflow-y-auto pr-1.5'
+                  : 'max-h-[250px] overflow-y-auto pr-1.5'
+                : ''
+            }`}
+          >
           {stockVariants.map((row, idx) => (
             <div
               key={`${row._id || 'new'}-${idx}`}
@@ -358,6 +367,7 @@ export function ProductFormStockSection({
               )}
             </div>
           ))}
+          </div>
 
           <button
             type="button"
