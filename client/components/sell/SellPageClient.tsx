@@ -120,6 +120,90 @@ function PublicSellContent() {
 
   const selectedCat = topCats.find((c) => c._id === categoryId);
 
+  const handleOpenPreview = () => {
+    const subCatObj = allCats.find(
+      (c) => c._id === (childCategoryId && childCategoryId !== '__others__' ? childCategoryId : subcategoryId)
+    );
+    const specRecord: Record<string, string> = {};
+    for (const row of specs) {
+      if (row.key.trim() && row.value.trim()) {
+        specRecord[row.key.trim()] = row.value.trim();
+      }
+    }
+    const parsedPrice = listingType === 'donate' || priceOnRequest ? 0 : Number(price || 0);
+    const effectiveListingType: 'sell' | 'donate' =
+      listingType === 'donate' || (!priceOnRequest && price !== '' && parsedPrice === 0)
+        ? 'donate'
+        : 'sell';
+
+    const previewPayload = {
+      _id: 'preview',
+      slug: 'preview',
+      title: title.trim() || (lang === 'bn' ? 'আপনার পণ্যের নাম' : 'Untitled Product'),
+      titleBn: titleBn.trim() || undefined,
+      shortDescription: shortDescription.trim(),
+      description: description.trim(),
+      categoryId: selectedCat
+        ? { _id: selectedCat._id, name: selectedCat.name, nameBn: selectedCat.nameBn, slug: selectedCat.slug }
+        : undefined,
+      subcategoryId: subCatObj
+        ? { _id: subCatObj._id, name: subCatObj.name, nameBn: subCatObj.nameBn, slug: subCatObj.slug }
+        : undefined,
+      condition,
+      listingType: effectiveListingType,
+      priceType: effectiveListingType === 'donate' ? 'fixed' : priceOnRequest ? 'on_request' : 'fixed',
+      price: effectiveListingType === 'donate' ? 0 : priceOnRequest ? null : parsedPrice,
+      discountType: effectiveListingType === 'donate' ? 'percent' : discountType,
+      discountValue:
+        effectiveListingType === 'donate' || priceOnRequest || !discountValue
+          ? 0
+          : Math.max(0, Number(discountValue)),
+      discountPercent:
+        effectiveListingType === 'donate' || priceOnRequest || !discountValue
+          ? 0
+          : discountType === 'percent'
+          ? Math.min(99, Math.max(0, Number(discountValue)))
+          : parsedPrice > 0
+          ? Math.min(99, Math.round((Math.max(0, Number(discountValue)) / parsedPrice) * 100))
+          : 0,
+      deliveryAvailable,
+      hasWarranty,
+      warrantyDays: hasWarranty && warrantyDays ? Math.max(1, Math.round(Number(warrantyDays))) : null,
+      locationDivision,
+      locationDistrict,
+      streetAddress: streetAddress.trim() || undefined,
+      specifications: specRecord,
+      images,
+      ownershipType: 'vendor',
+      sellerInfo: {
+        name: sellerName.trim() || (lang === 'bn' ? 'বিক্রেতা' : 'Seller Name'),
+        mobile: sellerMobile.trim(),
+        email: sellerEmail.trim() || undefined,
+        whatsapp: sellerWhatsapp.trim() || sellerMobile.trim(),
+      },
+    };
+
+    try {
+      const previewKeys = Object.keys(window.localStorage).filter((k) =>
+        k.startsWith('dn_sell_preview_')
+      );
+      if (previewKeys.length >= 5) {
+        previewKeys.sort().slice(0, previewKeys.length - 4).forEach((k) => {
+          window.localStorage.removeItem(k);
+        });
+      }
+      const key = `dn_sell_preview_${Date.now()}`;
+      window.localStorage.setItem(key, JSON.stringify(previewPayload));
+      window.open(`/sell/preview?key=${encodeURIComponent(key)}`, '_blank', 'noopener,noreferrer');
+    } catch {
+      setErrorMsg(
+        lang === 'bn'
+          ? 'প্রিভিউ খোলা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+          : 'Unable to open preview tab. Please try again.'
+      );
+    }
+  };
+
   const handleImageUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setErrorMsg(null);
@@ -429,6 +513,7 @@ function PublicSellContent() {
           handleImageUpload={handleImageUpload}
           managePassword={managePassword}
           setManagePassword={setManagePassword}
+          onPreview={handleOpenPreview}
           submitting={submitting}
           deviceLimitReached={deviceLimitReached}
         />

@@ -34,6 +34,7 @@ export function SellSidebarSection(props: {
   handleImageUpload: (files: FileList | null) => Promise<void>;
   managePassword: string;
   setManagePassword: (v: string) => void;
+  onPreview: () => void;
   submitting: boolean;
   deviceLimitReached: boolean;
 }) {
@@ -64,6 +65,7 @@ export function SellSidebarSection(props: {
     handleImageUpload,
     managePassword,
     setManagePassword,
+    onPreview,
     submitting,
     deviceLimitReached,
   } = props;
@@ -430,13 +432,25 @@ export function SellSidebarSection(props: {
               </p>
             </div>
 
-            <button
-              type="submit"
-              disabled={submitting || uploading || deviceLimitReached}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-brand-primary px-6 text-sm font-bold text-white shadow hover:bg-brand-secondary disabled:opacity-50"
-            >
-              {submitting ? t.sell.submitting : t.sell.submitBtn}
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onPreview}
+                disabled={uploading}
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded border border-[#989a9e] bg-input px-6 text-sm font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm disabled:opacity-50"
+              >
+                <Eye className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+                {lang === 'bn' ? 'লাইভ প্রিভিউ দেখুন' : 'Live Preview'}
+              </button>
+
+              <button
+                type="submit"
+                disabled={submitting || uploading || deviceLimitReached}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-brand-primary px-6 text-sm font-bold text-white shadow hover:bg-brand-secondary disabled:opacity-50"
+              >
+                {submitting ? t.sell.submitting : t.sell.submitBtn}
+              </button>
+            </div>
           </section>
         </div>
   );
