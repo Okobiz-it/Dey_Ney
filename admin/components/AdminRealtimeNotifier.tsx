@@ -69,6 +69,8 @@ export function AdminRealtimeNotifier() {
   const [toasts, setToasts] = useState<LiveToast[]>([]);
   const [permState, setPermState] = useState<'granted' | 'default' | 'denied' | 'unsupported'>('granted');
   const [promptDismissed, setPromptDismissed] = useState(false);
+  const [requestingPerm, setRequestingPerm] = useState(false);
+  const [quietBlockedHint, setQuietBlockedHint] = useState(false);
 
   useEffect(() => {
     pathnameRef.current = pathname;
@@ -158,16 +160,44 @@ export function AdminRealtimeNotifier() {
     };
   }, [registerWebPush]);
 
-  const handleEnableNotifications = async () => {
+  const handleEnableNotifications = () => {
     if (typeof window === 'undefined' || !('Notification' in window)) return;
-    try {
-      const result = await Notification.requestPermission();
+    if (Notification.permission === 'granted') {
+      setPermState('granted');
+      setPromptDismissed(true);
+      void registerWebPush();
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      setPermState('denied');
+      return;
+    }
+
+    setRequestingPerm(true);
+    setQuietBlockedHint(false);
+
+    const onResult = (result: NotificationPermission) => {
+      setRequestingPerm(false);
       setPermState(result);
       if (result === 'granted') {
         setPromptDismissed(true);
         void registerWebPush();
+      } else if (result === 'default') {
+        // Chrome may suppress the native dialog when dismissed previously (Quiet UI)
+        setQuietBlockedHint(true);
+      }
+    };
+
+    try {
+      const maybePromise = Notification.requestPermission(onResult);
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise.then(onResult).catch(() => {
+          setRequestingPerm(false);
+          setPermState(Notification.permission);
+        });
       }
     } catch {
+      setRequestingPerm(false);
       setPermState(Notification.permission);
     }
   };
@@ -397,7 +427,12 @@ export function AdminRealtimeNotifier() {
     };
   }, [qc, router]);
 
-  const showPermissionPrompt = !promptDismissed && (permState === 'default' || permState === 'denied');
+  const isLoginRoute =
+    Boolean(pathname?.startsWith('/admin/login')) || Boolean(pathname?.startsWith('/vendor/login'));
+  const showPermissionPrompt =
+    !isLoginRoute &&
+    !promptDismissed &&
+    (permState === 'default' || permState === 'denied');
 
   return (
     <>
@@ -447,14 +482,22 @@ export function AdminRealtimeNotifier() {
               </p>
 
               {permState === 'default' ? (
-                <button
-                  type="button"
-                  onClick={() => void handleEnableNotifications()}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded bg-[#0C3B32] px-2.5 py-1 text-[11px] font-bold text-white transition-colors hover:bg-brand-secondary"
-                >
-                  <BellRing className="h-3 w-3 text-amber-300" />
-                  Allow Notifications
-                </button>
+                <div className="mt-2 space-y-1.5">
+                  <button
+                    type="button"
+                    disabled={requestingPerm}
+                    onClick={handleEnableNotifications}
+                    className="inline-flex items-center gap-1.5 rounded bg-[#0C3B32] px-2.5 py-1 text-[11px] font-bold text-white transition-colors hover:bg-brand-secondary disabled:opacity-60"
+                  >
+                    <BellRing className="h-3 w-3 text-amber-300" />
+                    {requestingPerm ? 'Waiting for browser...' : 'Allow Notifications'}
+                  </button>
+                  {quietBlockedHint && (
+                    <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] leading-snug text-amber-900">
+                      Browser hid the prompt. Click the site icon left of the URL and set Notifications to <strong>Allow</strong>.
+                    </p>
+                  )}
+                </div>
               ) : (
                 <p className="mt-1.5 rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-800">
                   Blocked in browser settings. Allow notifications via the site icon in your address bar.
