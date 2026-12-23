@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  Award,
+  Box,
   ChevronDown,
   ChevronRight,
   Folder,
@@ -27,7 +29,7 @@ export function CategoryTreeRow({
   onDelete,
 }: {
   cat: CategoryItem;
-  depth: 0 | 1 | 2;
+  depth: 0 | 1 | 2 | 3 | 4;
   search: string;
   expandedIds: Record<string, boolean>;
   childrenByParent: Map<string, CategoryItem[]>;
@@ -48,19 +50,44 @@ export function CategoryTreeRow({
       ? 'bg-emerald-50 text-brand-primary border-emerald-200'
       : depth === 1
       ? 'bg-amber-50 text-amber-800 border-amber-200'
-      : 'bg-sky-50 text-sky-800 border-sky-200';
-  const levelText = depth === 0 ? 'Category' : depth === 1 ? 'Subcategory' : 'Child Category';
+      : depth === 2
+      ? 'bg-sky-50 text-sky-800 border-sky-200'
+      : depth === 3
+      ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+      : 'bg-violet-50 text-violet-800 border-violet-200';
+  const levelText =
+    depth === 0
+      ? 'Category'
+      : depth === 1
+      ? 'Subcategory'
+      : depth === 2
+      ? 'Child Category'
+      : depth === 3
+      ? 'Brand'
+      : 'Model';
+  const indentClass =
+    depth === 0
+      ? 'border-border shadow-sm'
+      : depth === 1
+      ? 'ml-3 border-border/80 bg-background/70 sm:ml-6'
+      : depth === 2
+      ? 'ml-6 border-dashed border-border bg-surface-warm/50 sm:ml-12'
+      : depth === 3
+      ? 'ml-9 border-indigo-200/80 bg-indigo-50/30 sm:ml-16'
+      : 'ml-12 border-violet-200/80 bg-violet-50/30 sm:ml-20';
+  const addLabel =
+    depth === 0
+      ? 'Add Subcategory'
+      : depth === 1
+      ? 'Add Child'
+      : depth === 2
+      ? 'Add Brand'
+      : 'Add Model';
 
   return (
     <div className="space-y-2">
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-surface px-3 py-2.5 transition-colors hover:border-brand-primary/50 sm:px-4 sm:py-3 ${
-          depth === 0
-            ? 'border-border shadow-sm'
-            : depth === 1
-            ? 'ml-3 border-border/80 bg-background/70 sm:ml-6'
-            : 'ml-6 border-dashed border-border bg-surface-warm/50 sm:ml-12'
-        }`}
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-surface px-3 py-2.5 transition-colors hover:border-brand-primary/50 sm:px-4 sm:py-3 ${indentClass}`}
       >
         <div className="flex min-w-0 items-center gap-3">
           {hasChildren && (
@@ -86,8 +113,12 @@ export function CategoryTreeRow({
                 <FolderOpen className="h-4 w-4" />
               ) : depth === 1 ? (
                 <Folder className="h-4 w-4 text-amber-600" />
-              ) : (
+              ) : depth === 2 ? (
                 <Layers className="h-4 w-4 text-sky-600" />
+              ) : depth === 3 ? (
+                <Award className="h-4 w-4 text-indigo-600" />
+              ) : (
+                <Box className="h-4 w-4 text-violet-600" />
               )}
             </span>
           )}
@@ -124,14 +155,20 @@ export function CategoryTreeRow({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          {depth < 2 && (
+          {depth < 4 && (
             <button
               type="button"
               onClick={() => onAddChild(String(cat._id))}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-brand-primary hover:bg-emerald-100"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-semibold ${
+                depth === 2
+                  ? 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                  : depth === 3
+                  ? 'border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100'
+                  : 'border-emerald-200 bg-emerald-50 text-brand-primary hover:bg-emerald-100'
+              }`}
             >
               <Plus className="h-3 w-3" />
-              {depth === 0 ? 'Add Subcategory' : 'Add Child'}
+              {addLabel}
             </button>
           )}
           <button
@@ -166,7 +203,7 @@ export function CategoryTreeRow({
             <CategoryTreeRow
               key={child._id}
               cat={child}
-              depth={(depth + 1) as 0 | 1 | 2}
+              depth={(depth + 1) as 0 | 1 | 2 | 3 | 4}
               search={search}
               expandedIds={expandedIds}
               childrenByParent={childrenByParent}

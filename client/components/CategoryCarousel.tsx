@@ -178,12 +178,12 @@ export function CategoryCarousel({
                     onSelectCategory(cat);
                   }
                 }}
-                className={`card-lift group flex shrink-0 items-center gap-2.5 rounded border border-border bg-surface p-2.5 hover:border-brand-primary sm:gap-3 sm:p-3.5 ${cardWidthClass}`}
+                className={`card-lift group flex shrink-0 items-center gap-2 rounded border border-border bg-surface p-1.5 hover:border-brand-primary sm:gap-2.5 sm:p-2 ${cardWidthClass}`}
               >
                 <img
                   src={resolveAssetUrl(cat.imageUrl)}
                   alt={cat.name}
-                  className="h-10 w-10 shrink-0 rounded border border-border bg-surface-warm object-cover transition-transform duration-300 group-hover:scale-105 sm:h-11 sm:w-11"
+                  className="h-10 w-10 shrink-0 rounded border border-border bg-white object-contain p-0.5 transition-transform duration-300 group-hover:scale-105 sm:h-11 sm:w-11"
                 />
                 <div className="min-w-0 flex-1">
                   <h3 className="line-clamp-2 text-xs font-bold leading-snug text-ink-primary group-hover:text-brand-primary sm:truncate sm:text-sm">

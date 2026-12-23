@@ -17,10 +17,16 @@ export function SellProductSection(props: {
   setSubcategoryId: (v: string) => void;
   childCategoryId: string;
   setChildCategoryId: (v: string) => void;
+  brandId: string;
+  setBrandId: (v: string) => void;
+  modelId: string;
+  setModelId: (v: string) => void;
   allCats: FlatCategory[];
   topCats: FlatCategory[];
   subcategories: FlatCategory[];
   childCategories: FlatCategory[];
+  brandOptions: FlatCategory[];
+  modelOptions: FlatCategory[];
   selectedCat?: FlatCategory;
   condition: ProductCondition;
   setCondition: (v: ProductCondition) => void;
@@ -42,10 +48,16 @@ export function SellProductSection(props: {
     setSubcategoryId,
     childCategoryId,
     setChildCategoryId,
+    brandId,
+    setBrandId,
+    modelId,
+    setModelId,
     allCats,
     topCats,
     subcategories,
     childCategories,
+    brandOptions,
+    modelOptions,
     selectedCat,
     condition,
     setCondition,
@@ -107,6 +119,8 @@ export function SellProductSection(props: {
                     setCategoryId(val);
                     setSubcategoryId('');
                     setChildCategoryId('');
+                    setBrandId('');
+                    setModelId('');
                     if (val) {
                       const cat = allCats.find((c) => c._id === val);
                       if (cat?.attributeSchema?.length && specs.every((s) => !s.key.trim() && !s.value.trim())) {
@@ -138,6 +152,8 @@ export function SellProductSection(props: {
                     onValueChange={(val) => {
                       setSubcategoryId(val);
                       setChildCategoryId('');
+                      setBrandId('');
+                      setModelId('');
                     }}
                     className="mt-1"
                     buttonClassName="min-h-[40px] bg-input text-sm"
@@ -170,7 +186,11 @@ export function SellProductSection(props: {
                   <ScrollableSelect
                     id="sell-childcat"
                     value={childCategoryId}
-                    onValueChange={setChildCategoryId}
+                    onValueChange={(val) => {
+                      setChildCategoryId(val);
+                      setBrandId('');
+                      setModelId('');
+                    }}
                     className="mt-1"
                     buttonClassName="min-h-[40px] bg-input text-sm"
                     options={[
@@ -178,6 +198,61 @@ export function SellProductSection(props: {
                       ...childCategories.map((child) => ({
                         value: child._id,
                         label: lang === 'bn' && child.nameBn ? child.nameBn : child.name,
+                      })),
+                      {
+                        value: '__others__',
+                        label: lang === 'bn' ? 'অন্যান্য' : 'Others',
+                      },
+                    ]}
+                  />
+                </div>
+              )}
+
+              {childCategoryId && childCategoryId !== '__others__' && brandOptions.length > 0 && (
+                <div>
+                  <label htmlFor="sell-brand" className="block text-xs font-semibold text-ink-primary">
+                    {lang === 'bn' ? 'ব্র্যান্ড' : 'Brand'}
+                  </label>
+                  <ScrollableSelect
+                    id="sell-brand"
+                    value={brandId}
+                    onValueChange={(val) => {
+                      setBrandId(val);
+                      setModelId('');
+                    }}
+                    className="mt-1"
+                    buttonClassName="min-h-[40px] bg-input text-sm"
+                    options={[
+                      { value: '', label: t.sell.allOption },
+                      ...brandOptions.map((b) => ({
+                        value: b._id,
+                        label: lang === 'bn' && b.nameBn ? b.nameBn : b.name,
+                      })),
+                      {
+                        value: '__others__',
+                        label: lang === 'bn' ? 'অন্যান্য' : 'Others',
+                      },
+                    ]}
+                  />
+                </div>
+              )}
+
+              {brandId && brandId !== '__others__' && modelOptions.length > 0 && (
+                <div>
+                  <label htmlFor="sell-model" className="block text-xs font-semibold text-ink-primary">
+                    {lang === 'bn' ? 'মডেল' : 'Model'}
+                  </label>
+                  <ScrollableSelect
+                    id="sell-model"
+                    value={modelId}
+                    onValueChange={setModelId}
+                    className="mt-1"
+                    buttonClassName="min-h-[40px] bg-input text-sm"
+                    options={[
+                      { value: '', label: t.sell.allOption },
+                      ...modelOptions.map((m) => ({
+                        value: m._id,
+                        label: lang === 'bn' && m.nameBn ? m.nameBn : m.name,
                       })),
                       {
                         value: '__others__',

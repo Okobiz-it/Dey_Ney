@@ -336,7 +336,6 @@ export function CatalogAttributeFilters(props: {
               {[
                 { value: '', label: t.catalog.anyAvailability },
                 { value: 'in_stock', label: t.catalog.inStock },
-                { value: 'made_to_order', label: t.catalog.madeToOrder },
                 { value: 'out_of_stock', label: t.catalog.outOfStock },
               ].map((opt) => (
                 <label

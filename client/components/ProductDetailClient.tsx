@@ -134,6 +134,27 @@ export function ProductDetailClient({
       ? product.images
       : [{ url: '/images/product-placeholder.svg', alt: product.title, isMain: true }];
   const specs = product.specifications ? Object.entries(product.specifications) : [];
+  const trail =
+    product.categoryTrail && product.categoryTrail.length > 0
+      ? product.categoryTrail
+      : ([categoryObj, subcategoryObj].filter(Boolean) as {
+          _id: string;
+          name: string;
+          nameBn?: string;
+          slug: string;
+        }[]);
+  const trailBrand = trail[3] || null;
+  const trailModel = trail[4] || null;
+  const existingSpecKeys = new Set(specs.map(([k]) => k.trim().toLowerCase()));
+  const mergedSpecs: [string, unknown][] = [
+    ...(trailBrand && !existingSpecKeys.has('brand')
+      ? ([[lang === 'bn' ? 'ব্র্যান্ড' : 'Brand', lang === 'bn' && trailBrand.nameBn ? trailBrand.nameBn : trailBrand.name]] as [string, unknown][])
+      : []),
+    ...(trailModel && !existingSpecKeys.has('model')
+      ? ([[lang === 'bn' ? 'মডেল' : 'Model', lang === 'bn' && trailModel.nameBn ? trailModel.nameBn : trailModel.name]] as [string, unknown][])
+      : []),
+    ...specs,
+  ];
 
   const locationParts = Array.from(
     new Set(
@@ -224,29 +245,19 @@ export function ProductDetailClient({
                 </div>
               )}
 
-              {(categoryObj || subcategoryObj) && (
+              {trail.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-brand-primary">
-                  {categoryObj && (
-                    <Link
-                      href={`/products?category=${encodeURIComponent(categoryObj.slug)}`}
-                      className="hover:underline"
-                    >
-                      {lang === 'bn' && categoryObj.nameBn ? categoryObj.nameBn : categoryObj.name}
-                    </Link>
-                  )}
-                  {subcategoryObj && (
-                    <>
-                      <span className="text-ink-secondary">/</span>
+                  {trail.map((node, idx) => (
+                    <span key={node._id} className="inline-flex items-center gap-1.5">
+                      {idx > 0 && <span className="text-ink-secondary">/</span>}
                       <Link
-                        href={`/products?category=${encodeURIComponent(subcategoryObj.slug)}`}
+                        href={`/products?category=${encodeURIComponent(node.slug)}`}
                         className="hover:underline"
                       >
-                        {lang === 'bn' && subcategoryObj.nameBn
-                          ? subcategoryObj.nameBn
-                          : subcategoryObj.name}
+                        {lang === 'bn' && node.nameBn ? node.nameBn : node.name}
                       </Link>
-                    </>
-                  )}
+                    </span>
+                  ))}
                 </div>
               )}
 
@@ -296,13 +307,13 @@ export function ProductDetailClient({
               )}
 
             {/* Specifications Grid */}
-            {specs.length > 0 && (
+            {mergedSpecs.length > 0 && (
               <div className="border-t border-border pt-5">
                 <h2 className="mb-3 text-sm font-bold text-ink-primary">
                   {t.detail.specifications}
                 </h2>
                 <dl className="grid gap-3 sm:grid-cols-2">
-                  {specs.map(([k, v]) => (
+                  {mergedSpecs.map(([k, v]) => (
                     <div
                       key={k}
                       className="rounded-md border border-border/80 bg-input/90 px-3.5 py-2.5"

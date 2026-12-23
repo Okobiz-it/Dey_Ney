@@ -79,21 +79,19 @@ router.get(
     }).lean();
     if (!category) throw new AppError(404, 'Category not found', 'CATEGORY_NOT_FOUND');
 
-    const directChildren = await CategoryModel.find({ parentId: category._id, isActive: true })
+    const allActive = await CategoryModel.find({ isActive: true })
       .sort({ displayOrder: 1, name: 1 })
       .lean();
-
-    const childIds = directChildren.map((c) => c._id);
-    const grandChildren = childIds.length
-      ? await CategoryModel.find({ parentId: { $in: childIds }, isActive: true })
-          .sort({ displayOrder: 1, name: 1 })
-          .lean()
-      : [];
-
-    const children = directChildren.map((sub) => ({
-      ...sub,
-      children: grandChildren.filter((gc) => String(gc.parentId) === String(sub._id)),
-    }));
+    const buildSubtree = (pid: string, depth = 0): any[] => {
+      if (depth >= 4) return [];
+      return allActive
+        .filter((c) => String(c.parentId || '') === pid)
+        .map((c) => ({
+          ...c,
+          children: buildSubtree(String(c._id), depth + 1),
+        }));
+    };
+    const children = buildSubtree(String(category._id), 0);
 
     return sendSuccess(res, { category, children }, 'Category retrieved');
   })

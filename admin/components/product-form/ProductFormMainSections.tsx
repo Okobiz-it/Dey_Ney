@@ -19,12 +19,18 @@ export function ProductFormMainSections(props: {
   parentCats: CategoryOption[];
   subCats: CategoryOption[];
   childCats: CategoryOption[];
+  brandCats: CategoryOption[];
+  modelCats: CategoryOption[];
   categoryId: string;
   setCategoryId: (v: string) => void;
   subcategoryId: string;
   setSubcategoryId: (v: string) => void;
   childCategoryId: string;
   setChildCategoryId: (v: string) => void;
+  brandId: string;
+  setBrandId: (v: string) => void;
+  modelId: string;
+  setModelId: (v: string) => void;
   locationDivision: string;
   setLocationDivision: (v: string) => void;
   locationDistrict: string;
@@ -60,12 +66,18 @@ export function ProductFormMainSections(props: {
     parentCats,
     subCats,
     childCats,
+    brandCats,
+    modelCats,
     categoryId,
     setCategoryId,
     subcategoryId,
     setSubcategoryId,
     childCategoryId,
     setChildCategoryId,
+    brandId,
+    setBrandId,
+    modelId,
+    setModelId,
     locationDivision,
     setLocationDivision,
     locationDistrict,
@@ -173,6 +185,8 @@ export function ProductFormMainSections(props: {
                 setCategoryId(val);
                 setSubcategoryId('');
                 setChildCategoryId('');
+                setBrandId('');
+                setModelId('');
                 if (!initialProduct && val) {
                   const cat = allCats.find((c) => c._id === val);
                   if (cat?.attributeSchema?.length && specs.every((s) => !s.key.trim() && !s.value.trim())) {
@@ -199,6 +213,8 @@ export function ProductFormMainSections(props: {
               onValueChange={(val) => {
                 setSubcategoryId(val);
                 setChildCategoryId('');
+                setBrandId('');
+                setModelId('');
               }}
               options={[
                 { value: '', label: 'None' },
@@ -217,7 +233,11 @@ export function ProductFormMainSections(props: {
               id="prod-childcat"
               disabled={!subcategoryId || subcategoryId === '__others__'}
               value={childCategoryId}
-              onValueChange={(val) => setChildCategoryId(val)}
+              onValueChange={(val) => {
+                setChildCategoryId(val);
+                setBrandId('');
+                setModelId('');
+              }}
               options={[
                 { value: '', label: 'None' },
                 ...childCats.map((c) => ({ value: c._id, label: c.name })),
@@ -227,6 +247,49 @@ export function ProductFormMainSections(props: {
             />
           </div>
         </div>
+
+        {(brandCats.length > 0 || modelCats.length > 0) && (
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <label htmlFor="prod-brand" className="block text-xs font-semibold text-ink-primary">
+                Brand
+              </label>
+              <ScrollableSelect
+                id="prod-brand"
+                disabled={!childCategoryId || childCategoryId === '__others__' || brandCats.length === 0}
+                value={brandId}
+                onValueChange={(val) => {
+                  setBrandId(val);
+                  setModelId('');
+                }}
+                options={[
+                  { value: '', label: 'None' },
+                  ...brandCats.map((c) => ({ value: c._id, label: c.name })),
+                  { value: '__others__', label: 'Others' },
+                ]}
+                className="mt-1.5"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="prod-model" className="block text-xs font-semibold text-ink-primary">
+                Model
+              </label>
+              <ScrollableSelect
+                id="prod-model"
+                disabled={!brandId || brandId === '__others__' || modelCats.length === 0}
+                value={modelId}
+                onValueChange={(val) => setModelId(val)}
+                options={[
+                  { value: '', label: 'None' },
+                  ...modelCats.map((c) => ({ value: c._id, label: c.name })),
+                  { value: '__others__', label: 'Others' },
+                ]}
+                className="mt-1.5"
+              />
+            </div>
+          </div>
+        )}
 
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <div>

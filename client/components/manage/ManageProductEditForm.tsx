@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
@@ -123,6 +123,15 @@ export function ManageProductEditForm({
   const [categoryId, setCategoryId] = useState(initialCatId);
   const [subcategoryId, setSubcategoryId] = useState(initialSubRef);
   const [childCategoryId, setChildCategoryId] = useState('');
+  const [brandId, setBrandId] = useState('');
+  const [modelId, setModelId] = useState('');
+  const chainHydratedRef = useRef(false);
+  const [resolvedInitialChain, setResolvedInitialChain] = useState<{
+    subcategoryId: string;
+    childCategoryId: string;
+    brandId: string;
+    modelId: string;
+  }>({ subcategoryId: initialSubRef, childCategoryId: '', brandId: '', modelId: '' });
   const [condition, setCondition] = useState<ProductCondition>(product.condition || 'good');
   const [listingType, setListingType] = useState<'sell' | 'donate'>(
     product.listingType === 'donate' ? 'donate' : 'sell'
@@ -158,6 +167,35 @@ export function ManageProductEditForm({
 
   const subCats = allCats.filter((c) => String(c.parentId) === String(categoryId));
   const childCats = allCats.filter((c) => String(c.parentId) === String(subcategoryId));
+  const brandCats = allCats.filter((c) => String(c.parentId) === String(childCategoryId));
+  const modelCats = allCats.filter((c) => String(c.parentId) === String(brandId));
+
+  useEffect(() => {
+    if (chainHydratedRef.current || !initialSubRef || allCats.length === 0) return;
+    const byId = new Map(allCats.map((c) => [String(c._id), c]));
+    const chain: FlatCategory[] = [];
+    let cur = byId.get(String(initialSubRef));
+    const seen = new Set<string>();
+    while (cur && !seen.has(String(cur._id)) && chain.length < 6) {
+      seen.add(String(cur._id));
+      chain.unshift(cur);
+      cur = cur.parentId ? byId.get(String(cur.parentId)) : undefined;
+    }
+    const nextChain = {
+      subcategoryId: chain[1]?._id || '',
+      childCategoryId: chain[2]?._id || '',
+      brandId: chain[3]?._id || '',
+      modelId: chain[4]?._id || '',
+    };
+    if (chain.length >= 2) {
+      setSubcategoryId(nextChain.subcategoryId);
+      setChildCategoryId(nextChain.childCategoryId);
+      setBrandId(nextChain.brandId);
+      setModelId(nextChain.modelId);
+      setResolvedInitialChain(nextChain);
+    }
+    chainHydratedRef.current = true;
+  }, [initialSubRef, allCats]);
 
   const initialSnapshot = useMemo(
     () =>
@@ -165,8 +203,10 @@ export function ManageProductEditForm({
         title: product.title || '',
         titleBn: product.titleBn || '',
         categoryId: initialCatId,
-        subcategoryId: initialSubRef,
-        childCategoryId: '',
+        subcategoryId: resolvedInitialChain.subcategoryId,
+        childCategoryId: resolvedInitialChain.childCategoryId,
+        brandId: resolvedInitialChain.brandId,
+        modelId: resolvedInitialChain.modelId,
         condition: product.condition || 'good',
         listingType: product.listingType === 'donate' ? 'donate' : 'sell',
         priceOnRequest: product.priceType === 'on_request',
@@ -187,11 +227,11 @@ export function ManageProductEditForm({
         })(),
         images: (product.images || []).map((i) => ({ url: i.url, isMain: i.isMain })),
       }),
-    [product, initialCatId, initialSubRef]
+    [product, initialCatId, resolvedInitialChain]
   );
 
   const currentSnapshot = JSON.stringify({
-    title, titleBn, categoryId, subcategoryId, childCategoryId, condition, listingType,
+    title, titleBn, categoryId, subcategoryId, childCategoryId, brandId, modelId, condition, listingType,
     priceOnRequest, price, discountType, discountValue, shortDescription, description,
     deliveryAvailable, hasWarranty, warrantyDays, locationDivision, locationDistrict,
     streetAddress, specs, images: images.map((i) => ({ url: i.url, isMain: i.isMain })),
@@ -265,7 +305,11 @@ export function ManageProductEditForm({
           body: JSON.stringify({
             password, title, titleBn: titleBn || undefined, categoryId,
             subcategoryId:
-              childCategoryId && childCategoryId !== '__others__'
+              modelId && modelId !== '__others__'
+                ? modelId
+                : brandId && brandId !== '__others__'
+                ? brandId
+                : childCategoryId && childCategoryId !== '__others__'
                 ? childCategoryId
                 : subcategoryId && subcategoryId !== '__others__'
                 ? subcategoryId
@@ -370,7 +414,10 @@ export function ManageProductEditForm({
           categoryId={categoryId} setCategoryId={setCategoryId}
           subcategoryId={subcategoryId} setSubcategoryId={setSubcategoryId}
           childCategoryId={childCategoryId} setChildCategoryId={setChildCategoryId}
+          brandId={brandId} setBrandId={setBrandId}
+          modelId={modelId} setModelId={setModelId}
           topCats={topCats} subCats={subCats} childCats={childCats}
+          brandCats={brandCats} modelCats={modelCats}
           locationDivision={locationDivision} setLocationDivision={setLocationDivision}
           locationDistrict={locationDistrict} setLocationDistrict={setLocationDistrict}
           streetAddress={streetAddress} setStreetAddress={setStreetAddress}

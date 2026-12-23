@@ -47,6 +47,8 @@ function PublicSellContent() {
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
   const [childCategoryId, setChildCategoryId] = useState('');
+  const [brandId, setBrandId] = useState('');
+  const [modelId, setModelId] = useState('');
   const [condition, setCondition] = useState<ProductCondition>('good');
   const [listingType, setListingType] = useState<'sell' | 'donate'>(defaultType);
   const [price, setPrice] = useState(defaultType === 'donate' ? '0' : '');
@@ -116,14 +118,25 @@ function PublicSellContent() {
   const topCats = allCats.filter((c) => !c.parentId);
   const subcategories = allCats.filter((c) => String(c.parentId) === String(categoryId));
   const childCategories = allCats.filter((c) => String(c.parentId) === String(subcategoryId));
+  const brandOptions = allCats.filter((c) => String(c.parentId) === String(childCategoryId));
+  const modelOptions = allCats.filter((c) => String(c.parentId) === String(brandId));
   const districtOptions = BD_DIVISIONS[locationDivision] || [];
 
   const selectedCat = topCats.find((c) => c._id === categoryId);
 
+  const effectiveSubcategoryId =
+    modelId && modelId !== '__others__'
+      ? modelId
+      : brandId && brandId !== '__others__'
+      ? brandId
+      : childCategoryId && childCategoryId !== '__others__'
+      ? childCategoryId
+      : subcategoryId && subcategoryId !== '__others__'
+      ? subcategoryId
+      : '';
+
   const handleOpenPreview = () => {
-    const subCatObj = allCats.find(
-      (c) => c._id === (childCategoryId && childCategoryId !== '__others__' ? childCategoryId : subcategoryId)
-    );
+    const subCatObj = allCats.find((c) => c._id === effectiveSubcategoryId);
     const specRecord: Record<string, string> = {};
     for (const row of specs) {
       if (row.key.trim() && row.value.trim()) {
@@ -300,12 +313,7 @@ function PublicSellContent() {
           title,
           titleBn: titleBn || undefined,
           categoryId,
-          subcategoryId:
-            childCategoryId && childCategoryId !== '__others__'
-              ? childCategoryId
-              : subcategoryId && subcategoryId !== '__others__'
-              ? subcategoryId
-              : null,
+          subcategoryId: effectiveSubcategoryId || null,
           condition,
           listingType: effectiveListingType,
           hasWarranty,
@@ -470,10 +478,16 @@ function PublicSellContent() {
             setSubcategoryId={setSubcategoryId}
             childCategoryId={childCategoryId}
             setChildCategoryId={setChildCategoryId}
+            brandId={brandId}
+            setBrandId={setBrandId}
+            modelId={modelId}
+            setModelId={setModelId}
             allCats={allCats}
             topCats={topCats}
             subcategories={subcategories}
             childCategories={childCategories}
+            brandOptions={brandOptions}
+            modelOptions={modelOptions}
             selectedCat={selectedCat}
             condition={condition}
             setCondition={setCondition}

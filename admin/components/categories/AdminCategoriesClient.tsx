@@ -44,7 +44,7 @@ export function AdminCategoriesClient() {
 
   const categories = useMemo(() => data || [], [data]);
 
-  const { topLevel, subcategories, childCategories, byId, childrenByParent } = useMemo(() => {
+  const { topLevel, subcategories, childCategories, brands, models, byId, childrenByParent } = useMemo(() => {
     const map = new Map<string, CategoryItem>();
     categories.forEach((c) => map.set(String(c._id), c));
 
@@ -59,13 +59,21 @@ export function AdminCategoriesClient() {
     const roots = grouped.get('root') || [];
     const subs: CategoryItem[] = [];
     const children: CategoryItem[] = [];
+    const brandList: CategoryItem[] = [];
+    const modelList: CategoryItem[] = [];
 
     roots.forEach((r) => {
-      const subList = grouped.get(String(r._id)) || [];
-      subList.forEach((s) => {
+      (grouped.get(String(r._id)) || []).forEach((s) => {
         subs.push(s);
-        const childList = grouped.get(String(s._id)) || [];
-        childList.forEach((ch) => children.push(ch));
+        (grouped.get(String(s._id)) || []).forEach((ch) => {
+          children.push(ch);
+          (grouped.get(String(ch._id)) || []).forEach((b) => {
+            brandList.push(b);
+            (grouped.get(String(b._id)) || []).forEach((m) => {
+              modelList.push(m);
+            });
+          });
+        });
       });
     });
 
@@ -73,6 +81,8 @@ export function AdminCategoriesClient() {
       topLevel: roots,
       subcategories: subs,
       childCategories: children,
+      brands: brandList,
+      models: modelList,
       byId: map,
       childrenByParent: grouped,
     };
@@ -90,11 +100,28 @@ export function AdminCategoriesClient() {
   const collapseAll = () => setExpandedIds({});
 
   const selectedParent = parentId ? byId.get(parentId) : null;
+  const getDepth = (node: CategoryItem | null | undefined): number => {
+    let d = 0;
+    let cur = node;
+    const seen = new Set<string>();
+    while (cur?.parentId && d < 10) {
+      const pid = String(cur.parentId);
+      if (seen.has(pid)) break;
+      seen.add(pid);
+      d += 1;
+      cur = byId.get(pid);
+    }
+    return d;
+  };
   const selectedLevelLabel = !selectedParent
     ? 'Level 1 · Main Category'
-    : !selectedParent.parentId
+    : getDepth(selectedParent) === 0
     ? 'Level 2 · Subcategory'
-    : 'Level 3 · Child Category';
+    : getDepth(selectedParent) === 1
+    ? 'Level 3 · Child Category'
+    : getDepth(selectedParent) === 2
+    ? 'Level 4 · Brand'
+    : 'Level 5 · Model';
 
   const resetForm = () => {
     setEditingId(null);
@@ -253,19 +280,25 @@ export function AdminCategoriesClient() {
               Category Hierarchy Manager
             </h1>
             <p className="mt-0.5 text-xs text-ink-secondary">
-              Organize marketplace taxonomy across 3 levels: Main Categories, Subcategories, and Child Categories.
+              Organize marketplace taxonomy across 5 levels: Categories, Subcategories, Child Categories, Brands, and Models.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-semibold text-brand-primary">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-brand-primary">
               {topLevel.length} Categories
             </span>
-            <span className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 font-semibold text-amber-800">
+            <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-800">
               {subcategories.length} Subcategories
             </span>
-            <span className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 font-semibold text-sky-800">
-              {childCategories.length} Child Categories
+            <span className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 font-semibold text-sky-800">
+              {childCategories.length} Child
+            </span>
+            <span className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 font-semibold text-indigo-800">
+              {brands.length} Brands
+            </span>
+            <span className="rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 font-semibold text-violet-800">
+              {models.length} Models
             </span>
             <button
               type="button"
@@ -357,11 +390,7 @@ export function AdminCategoriesClient() {
           editingId={editingId}
           selectedLevelLabel={selectedLevelLabel}
           selectedParent={selectedParent}
-          topLevel={topLevel}
-          subcategories={subcategories}
           byId={byId}
-          parentId={parentId}
-          setParentId={setParentId}
           name={name}
           setName={setName}
           nameBn={nameBn}

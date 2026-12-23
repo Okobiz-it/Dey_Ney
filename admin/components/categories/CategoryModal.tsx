@@ -1,7 +1,6 @@
 'use client';
 
 import { FolderPlus, ImagePlus, Pencil, X } from 'lucide-react';
-import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { portalFetch, resolveAssetUrl } from '@/lib/api';
 
 export interface CategoryItem {
@@ -21,11 +20,7 @@ export function CategoryModal(props: {
   editingId: string | null;
   selectedLevelLabel: string;
   selectedParent: CategoryItem | null | undefined;
-  topLevel: CategoryItem[];
-  subcategories: CategoryItem[];
   byId: Map<string, CategoryItem>;
-  parentId: string;
-  setParentId: (v: string) => void;
   name: string;
   setName: (v: string) => void;
   nameBn: string;
@@ -52,11 +47,7 @@ export function CategoryModal(props: {
     editingId,
     selectedLevelLabel,
     selectedParent,
-    topLevel,
-    subcategories,
     byId,
-    parentId,
-    setParentId,
     name,
     setName,
     nameBn,
@@ -122,34 +113,24 @@ export function CategoryModal(props: {
         )}
 
         <div>
-          <label className="block text-xs font-semibold text-ink-primary">Parent Placement</label>
-          <ScrollableSelect
-            value={parentId}
-            onValueChange={(val) => setParentId(val)}
-            options={[
-              { value: '', label: 'None — Top-Level Category' },
-              ...topLevel
-                .filter((p) => String(p._id) !== editingId)
-                .map((p) => ({
-                  value: p._id,
-                  label: `↳ ${p.name}`,
-                  group: 'Under Main Category (Creates Subcategory)',
-                })),
-              ...subcategories
-                .filter(
-                  (sub) => String(sub._id) !== editingId && String(sub.parentId) !== editingId
-                )
-                .map((sub) => {
-                  const parentName = sub.parentId ? byId.get(String(sub.parentId))?.name : '';
-                  return {
-                    value: sub._id,
-                    label: `${parentName ? `${parentName} → ` : ''}${sub.name}`,
-                    group: 'Under Subcategory (Creates Child Category)',
-                  };
-                }),
-            ]}
-            className="mt-1.5"
-          />
+          <span className="block text-xs font-semibold text-ink-primary">Placement</span>
+          <div className="mt-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-semibold text-ink-primary">
+            {selectedParent ? (
+              (() => {
+                const path: string[] = [];
+                let cur: CategoryItem | undefined | null = selectedParent;
+                const seen = new Set<string>();
+                while (cur && !seen.has(String(cur._id)) && path.length < 6) {
+                  seen.add(String(cur._id));
+                  path.unshift(cur.name);
+                  cur = cur.parentId ? byId.get(String(cur.parentId)) : null;
+                }
+                return path.join(' → ');
+              })()
+            ) : (
+              'Top-Level Category'
+            )}
+          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -159,7 +140,13 @@ export function CategoryModal(props: {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Jamdani Sarees"
+              placeholder={
+                selectedLevelLabel.includes('Brand')
+                  ? 'e.g. Samsung'
+                  : selectedLevelLabel.includes('Model')
+                  ? 'e.g. Galaxy S24 Ultra'
+                  : 'e.g. Jamdani Sarees'
+              }
               className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
             />
           </div>
@@ -268,18 +255,8 @@ export function CategoryModal(props: {
 
         <div>
           <label className="block text-xs font-semibold text-ink-primary">
-            Suggested Spec Attributes (comma-separated)
+            Description <span className="font-normal text-ink-secondary">(Optional)</span>
           </label>
-          <input
-            value={attrs}
-            onChange={(e) => setAttrs(e.target.value)}
-            placeholder="Material, Origin, Warranty"
-            className="mt-1.5 min-h-[40px] w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-brand-primary focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-ink-primary">Description</label>
           <textarea
             rows={2}
             value={description}

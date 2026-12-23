@@ -63,6 +63,7 @@ export interface ProductItem {
   description: string;
   categoryId: CategoryItem | string;
   subcategoryId?: CategoryItem | string | null;
+  categoryTrail?: CategoryItem[];
   vendorId?: VendorSummary | null;
   sellerInfo?: SellerInfo | null;
   ownershipType: 'vendor' | 'admin';

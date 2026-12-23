@@ -9,6 +9,8 @@ export interface ProductDraftData {
   categoryId: string;
   subcategoryId: string;
   childCategoryId: string;
+  brandId: string;
+  modelId: string;
   price: string;
   priceOnRequest: boolean;
   discountType: 'percent' | 'fixed';
@@ -83,7 +85,11 @@ export function buildProductPayload(
     description: data.description,
     categoryId: data.categoryId,
     subcategoryId:
-      data.childCategoryId && data.childCategoryId !== '__others__'
+      data.modelId && data.modelId !== '__others__'
+        ? data.modelId
+        : data.brandId && data.brandId !== '__others__'
+        ? data.brandId
+        : data.childCategoryId && data.childCategoryId !== '__others__'
         ? data.childCategoryId
         : data.subcategoryId && data.subcategoryId !== '__others__'
         ? data.subcategoryId

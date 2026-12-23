@@ -237,15 +237,22 @@ router.get(
           .lean();
       }
       if (cat) {
-        const subcats = await CategoryModel.find({ parentId: cat._id }).select('_id').lean();
-        const subIds = subcats.map((s) => s._id);
-        const childCats = subIds.length
-          ? await CategoryModel.find({ parentId: { $in: subIds } }).select('_id').lean()
-          : [];
-        const ids = [cat._id, ...subIds, ...childCats.map((c) => c._id)];
+        // BFS up to 5 levels (Category -> Subcategory -> Child Category -> Brand -> Model)
+        const collectedIds: Types.ObjectId[] = [cat._id];
+        let frontier: Types.ObjectId[] = [cat._id];
+        for (let depth = 0; depth < 5 && frontier.length > 0; depth += 1) {
+          const next = await CategoryModel.find({ parentId: { $in: frontier } })
+            .select('_id')
+            .lean();
+          const nextIds = next
+            .map((n) => n._id)
+            .filter((id) => !collectedIds.some((existing) => String(existing) === String(id)));
+          collectedIds.push(...nextIds);
+          frontier = nextIds;
+        }
         filter.$and = [
           ...((filter.$and as unknown[]) || []),
-          { $or: [{ categoryId: { $in: ids } }, { subcategoryId: { $in: ids } }] },
+          { $or: [{ categoryId: { $in: collectedIds } }, { subcategoryId: { $in: collectedIds } }] },
         ];
       } else {
         return sendSuccess(res, [], 'Products retrieved', 200, { page, limit, total: 0, totalPages: 1 });
@@ -268,8 +275,18 @@ router.get(
       }
     }
 
-    if (availability && ['in_stock', 'out_of_stock', 'made_to_order'].includes(availability)) {
-      filter.availability = availability;
+    if (availability === 'in_stock') {
+      filter.$and = [
+        ...((filter.$and as unknown[]) || []),
+        {
+          $or: [
+            { availability: 'in_stock' },
+            { priceType: 'on_request', availability: { $nin: ['out_of_stock', 'discontinued'] } },
+          ],
+        },
+      ];
+    } else if (availability === 'out_of_stock') {
+      filter.availability = 'out_of_stock';
     }
 
     if (division && !district) {
@@ -343,13 +360,29 @@ router.get(
     if (q) {
       const tokens = q.split(/\s+/).filter((t) => t.length >= 2).slice(0, 6);
       const qRegex = new RegExp(escapeRegex(q), 'i');
-      const matchedVendors = await VendorProfileModel.find({
-        businessName: qRegex,
-        status: 'active',
-      })
-        .select('_id')
-        .lean();
+      const [matchedVendors, matchedCats] = await Promise.all([
+        VendorProfileModel.find({ businessName: qRegex, status: 'active' }).select('_id').lean(),
+        CategoryModel.find({
+          isActive: true,
+          $or: [{ name: qRegex }, { nameBn: qRegex }, { slug: qRegex }],
+        })
+          .select('_id')
+          .lean(),
+      ]);
       const vendorIds = matchedVendors.map((v) => v._id);
+      // Include descendants of any matched category/brand/model so searching a Brand returns its Models too
+      const catIds: Types.ObjectId[] = matchedCats.map((c) => c._id);
+      let catFrontier: Types.ObjectId[] = [...catIds];
+      for (let depth = 0; depth < 4 && catFrontier.length > 0; depth += 1) {
+        const next = await CategoryModel.find({ parentId: { $in: catFrontier } })
+          .select('_id')
+          .lean();
+        const nextIds = next
+          .map((n) => n._id)
+          .filter((id) => !catIds.some((existing) => String(existing) === String(id)));
+        catIds.push(...nextIds);
+        catFrontier = nextIds;
+      }
       const matchesOfficial = /dey\s*ney|official|দেইনেই|অফিশিয়াল/i.test(q);
 
       const tokenConditions =
@@ -364,6 +397,7 @@ router.get(
                   { searchKeywords: rx },
                   { 'sellerInfo.name': rx },
                   ...(vendorIds.length > 0 ? [{ vendorId: { $in: vendorIds } }] : []),
+                  ...(catIds.length > 0 ? [{ categoryId: { $in: catIds } }, { subcategoryId: { $in: catIds } }] : []),
                   ...(matchesOfficial ? [{ ownershipType: 'admin' }] : []),
                 ],
               };
@@ -375,6 +409,7 @@ router.get(
                   { titleBn: qRegex },
                   { 'sellerInfo.name': qRegex },
                   ...(vendorIds.length > 0 ? [{ vendorId: { $in: vendorIds } }] : []),
+                  ...(catIds.length > 0 ? [{ categoryId: { $in: catIds } }, { subcategoryId: { $in: catIds } }] : []),
                   ...(matchesOfficial ? [{ ownershipType: 'admin' }] : []),
                 ],
               },
@@ -387,6 +422,7 @@ router.get(
             { $and: tokenConditions },
             { 'sellerInfo.name': qRegex },
             ...(vendorIds.length > 0 ? [{ vendorId: { $in: vendorIds } }] : []),
+            ...(catIds.length > 0 ? [{ categoryId: { $in: catIds } }, { subcategoryId: { $in: catIds } }] : []),
           ],
         },
       ];
@@ -465,6 +501,32 @@ router.get(
       delete vendorObj.whatsapp;
     }
 
+    // Build full category hierarchy trail (Category -> Subcategory -> Child Category -> Brand -> Model)
+    const leafCatRef = (product.subcategoryId as any)?._id || product.subcategoryId || (product.categoryId as any)?._id || product.categoryId;
+    const categoryTrail: { _id: unknown; name: string; nameBn?: string; slug: string }[] = [];
+    if (leafCatRef) {
+      let curId: unknown = leafCatRef;
+      const visited = new Set<string>();
+      for (let depth = 0; depth < 6 && curId; depth += 1) {
+        const key = String(curId);
+        if (visited.has(key)) break;
+        visited.add(key);
+        const node = await CategoryModel.findById(curId)
+          .select('name nameBn slug parentId')
+          .lean();
+        if (!node) break;
+        categoryTrail.unshift({
+          _id: node._id,
+          name: node.name,
+          nameBn: node.nameBn,
+          slug: node.slug,
+        });
+        curId = node.parentId || null;
+      }
+    }
+
+    const productWithTrail = { ...product, categoryTrail };
+
     const relatedCategoryProducts = await ProductModel.find({
       _id: { $ne: product._id },
       ...activePublicFilter(),
@@ -477,7 +539,7 @@ router.get(
       .limit(4)
       .lean();
 
-    return sendSuccess(res, { product, relatedCategoryProducts }, 'Product retrieved');
+    return sendSuccess(res, { product: productWithTrail, relatedCategoryProducts }, 'Product retrieved');
   })
 );
 

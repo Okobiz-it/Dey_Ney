@@ -22,9 +22,15 @@ export function ManageProductMainSections(props: {
   setSubcategoryId: (v: string) => void;
   childCategoryId: string;
   setChildCategoryId: (v: string) => void;
+  brandId: string;
+  setBrandId: (v: string) => void;
+  modelId: string;
+  setModelId: (v: string) => void;
   topCats: FlatCategory[];
   subCats: FlatCategory[];
   childCats: FlatCategory[];
+  brandCats: FlatCategory[];
+  modelCats: FlatCategory[];
   locationDivision: string;
   setLocationDivision: (v: string) => void;
   locationDistrict: string;
@@ -56,9 +62,15 @@ export function ManageProductMainSections(props: {
     setSubcategoryId,
     childCategoryId,
     setChildCategoryId,
+    brandId,
+    setBrandId,
+    modelId,
+    setModelId,
     topCats,
     subCats,
     childCats,
+    brandCats,
+    modelCats,
     locationDivision,
     setLocationDivision,
     locationDistrict,
@@ -152,6 +164,8 @@ export function ManageProductMainSections(props: {
                 setCategoryId(v);
                 setSubcategoryId('');
                 setChildCategoryId('');
+                setBrandId('');
+                setModelId('');
               }}
               className="mt-1"
               buttonClassName="min-h-[40px] bg-input text-sm"
@@ -170,6 +184,8 @@ export function ManageProductMainSections(props: {
               onValueChange={(v) => {
                 setSubcategoryId(v);
                 setChildCategoryId('');
+                setBrandId('');
+                setModelId('');
               }}
               className="mt-1"
               buttonClassName="min-h-[40px] bg-input text-sm"
@@ -188,7 +204,11 @@ export function ManageProductMainSections(props: {
             </label>
             <ScrollableSelect
               value={childCategoryId}
-              onValueChange={setChildCategoryId}
+              onValueChange={(v) => {
+                setChildCategoryId(v);
+                setBrandId('');
+                setModelId('');
+              }}
               className="mt-1"
               buttonClassName="min-h-[40px] bg-input text-sm"
               options={[
@@ -201,6 +221,51 @@ export function ManageProductMainSections(props: {
             />
           </div>
         </div>
+
+        {(brandCats.length > 0 || modelCats.length > 0) && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'ব্র্যান্ড' : 'Brand'}
+              </label>
+              <ScrollableSelect
+                value={brandId}
+                onValueChange={(v) => {
+                  setBrandId(v);
+                  setModelId('');
+                }}
+                className="mt-1"
+                buttonClassName="min-h-[40px] bg-input text-sm"
+                options={[
+                  { value: '', label: lang === 'bn' ? 'কোনোটি নয়' : 'None' },
+                  ...brandCats.map((c) => ({
+                    value: c._id,
+                    label: lang === 'bn' && c.nameBn ? c.nameBn : c.name,
+                  })),
+                ]}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-primary">
+                {lang === 'bn' ? 'মডেল' : 'Model'}
+              </label>
+              <ScrollableSelect
+                disabled={!brandId || modelCats.length === 0}
+                value={modelId}
+                onValueChange={setModelId}
+                className="mt-1"
+                buttonClassName="min-h-[40px] bg-input text-sm"
+                options={[
+                  { value: '', label: lang === 'bn' ? 'কোনোটি নয়' : 'None' },
+                  ...modelCats.map((c) => ({
+                    value: c._id,
+                    label: lang === 'bn' && c.nameBn ? c.nameBn : c.name,
+                  })),
+                ]}
+              />
+            </div>
+          </div>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div>

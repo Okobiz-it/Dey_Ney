@@ -45,6 +45,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     initialProduct?.subcategoryId?._id || initialProduct?.subcategoryId || ''
   );
   const [childCategoryId, setChildCategoryId] = useState('');
+  const [brandId, setBrandId] = useState('');
+  const [modelId, setModelId] = useState('');
   const [price, setPrice] = useState(
     initialProduct?.price !== null && initialProduct?.price !== undefined
       ? String(initialProduct.price)
@@ -120,14 +122,14 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
 
   const currentDraftData: ProductDraftData = useMemo(
     () => ({
-      title, titleBn, shortDescription, description, categoryId, subcategoryId, childCategoryId,
+      title, titleBn, shortDescription, description, categoryId, subcategoryId, childCategoryId, brandId, modelId,
       price, priceOnRequest, discountType, discountValue, availability, inventoryQuantity,
       locationDivision, locationDistrict, streetAddress, condition, listingType,
       deliveryAvailable, hasWarranty, warrantyDays, isFeatured, keywordsText,
       seoTitle, seoDescription, specs, images,
     }),
     [
-      title, titleBn, shortDescription, description, categoryId, subcategoryId, childCategoryId,
+      title, titleBn, shortDescription, description, categoryId, subcategoryId, childCategoryId, brandId, modelId,
       price, priceOnRequest, discountType, discountValue, availability, inventoryQuantity,
       locationDivision, locationDistrict, streetAddress, condition, listingType,
       deliveryAvailable, hasWarranty, warrantyDays, isFeatured, keywordsText,
@@ -217,6 +219,8 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
     if (typeof d.categoryId === 'string') setCategoryId(d.categoryId);
     if (typeof d.subcategoryId === 'string') setSubcategoryId(d.subcategoryId);
     if (typeof d.childCategoryId === 'string') setChildCategoryId(d.childCategoryId);
+    if (typeof d.brandId === 'string') setBrandId(d.brandId);
+    if (typeof d.modelId === 'string') setModelId(d.modelId);
     if (typeof d.price === 'string') setPrice(d.price);
     if (typeof d.priceOnRequest === 'boolean') setPriceOnRequest(d.priceOnRequest);
     if (d.discountType === 'fixed' || d.discountType === 'percent') setDiscountType(d.discountType);
@@ -245,16 +249,28 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
   const parentCats = allCats.filter((c) => !c.parentId);
   const subCats = allCats.filter((c) => String(c.parentId) === String(categoryId));
   const childCats = allCats.filter((c) => String(c.parentId) === String(subcategoryId));
+  const brandCats = allCats.filter((c) => String(c.parentId) === String(childCategoryId));
+  const modelCats = allCats.filter((c) => String(c.parentId) === String(brandId));
 
   useEffect(() => {
     const rawSubId = initialProduct?.subcategoryId?._id || initialProduct?.subcategoryId;
     if (!rawSubId || allCats.length === 0) return;
-    const match = allCats.find((c) => String(c._id) === String(rawSubId));
-    if (match?.parentId && String(match.parentId) !== String(categoryId)) {
-      setSubcategoryId(String(match.parentId));
-      setChildCategoryId(String(match._id));
+    const byId = new Map(allCats.map((c) => [String(c._id), c]));
+    const chain: CategoryOption[] = [];
+    let cur = byId.get(String(rawSubId));
+    const seen = new Set<string>();
+    while (cur && !seen.has(String(cur._id)) && chain.length < 6) {
+      seen.add(String(cur._id));
+      chain.unshift(cur);
+      cur = cur.parentId ? byId.get(String(cur.parentId)) : undefined;
     }
-  }, [initialProduct, allCats, categoryId]);
+    if (chain.length >= 2) {
+      setSubcategoryId(String(chain[1]._id));
+      setChildCategoryId(chain[2] ? String(chain[2]._id) : '');
+      setBrandId(chain[3] ? String(chain[3]._id) : '');
+      setModelId(chain[4] ? String(chain[4]._id) : '');
+    }
+  }, [initialProduct, allCats]);
 
   useEffect(() => {
     if (mode !== 'admin_create') return;
@@ -411,12 +427,18 @@ export function ProductForm({ mode, initialProduct }: ProductFormProps) {
           parentCats={parentCats}
           subCats={subCats}
           childCats={childCats}
+          brandCats={brandCats}
+          modelCats={modelCats}
           categoryId={categoryId}
           setCategoryId={setCategoryId}
           subcategoryId={subcategoryId}
           setSubcategoryId={setSubcategoryId}
           childCategoryId={childCategoryId}
           setChildCategoryId={setChildCategoryId}
+          brandId={brandId}
+          setBrandId={setBrandId}
+          modelId={modelId}
+          setModelId={setModelId}
           locationDivision={locationDivision}
           setLocationDivision={setLocationDivision}
           locationDistrict={locationDistrict}

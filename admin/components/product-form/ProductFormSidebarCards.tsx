@@ -184,7 +184,6 @@ export function ProductFormSidebarCards(props: {
               buttonClassName="min-h-[42px] bg-background"
               options={[
                 { value: 'in_stock', label: 'In Stock' },
-                { value: 'made_to_order', label: 'Made to Order' },
                 { value: 'out_of_stock', label: 'Out of Stock' },
                 { value: 'discontinued', label: 'Discontinued' },
               ]}
