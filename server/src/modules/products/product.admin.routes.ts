@@ -165,6 +165,21 @@ router.post(
       discountPercent: body.discountPercent,
     });
 
+    const normalizedVariants =
+      body.stockOptionType && body.stockOptionType !== 'simple' && Array.isArray(body.stockVariants)
+        ? body.stockVariants
+            .map((v) => ({
+              label: sanitizePlainText(v.label, 80),
+              color: v.color ? sanitizePlainText(v.color, 60) : undefined,
+              quantity: Math.max(0, Math.round(Number(v.quantity) || 0)),
+            }))
+            .filter((v) => v.label.length > 0)
+        : [];
+    const totalVariantQty =
+      normalizedVariants.length > 0
+        ? normalizedVariants.reduce((sum, v) => sum + v.quantity, 0)
+        : body.inventoryQuantity ?? null;
+
     const product = await ProductModel.create({
       title: sanitizePlainText(body.title, 200),
       titleBn: body.titleBn ? sanitizePlainText(body.titleBn, 220) : undefined,
@@ -180,8 +195,10 @@ router.post(
       price: pricing.price,
       specifications: sanitizeSpecs(body.specifications),
       images: body.images,
-      availability: body.availability,
-      inventoryQuantity: body.inventoryQuantity ?? null,
+      availability: 'in_stock',
+      inventoryQuantity: totalVariantQty,
+      stockOptionType: body.stockOptionType || 'simple',
+      stockVariants: normalizedVariants,
       lowStockThreshold: body.lowStockThreshold,
       searchKeywords: body.searchKeywords.map((k) => sanitizePlainText(k, 60)).filter(Boolean),
       seoTitle: body.seoTitle ? sanitizePlainText(body.seoTitle, 160) : undefined,
@@ -261,7 +278,29 @@ router.patch(
     const prevImages = Array.isArray(product.images) ? [...product.images] : [];
     if (body.images) product.images = body.images;
     if (body.availability) product.availability = body.availability;
-    if (body.inventoryQuantity !== undefined) product.inventoryQuantity = body.inventoryQuantity;
+    if (body.stockOptionType !== undefined) {
+      product.stockOptionType = body.stockOptionType;
+    }
+    if (body.stockVariants !== undefined) {
+      const effectiveType = body.stockOptionType ?? product.stockOptionType ?? 'simple';
+      if (effectiveType !== 'simple') {
+        const cleaned = body.stockVariants
+          .map((v) => ({
+            ...(v._id && Types.ObjectId.isValid(v._id) ? { _id: new Types.ObjectId(v._id) } : {}),
+            label: sanitizePlainText(v.label, 80),
+            color: v.color ? sanitizePlainText(v.color, 60) : undefined,
+            quantity: Math.max(0, Math.round(Number(v.quantity) || 0)),
+          }))
+          .filter((v) => v.label.length > 0);
+        product.stockVariants = cleaned as any;
+        product.inventoryQuantity = cleaned.reduce((sum, v) => sum + v.quantity, 0);
+      } else {
+        product.stockVariants = [];
+        if (body.inventoryQuantity !== undefined) product.inventoryQuantity = body.inventoryQuantity;
+      }
+    } else if (body.inventoryQuantity !== undefined) {
+      product.inventoryQuantity = body.inventoryQuantity;
+    }
     if (body.lowStockThreshold !== undefined) product.lowStockThreshold = body.lowStockThreshold;
     if (body.searchKeywords !== undefined) {
       product.searchKeywords = body.searchKeywords.map((k) => sanitizePlainText(k, 60)).filter(Boolean);

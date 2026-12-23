@@ -113,6 +113,8 @@ router.post(
         orderNumber,
         productId: product._id,
         productTitle: product.title,
+        variantId: body.variantId?.trim() || null,
+        variantLabel: body.variantLabel ? sanitizePlainText(body.variantLabel, 140) : null,
         quantity: body.quantity,
         unitPrice,
         totalAmount,

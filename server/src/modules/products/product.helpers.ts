@@ -8,7 +8,27 @@ import { deleteProductImages, isOwnedStorageKey } from '../uploads/storageAdapte
 import { isYouTubeUrl } from '../../utils/youtube';
 
 export const PUBLIC_PRODUCT_PROJECTION =
-  '-pendingRevision -hasPendingRevision -submittedByVisitorId -approvedBy -rejectionReason -seenByAdmin -lowStockThreshold -managePasswordHash';
+  '-pendingRevision -hasPendingRevision -submittedByVisitorId -approvedBy -rejectionReason -seenByAdmin -lowStockThreshold -managePasswordHash -inventoryQuantity';
+
+/**
+ * Strips exact stock counts before sending product data to public clients.
+ * Public buyers only ever see whether each option is currently in stock.
+ */
+export function stripPublicStockQuantities<T extends Record<string, any>>(doc: T): T {
+  if (!doc || typeof doc !== 'object') return doc;
+  const copy: Record<string, any> = { ...doc };
+  delete copy.inventoryQuantity;
+  delete copy.lowStockThreshold;
+  if (Array.isArray(copy.stockVariants)) {
+    copy.stockVariants = copy.stockVariants.map((v: any) => ({
+      _id: v._id ? String(v._id) : undefined,
+      label: String(v.label || ''),
+      ...(v.color ? { color: String(v.color) } : {}),
+      inStock: Number(v.quantity ?? 0) > 0,
+    }));
+  }
+  return copy as T;
+}
 
 export function activePublicFilter(): Record<string, unknown> {
   return {
@@ -150,6 +170,27 @@ export const productImageSchema = z.object({
     .optional(),
 });
 
+export const stockOptionTypeSchema = z.enum([
+  'simple',
+  'size',
+  'color',
+  'size_color',
+  'weight',
+  'weight_color',
+  'year',
+  'year_color',
+  'volume',
+  'pack',
+  'custom',
+]);
+
+export const stockVariantInputSchema = z.object({
+  _id: z.string().optional(),
+  label: z.string().trim().min(1, 'Option value is required').max(80),
+  color: z.string().trim().max(60).optional(),
+  quantity: z.number().int().min(0, 'Stock quantity must be 0 or greater').max(1000000),
+});
+
 export const productBaseSchema = z.object({
   title: z.string().min(3).max(200),
   titleBn: z.string().max(220).optional(),
@@ -169,6 +210,8 @@ export const productBaseSchema = z.object({
   images: z.array(productImageSchema).max(8).default([]),
   availability: z.enum(['in_stock', 'out_of_stock', 'made_to_order', 'discontinued']).default('in_stock'),
   inventoryQuantity: z.number().int().min(0).nullable().optional(),
+  stockOptionType: stockOptionTypeSchema.optional().default('simple'),
+  stockVariants: z.array(stockVariantInputSchema).max(60).optional().default([]),
   lowStockThreshold: z.number().int().min(0).default(5),
   searchKeywords: z.array(z.string().max(60)).max(20).default([]),
   seoTitle: z.string().max(160).optional(),

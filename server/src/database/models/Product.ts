@@ -13,6 +13,25 @@ export type AvailabilityStatus = 'in_stock' | 'out_of_stock' | 'made_to_order' |
 export type OwnershipType = 'vendor' | 'admin';
 export type ProductCondition = 'new' | 'like_new' | 'good' | 'fair' | 'used';
 export type ListingType = 'sell' | 'deal' | 'donate';
+export type StockOptionType =
+  | 'simple'
+  | 'size'
+  | 'color'
+  | 'size_color'
+  | 'weight'
+  | 'weight_color'
+  | 'year'
+  | 'year_color'
+  | 'volume'
+  | 'pack'
+  | 'custom';
+
+export interface StockVariant {
+  _id?: Types.ObjectId;
+  label: string;
+  color?: string;
+  quantity: number;
+}
 
 export interface SellerInfo {
   name: string;
@@ -89,6 +108,8 @@ export interface IProduct extends Document {
   images: ProductImage[];
   availability: AvailabilityStatus;
   inventoryQuantity?: number | null;
+  stockOptionType?: StockOptionType;
+  stockVariants?: StockVariant[];
   lowStockThreshold: number;
   searchKeywords: string[];
   seoTitle?: string;
@@ -154,6 +175,15 @@ const productImageSchema = new Schema<ProductImage>(
   { _id: false }
 );
 
+const stockVariantSchema = new Schema<StockVariant>(
+  {
+    label: { type: String, required: true, trim: true, maxlength: 80 },
+    color: { type: String, trim: true, maxlength: 60 },
+    quantity: { type: Number, required: true, min: 0, default: 0 },
+  },
+  { _id: true }
+);
+
 const productSchema = new Schema<IProduct>(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
@@ -177,6 +207,24 @@ const productSchema = new Schema<IProduct>(
       index: true,
     },
     inventoryQuantity: { type: Number, min: 0, default: null },
+    stockOptionType: {
+      type: String,
+      enum: [
+        'simple',
+        'size',
+        'color',
+        'size_color',
+        'weight',
+        'weight_color',
+        'year',
+        'year_color',
+        'volume',
+        'pack',
+        'custom',
+      ],
+      default: 'simple',
+    },
+    stockVariants: { type: [stockVariantSchema], default: [] },
     lowStockThreshold: { type: Number, min: 0, default: 5 },
     searchKeywords: { type: [String], default: [] },
     seoTitle: { type: String, trim: true, maxlength: 160 },

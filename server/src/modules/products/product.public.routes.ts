@@ -11,7 +11,7 @@ import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse'
 import { escapeRegex, sanitizePlainText } from '../../utils/sanitize';
 import { rankCatalogProductsWithRecommendations } from '../recommendations/recommendation.service';
 import { BD_DIVISIONS, BD_DIVISION_NAMES, getDivisionForDistrict } from '../../utils/bdLocations';
-import { activePublicFilter, PUBLIC_PRODUCT_PROJECTION } from './product.helpers';
+import { activePublicFilter, PUBLIC_PRODUCT_PROJECTION, stripPublicStockQuantities } from './product.helpers';
 
 const router = Router();
 
@@ -98,10 +98,10 @@ router.get(
     return sendSuccess(
       res,
       {
-        featuredProducts,
-        latestProducts,
-        greatDealsProducts,
-        popularProducts,
+        featuredProducts: featuredProducts.map(stripPublicStockQuantities),
+        latestProducts: latestProducts.map(stripPublicStockQuantities),
+        greatDealsProducts: greatDealsProducts.map(stripPublicStockQuantities),
+        popularProducts: popularProducts.map(stripPublicStockQuantities),
         categories,
         popularVendors,
         promotions,
@@ -437,7 +437,7 @@ router.get(
         limit,
       });
 
-      return sendSuccess(res, products, 'Products retrieved', 200, {
+      return sendSuccess(res, products.map(stripPublicStockQuantities), 'Products retrieved', 200, {
         page,
         limit,
         total,
@@ -464,7 +464,7 @@ router.get(
       ProductModel.countDocuments(filter),
     ]);
 
-    return sendSuccess(res, products, 'Products retrieved', 200, {
+    return sendSuccess(res, products.map(stripPublicStockQuantities), 'Products retrieved', 200, {
       page,
       limit,
       total,
@@ -525,7 +525,7 @@ router.get(
       }
     }
 
-    const productWithTrail = { ...product, categoryTrail };
+    const productWithTrail = stripPublicStockQuantities({ ...product, categoryTrail });
 
     const relatedCategoryProducts = await ProductModel.find({
       _id: { $ne: product._id },
@@ -539,7 +539,14 @@ router.get(
       .limit(4)
       .lean();
 
-    return sendSuccess(res, { product: productWithTrail, relatedCategoryProducts }, 'Product retrieved');
+    return sendSuccess(
+      res,
+      {
+        product: productWithTrail,
+        relatedCategoryProducts: relatedCategoryProducts.map(stripPublicStockQuantities),
+      },
+      'Product retrieved'
+    );
   })
 );
 
