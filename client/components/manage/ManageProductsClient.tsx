@@ -11,7 +11,7 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
-  Tag,
+  Search,
   X,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -242,11 +242,11 @@ function ManageProductsContent() {
               </p>
             </div>
             <Link
-              href="/sell"
+              href="/manage-products/find-id"
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded bg-brand-primary px-4 text-xs font-bold text-white hover:bg-brand-secondary"
             >
-              <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-              {lang === 'bn' ? 'নতুন পণ্য বিক্রি করুন' : 'Sell New Product'}
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              {lang === 'bn' ? 'প্রোডাক্ট আইডি খুঁজুন' : 'Find Product ID'}
             </Link>
           </div>
 

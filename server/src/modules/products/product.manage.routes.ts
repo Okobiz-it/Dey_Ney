@@ -31,6 +31,40 @@ const manageAccessSchema = z.object({
   password: z.string().min(1, 'Password is required').max(100),
 });
 
+const findProductIdSchema = z.object({
+  url: z.string().trim().min(1, 'Product URL is required').max(600),
+});
+
+function extractSlugFromDeyNeyUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  let pathname = '';
+  try {
+    if (/^https?:\/\//i.test(trimmed)) {
+      const parsed = new URL(trimmed);
+      pathname = parsed.pathname;
+    } else if (trimmed.startsWith('/')) {
+      pathname = trimmed.split('?')[0].split('#')[0];
+    } else if (trimmed.includes('/products/')) {
+      const parsed = new URL(`https://${trimmed}`);
+      pathname = parsed.pathname;
+    } else {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+
+  const match = pathname.match(/^\/products\/([^/?#]+)\/?$/i);
+  if (!match || !match[1]) return null;
+  try {
+    return decodeURIComponent(match[1]).trim().toLowerCase();
+  } catch {
+    return match[1].trim().toLowerCase();
+  }
+}
+
 const managePasswordSchema = z.object({
   password: z.string().min(1, 'Password is required').max(100),
 });
@@ -93,6 +127,43 @@ async function verifyManagedProduct(rawCode: string, password: string) {
 
   return product;
 }
+
+// POST /api/v1/products/manage/find-id (Public lookup by DeyNey product URL)
+router.post(
+  '/manage/find-id',
+  authRateLimiter,
+  validateBody(findProductIdSchema),
+  asyncHandler(async (req, res) => {
+    const { url } = req.body as z.infer<typeof findProductIdSchema>;
+    const slug = extractSlugFromDeyNeyUrl(url);
+    if (!slug) {
+      throw new AppError(404, 'Not a valid product URL of DeyNey.', 'INVALID_PRODUCT_URL');
+    }
+
+    const product = await ProductModel.findOne({ slug })
+      .select('title titleBn slug productCode images status')
+      .lean();
+
+    if (!product || !product.productCode) {
+      throw new AppError(404, 'Not a valid product URL of DeyNey.', 'PRODUCT_NOT_FOUND');
+    }
+
+    const firstImg = Array.isArray(product.images) ? product.images[0] : undefined;
+    const thumbUrl = firstImg?.variants?.thumb || firstImg?.url || null;
+
+    return sendSuccess(
+      res,
+      {
+        productCode: product.productCode,
+        title: product.title,
+        titleBn: product.titleBn,
+        slug: product.slug,
+        thumbUrl,
+      },
+      'Product ID found'
+    );
+  })
+);
 
 // POST /api/v1/products/manage/access
 router.post(
