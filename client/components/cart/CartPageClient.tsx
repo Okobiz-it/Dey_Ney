@@ -18,6 +18,8 @@ import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
 import {
+  BkashPaymentDetails,
+  CheckoutPaymentMethod,
   CheckoutPaymentSection,
   OrderConfirmation,
 } from '@/components/checkout/CheckoutSummaryAndPayment';
@@ -36,7 +38,13 @@ export function CartPageClient() {
   const [customerArea, setCustomerArea] = useState('Dhaka');
   const [customerAddress, setCustomerAddress] = useState('');
   const [deliveryZone, setDeliveryZone] = useState<'inside_dhaka' | 'outside_dhaka'>('inside_dhaka');
-  const [sslHint, setSslHint] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cod');
+  const [bkashDetails, setBkashDetails] = useState<BkashPaymentDetails>({
+    senderNumber: '',
+    amount: '',
+    transactionId: '',
+    screenshotUrl: '',
+  });
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmations, setConfirmations] = useState<OrderConfirmation[]>([]);
@@ -76,6 +84,30 @@ export function CartPageClient() {
       return;
     }
 
+    if (paymentMethod === 'bkash') {
+      const parsedAmount = Number(bkashDetails.amount);
+      if (!bkashDetails.senderNumber.trim() || !bkashDetails.transactionId.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+        setErrorMsg(
+          lang === 'bn'
+            ? 'বিকাশ পেমেন্টের জন্য মোবাইল নম্বর, টাকার পরিমাণ এবং ট্রানজেকশন আইডি পূরণ করুন।'
+            : 'Please fill in your bKash mobile number, amount, and transaction ID.'
+        );
+        return;
+      }
+    }
+
+    const bkashPayload =
+      paymentMethod === 'bkash'
+        ? {
+            senderNumber: bkashDetails.senderNumber.trim(),
+            amount: Number(bkashDetails.amount),
+            transactionId: bkashDetails.transactionId.trim(),
+            ...(bkashDetails.screenshotUrl.trim()
+              ? { screenshotUrl: bkashDetails.screenshotUrl.trim() }
+              : {}),
+          }
+        : undefined;
+
     setSubmitting(true);
     const created: OrderConfirmation[] = [];
     const orderedKeys: { id: string; variantLabel?: string }[] = [];
@@ -96,6 +128,8 @@ export function CartPageClient() {
             customerArea,
             customerAddress: customerAddress.trim(),
             deliveryZone,
+            paymentMethod,
+            ...(bkashPayload ? { bkashDetails: bkashPayload } : {}),
           }),
         });
         created.push(res.data);
@@ -354,7 +388,13 @@ export function CartPageClient() {
             </div>
           </section>
 
-          <CheckoutPaymentSection sslHint={sslHint} setSslHint={setSslHint} />
+          <CheckoutPaymentSection
+            paymentMethod={paymentMethod}
+            setPaymentMethod={setPaymentMethod}
+            bkashDetails={bkashDetails}
+            setBkashDetails={setBkashDetails}
+            payableTotal={pricing.totalPayable}
+          />
         </div>
 
         <CartOrderSummary

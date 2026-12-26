@@ -1,8 +1,10 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IPromotion extends Document {
-  title: string;
+  title?: string;
+  titleBn?: string;
   subtitle?: string;
+  subtitleBn?: string;
   badgeText?: string;
   imageUrl?: string;
   targetUrl: string;
@@ -17,11 +19,13 @@ export interface IPromotion extends Document {
 
 const promotionSchema = new Schema<IPromotion>(
   {
-    title: { type: String, required: true, trim: true, maxlength: 160 },
+    title: { type: String, default: '', trim: true, maxlength: 160 },
+    titleBn: { type: String, trim: true, maxlength: 160 },
     subtitle: { type: String, trim: true, maxlength: 300 },
+    subtitleBn: { type: String, trim: true, maxlength: 300 },
     badgeText: { type: String, trim: true, maxlength: 50 },
     imageUrl: { type: String, trim: true },
-    targetUrl: { type: String, required: true, trim: true },
+    targetUrl: { type: String, default: '/', trim: true },
     placement: { type: String, enum: ['hero', 'mid_banner', 'sidebar'], default: 'hero', index: true },
     displayOrder: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true, index: true },

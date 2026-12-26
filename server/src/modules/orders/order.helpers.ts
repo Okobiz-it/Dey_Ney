@@ -73,27 +73,61 @@ export const bulkDeleteSchema = z.object({
   orderIds: z.array(z.string().min(1)).min(1).max(100),
 });
 
-export const publicOrderSchema = z.object({
-  productSlug: z.string().min(1).max(200).optional(),
-  productId: z.string().optional(),
-  variantId: z.string().max(60).optional(),
-  variantLabel: z.string().max(140).optional(),
-  variantColor: z.string().max(60).optional(),
-  variantOptionType: z.string().max(40).optional(),
-  quantity: z.number().int().min(1).max(50).default(1),
-  customerName: z.string().min(2).max(120),
-  customerPhone: z
+export const bkashDetailsSchema = z.object({
+  senderNumber: z
     .string()
-    .refine(isValidBdPhone, 'Please enter a valid Bangladeshi mobile number (e.g. 017XXXXXXXX)'),
-  customerEmail: z.string().email().max(160).optional().or(z.literal('')),
-  customerDivision: z.string().min(2).max(60),
-  customerArea: z.string().min(2).max(120),
-  customerAddress: z.string().min(5).max(400),
-  deliveryZone: z.enum(['inside_dhaka', 'outside_dhaka']),
-  paymentMethod: z.enum(['cod']).default('cod'),
-  notes: z.string().max(500).optional(),
-  website: z.string().max(100).optional(),
+    .trim()
+    .refine(isValidBdPhone, 'Please enter a valid bKash mobile number (e.g. 017XXXXXXXX)'),
+  amount: z.coerce.number().finite().positive('Please enter a valid bKash payment amount'),
+  transactionId: z
+    .string()
+    .trim()
+    .min(3, 'Please enter a valid bKash Transaction ID')
+    .max(80, 'Transaction ID is too long'),
+  screenshotUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .or(z.literal(''))
+    .refine(
+      (val) => !val || val.startsWith('/') || /^https?:\/\//i.test(val),
+      'Invalid screenshot URL'
+    ),
 });
+
+export const publicOrderSchema = z
+  .object({
+    productSlug: z.string().min(1).max(200).optional(),
+    productId: z.string().optional(),
+    variantId: z.string().max(60).optional(),
+    variantLabel: z.string().max(140).optional(),
+    variantColor: z.string().max(60).optional(),
+    variantOptionType: z.string().max(40).optional(),
+    quantity: z.number().int().min(1).max(50).default(1),
+    customerName: z.string().min(2).max(120),
+    customerPhone: z
+      .string()
+      .refine(isValidBdPhone, 'Please enter a valid Bangladeshi mobile number (e.g. 017XXXXXXXX)'),
+    customerEmail: z.string().email().max(160).optional().or(z.literal('')),
+    customerDivision: z.string().min(2).max(60),
+    customerArea: z.string().min(2).max(120),
+    customerAddress: z.string().min(5).max(400),
+    deliveryZone: z.enum(['inside_dhaka', 'outside_dhaka']),
+    paymentMethod: z.enum(['cod', 'bkash']).default('cod'),
+    bkashDetails: bkashDetailsSchema.optional(),
+    notes: z.string().max(500).optional(),
+    website: z.string().max(100).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.paymentMethod === 'bkash' && !data.bkashDetails) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['bkashDetails'],
+        message: 'bKash mobile number, amount, and transaction ID are required',
+      });
+    }
+  });
 
 export async function dispatchOrderWithCourier(params: {
   order: IOrder;

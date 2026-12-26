@@ -666,8 +666,18 @@ export function AdminOrderDetailClient({ orderId }: { orderId: string }) {
                 <dl className="mt-4 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between">
                     <dt className="text-ink-secondary">Method</dt>
-                    <dd className="rounded bg-surface-warm px-2 py-0.5 font-bold uppercase text-ink-primary">
-                      {order.paymentMethod === 'cod' ? 'Cash on Delivery (COD)' : 'Paid'}
+                    <dd
+                      className={`rounded px-2 py-0.5 font-bold uppercase ${
+                        order.paymentMethod === 'bkash'
+                          ? 'bg-[#e2136e]/10 text-[#e2136e]'
+                          : 'bg-surface-warm text-ink-primary'
+                      }`}
+                    >
+                      {order.paymentMethod === 'cod'
+                        ? 'Cash on Delivery (COD)'
+                        : order.paymentMethod === 'bkash'
+                        ? 'bKash (Mobile Banking)'
+                        : 'Paid'}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between">
@@ -676,10 +686,23 @@ export function AdminOrderDetailClient({ orderId }: { orderId: string }) {
                       {formatBdt(order.totalAmount, 'fixed')}
                     </dd>
                   </div>
+                  {order.paymentMethod === 'bkash' && order.bkashDetails?.amount > 0 && (
+                    <div className="flex items-center justify-between">
+                      <dt className="text-ink-secondary">Paid via bKash</dt>
+                      <dd className="font-bold tabular-nums text-[#e2136e]">
+                        -{formatBdt(order.bkashDetails.amount, 'fixed')}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <dt className="text-ink-secondary">COD Collectible</dt>
                     <dd className="font-extrabold tabular-nums text-brand-primary">
-                      {formatBdt(order.codAmount, 'fixed')}
+                      {formatBdt(
+                        order.paymentMethod === 'bkash' && order.bkashDetails
+                          ? Math.max(0, (Number(order.totalAmount) || 0) - (Number(order.bkashDetails.amount) || 0))
+                          : order.codAmount,
+                        'fixed'
+                      )}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between border-t border-border/70 pt-2">
@@ -697,6 +720,92 @@ export function AdminOrderDetailClient({ orderId }: { orderId: string }) {
                     </div>
                   )}
                 </dl>
+
+                {order.paymentMethod === 'bkash' && order.bkashDetails && (
+                  <div className="mt-4 space-y-3 rounded-lg border border-[#e2136e]/25 bg-[#fdf2f7] p-3.5 text-xs">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#e2136e]">
+                      bKash Payment Verification
+                    </p>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-ink-secondary">Sender Number</span>
+                        <div className="flex items-center gap-1.5">
+                          <a
+                            href={`tel:${String(order.bkashDetails.senderNumber || '').replace(/[^+\d]/g, '')}`}
+                            className="font-mono font-bold text-ink-primary hover:text-[#e2136e]"
+                          >
+                            {order.bkashDetails.senderNumber}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => copyText('bkashPhone', order.bkashDetails.senderNumber)}
+                            title="Copy bKash number"
+                            className="rounded p-1 text-ink-secondary hover:bg-white hover:text-ink-primary"
+                          >
+                            {copiedKey === 'bkashPhone' ? (
+                              <Check className="h-3 w-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-ink-secondary">Amount Paid</span>
+                        <span className="font-extrabold tabular-nums text-[#e2136e]">
+                          {formatBdt(order.bkashDetails.amount, 'fixed')}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-ink-secondary">Transaction ID</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded bg-white px-2 py-0.5 font-mono font-extrabold text-ink-primary">
+                            {order.bkashDetails.transactionId}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyText('bkashTrx', order.bkashDetails.transactionId)}
+                            title="Copy Transaction ID"
+                            className="rounded p-1 text-ink-secondary hover:bg-white hover:text-ink-primary"
+                          >
+                            {copiedKey === 'bkashTrx' ? (
+                              <Check className="h-3 w-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {order.bkashDetails.screenshotUrl && (
+                      <div className="border-t border-[#e2136e]/15 pt-3">
+                        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-secondary">
+                          Payment Screenshot
+                        </p>
+                        <a
+                          href={resolveAssetUrl(order.bkashDetails.screenshotUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group relative block overflow-hidden rounded-md border border-[#e2136e]/25 bg-white"
+                        >
+                          <img
+                            src={resolveAssetUrl(order.bkashDetails.screenshotUrl)}
+                            alt="bKash payment screenshot"
+                            className="max-h-56 w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+                          />
+                          <span className="flex items-center justify-center gap-1 border-t border-border bg-white/95 py-1.5 text-[11px] font-bold text-[#e2136e]">
+                            Open Full Screenshot
+                            <ExternalLink className="h-3 w-3" />
+                          </span>
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
 
               {/* Order Status Control */}

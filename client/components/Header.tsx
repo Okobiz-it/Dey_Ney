@@ -24,11 +24,18 @@ function NavLinksList({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const listingType = searchParams.get('listingType');
+  const ownershipType = searchParams.get('ownershipType');
 
   const isNavActive = (href: string) => {
     if (href === '/') return pathname === '/';
     if (href === '/products') {
-      return (pathname === '/products' && listingType !== 'deal') || pathname.startsWith('/products/');
+      return (
+        (pathname === '/products' && listingType !== 'deal' && ownershipType !== 'admin') ||
+        pathname.startsWith('/products/')
+      );
+    }
+    if (href.startsWith('/products?ownershipType=admin')) {
+      return pathname === '/products' && ownershipType === 'admin';
     }
     if (href.startsWith('/products?listingType=deal')) {
       return pathname === '/products' && listingType === 'deal';
@@ -109,6 +116,7 @@ export function Header({ categories: _categories }: { categories: CategoryItem[]
   const navLinks = [
     { href: '/', label: t.nav.home },
     { href: '/products', label: t.nav.shop },
+    { href: '/products?ownershipType=admin', label: lang === 'bn' ? 'দেইনেই মার্ট' : 'DeyNey Mart' },
     { href: '/products?listingType=deal&sort=discount', label: t.nav.deals },
     { href: '/sell?listingType=donate', label: t.nav.donate },
     { href: '/contact', label: t.nav.contact },

@@ -119,8 +119,10 @@ export interface ProductItem {
 
 export interface PromotionItem {
   _id: string;
-  title: string;
+  title?: string;
+  titleBn?: string;
   subtitle?: string;
+  subtitleBn?: string;
   badgeText?: string;
   imageUrl?: string;
   targetUrl: string;

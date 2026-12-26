@@ -136,6 +136,21 @@ router.post(
         ? product.stockOptionType
         : undefined);
 
+    const isBkash = body.paymentMethod === 'bkash' && Boolean(body.bkashDetails);
+    const sanitizedBkashDetails = isBkash
+      ? {
+          senderNumber: normalizeBdPhone(body.bkashDetails!.senderNumber),
+          amount: Math.max(0, Number(body.bkashDetails!.amount)),
+          transactionId: sanitizePlainText(body.bkashDetails!.transactionId, 80),
+          ...(body.bkashDetails!.screenshotUrl?.trim()
+            ? { screenshotUrl: body.bkashDetails!.screenshotUrl.trim() }
+            : {}),
+        }
+      : null;
+    const codAmount = isBkash
+      ? Math.max(0, totalAmount - sanitizedBkashDetails!.amount)
+      : totalAmount;
+
     let order;
     try {
       order = await OrderModel.create({
@@ -158,8 +173,9 @@ router.post(
         customerAddress: sanitizePlainText(body.customerAddress, 400),
         deliveryZone: effectiveDeliveryZone,
         deliveryFee,
-        paymentMethod: 'cod',
-        codAmount: totalAmount,
+        paymentMethod: isBkash ? 'bkash' : 'cod',
+        codAmount,
+        bkashDetails: sanitizedBkashDetails,
         weightKg: 0.5,
         notes: body.notes ? sanitizePlainText(body.notes, 500) : undefined,
         seenByAdmin: false,
@@ -185,7 +201,7 @@ router.post(
           recipientRole: a.role,
           type: 'new_order',
           title: 'New Customer Order Placed',
-          message: `${order.orderNumber}: ${order.customerName} ordered ${order.quantity}x ${order.productTitle} (৳${order.totalAmount})`,
+          message: `${order.orderNumber}: ${order.customerName} ordered ${order.quantity}x ${order.productTitle} (৳${order.totalAmount})${isBkash ? ` · bKash TrxID: ${sanitizedBkashDetails!.transactionId}` : ''}`,
           link: `/admin/orders/${String(order._id)}`,
         }))
       );

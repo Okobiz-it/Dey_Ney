@@ -90,7 +90,7 @@ router.get(
           { $or: [{ endsAt: null }, { endsAt: { $exists: false } }, { endsAt: { $gte: now } }] },
         ],
       })
-        .sort({ displayOrder: 1 })
+        .sort({ displayOrder: 1, createdAt: 1 })
         .limit(6)
         .lean(),
     ]);

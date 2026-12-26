@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '@/lib/api';
-import { CategoryItem, ProductItem } from '@/types/marketplace';
+import { CategoryItem, ProductItem, PromotionItem } from '@/types/marketplace';
 import { HomePageClient } from '@/components/HomePageClient';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +10,7 @@ interface HomepageData {
   greatDealsProducts: ProductItem[];
   popularProducts: ProductItem[];
   categories: CategoryItem[];
+  promotions?: PromotionItem[];
 }
 
 async function getHomepageData(): Promise<HomepageData | null> {
@@ -32,6 +33,7 @@ export default async function HomePage() {
       featuredProducts={data?.featuredProducts || []}
       greatDealsProducts={data?.greatDealsProducts || []}
       categories={data?.categories || []}
+      promotions={data?.promotions || []}
     />
   );
 }

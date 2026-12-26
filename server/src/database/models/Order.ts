@@ -24,8 +24,14 @@ export interface IOrder extends Document {
   customerAddress: string;
   customerDistrict: string;
   status: OrderStatus;
-  paymentMethod: 'cod' | 'paid';
+  paymentMethod: 'cod' | 'paid' | 'bkash';
   codAmount: number;
+  bkashDetails?: {
+    senderNumber: string;
+    amount: number;
+    transactionId: string;
+    screenshotUrl?: string;
+  } | null;
   weightKg: number;
   courierShipmentId?: Types.ObjectId | null;
   courierProvider?: 'steadfast' | 'pathao' | null;
@@ -65,8 +71,20 @@ const OrderSchema = new Schema<IOrder>(
       default: 'pending',
       index: true,
     },
-    paymentMethod: { type: String, enum: ['cod', 'paid'], default: 'cod' },
+    paymentMethod: { type: String, enum: ['cod', 'paid', 'bkash'], default: 'cod' },
     codAmount: { type: Number, min: 0, default: 0 },
+    bkashDetails: {
+      type: new Schema(
+        {
+          senderNumber: { type: String, required: true, trim: true, maxlength: 30 },
+          amount: { type: Number, required: true, min: 0 },
+          transactionId: { type: String, required: true, trim: true, maxlength: 80 },
+          screenshotUrl: { type: String, trim: true, maxlength: 500 },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
     weightKg: { type: Number, min: 0.1, default: 0.5 },
     courierShipmentId: { type: Schema.Types.ObjectId, ref: 'CourierShipment', default: null },
     courierProvider: { type: String, enum: ['steadfast', 'pathao', null], default: null },

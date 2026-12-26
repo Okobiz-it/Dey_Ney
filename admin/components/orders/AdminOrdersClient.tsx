@@ -485,7 +485,26 @@ export function AdminOrdersClient() {
                             )}
                             <p className="text-[11px] font-bold tabular-nums text-brand-primary">
                               {formatBdt(o.totalAmount, 'fixed')} (
-                              {o.paymentMethod === 'cod' ? `COD ৳${o.codAmount}` : 'Paid'})
+                              {o.paymentMethod === 'cod' ? (
+                                `COD ৳${o.codAmount}`
+                              ) : o.paymentMethod === 'bkash' ? (
+                                <span className="text-[#e2136e]">
+                                  bKash ৳{o.bkashDetails?.amount ?? 0}
+                                  {o.bkashDetails?.transactionId ? ` · ${o.bkashDetails.transactionId}` : ''}
+                                  {' · '}
+                                  <span className="text-brand-primary">
+                                    Due ৳
+                                    {Math.max(
+                                      0,
+                                      (Number(o.totalAmount) || 0) -
+                                        (Number(o.bkashDetails?.amount) || 0)
+                                    )}
+                                  </span>
+                                </span>
+                              ) : (
+                                'Paid'
+                              )}
+                              )
                             </p>
                           </div>
                         </div>

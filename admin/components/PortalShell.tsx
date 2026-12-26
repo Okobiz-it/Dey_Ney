@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import {
   CheckSquare,
   FolderTree,
+  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -36,6 +37,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: '/admin/products', label: 'All Products', icon: Package },
   { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
   { href: '/admin/categories', label: 'Categories', icon: FolderTree },
+  { href: '/admin/banners', label: 'Banners', icon: ImageIcon },
   { href: '/admin/sellers', label: 'Sellers', icon: Users },
   { href: '/admin/inquiries', label: 'Inquiry & Reports', icon: MessageSquare },
   { href: '/admin/chats', label: 'Live Chats', icon: MessagesSquare },
@@ -270,17 +272,26 @@ export function PortalShell({
         {renderSidebarContent(collapsed, false)}
       </aside>
 
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => setSidebarOpen(false)}
-          />
-          <aside className="relative z-10 h-full w-64 max-w-[85vw] shadow-2xl">
-            {renderSidebarContent(false, true)}
-          </aside>
-        </div>
-      )}
+      <div
+        className={`fixed inset-0 z-50 flex transition-opacity duration-250 lg:hidden ${
+          sidebarOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        aria-hidden={!sidebarOpen}
+      >
+        <div
+          className={`fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-250 ${
+            sidebarOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+          onClick={() => setSidebarOpen(false)}
+        />
+        <aside
+          className={`relative z-10 h-full w-64 max-w-[85vw] shadow-2xl transition-transform duration-300 ease-out ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          {renderSidebarContent(false, true)}
+        </aside>
+      </div>
 
       <div
         className={`flex min-w-0 flex-1 flex-col ${

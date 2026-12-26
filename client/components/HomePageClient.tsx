@@ -9,26 +9,24 @@ import {
   BadgePercent,
   Clock,
   Heart,
-  MapPin,
-  MessageCircle,
   ShieldCheck,
   ShoppingCart,
   Tag,
 } from 'lucide-react';
-import { CategoryItem, ProductItem } from '@/types/marketplace';
+import { CategoryItem, ProductItem, PromotionItem } from '@/types/marketplace';
 import { useLanguage } from '@/lib/i18n';
 import { ProductCard } from '@/components/ProductCard';
 import { HomeClientSections } from '@/components/HomeClientSections';
 import { CategoryCarousel } from '@/components/CategoryCarousel';
 import { FadeInSection, MOTION_EASE } from '@/components/MotionPrimitives';
-import { MarketplaceSearchBar } from '@/components/MarketplaceSearchBar';
-import { HeroVectorBackdrop } from '@/components/home/HomeHeroVectorBackdrop';
+import { HomeHeroBanner } from '@/components/home/HomeHeroBanner';
 
 interface HomePageClientProps {
   latestProducts: ProductItem[];
   featuredProducts: ProductItem[];
   greatDealsProducts: ProductItem[];
   categories: CategoryItem[];
+  promotions?: PromotionItem[];
 }
 
 function ViewAllButton({ href, label }: { href: string; label: string }) {
@@ -56,6 +54,7 @@ export function HomePageClient({
   featuredProducts,
   greatDealsProducts,
   categories,
+  promotions,
 }: HomePageClientProps) {
   const { t } = useLanguage();
 
@@ -88,117 +87,8 @@ export function HomePageClient({
 
   return (
     <div className="space-y-7">
-      {/* Full-Bleed Architectural Carbon-Gunmetal Hero Banner */}
-      <div className="relative left-1/2 -ml-[50vw] -mt-3 w-[100vw] max-w-[100vw] overflow-x-clip">
-        <section className="hero-canvas relative overflow-visible border-b border-[#545659]/40 py-8 text-[#fafafa] sm:py-16">
-          <HeroVectorBackdrop />
-
-          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-6 px-4 sm:gap-8 sm:px-6 lg:grid-cols-12 lg:gap-10">
-            {/* Left Copy & CTAs */}
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={{
-                hidden: {},
-                visible: { transition: { staggerChildren: 0.08 } },
-              }}
-              className="space-y-4 sm:space-y-5 lg:col-span-7"
-            >
-              <motion.h1
-                variants={{
-                  hidden: { opacity: 0, y: 18 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: MOTION_EASE } },
-                }}
-                className="text-2xl font-extrabold leading-[1.15] tracking-tight text-[#fafafa] sm:text-4xl lg:text-[44px] xl:text-5xl sm:leading-[1.12]"
-              >
-                {t.hero.title}{' '}
-                <span className="text-[#989a9e]">{t.hero.titleAccent}</span>
-              </motion.h1>
-
-              <motion.p
-                variants={{
-                  hidden: { opacity: 0, y: 14 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: MOTION_EASE } },
-                }}
-                className="max-w-xl text-xs leading-relaxed text-[#d5d6d7] sm:text-base"
-              >
-                {t.hero.subtitle}
-              </motion.p>
-
-              <motion.div
-                variants={{
-                  hidden: { opacity: 0, y: 14 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: MOTION_EASE } },
-                }}
-                className="relative z-30 pt-2"
-              >
-                <MarketplaceSearchBar variant="hero" />
-              </motion.div>
-
-              <motion.div
-                variants={{
-                  hidden: { opacity: 0 },
-                  visible: { opacity: 1, transition: { duration: 0.5, ease: MOTION_EASE } },
-                }}
-                className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-[#d5d6d7]"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-[#989a9e]" aria-hidden="true" />
-                  {t.hero.trust1}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#989a9e]" aria-hidden="true" />
-                  {t.hero.trust2}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <MessageCircle className="h-3.5 w-3.5 text-[#989a9e]" aria-hidden="true" />
-                  {t.hero.trust3}
-                </span>
-              </motion.div>
-            </motion.div>
-
-            {/* Right Framed Showcase Visual with subtle ambient motion & silver vector halo */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.15, ease: MOTION_EASE }}
-              className="relative mx-auto w-full max-w-xl lg:col-span-5 lg:max-w-none"
-            >
-              <motion.svg
-                width="140"
-                height="140"
-                viewBox="0 0 140 140"
-                fill="none"
-                aria-hidden="true"
-                animate={{ rotate: -360 }}
-                transition={{ duration: 36, repeat: Infinity, ease: 'linear' }}
-                className="pointer-events-none absolute -right-7 -top-7 opacity-30"
-              >
-                <circle cx="70" cy="70" r="62" stroke="#e5e5e6" strokeWidth="1.2" strokeDasharray="4 7" />
-                <circle cx="70" cy="70" r="46" stroke="#989a9e" strokeWidth="1" strokeOpacity="0.6" />
-              </motion.svg>
-
-              <motion.div
-                animate={{ y: [0, -6, 0] }}
-                transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-                className="relative overflow-hidden rounded-xl border border-white/15 bg-white/10 p-2 shadow-2xl backdrop-blur-md"
-              >
-                <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-[#19191a] lg:aspect-[4/3]">
-                  <img
-                    src="/images/hero-banner.jpg"
-                    alt="DeyNey — Buy. Sell. Share. Care."
-                    className="h-full w-full object-cover object-right contrast-[1.04] saturate-[0.92]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#090a0b]/40 via-transparent to-white/10"
-                  />
-                </div>
-              </motion.div>
-            </motion.div>
-          </div>
-        </section>
-      </div>
+      {/* Full-Bleed Hero Banner Carousel (stretched background, persistent search & 3 trust texts) */}
+      <HomeHeroBanner promotions={promotions} />
 
       {/* 4 Quick Action Cards — cleanly below the banner, monochrome sculptural hover */}
       <FadeInSection ariaLabelledBy="quick-actions-heading" y={14}>

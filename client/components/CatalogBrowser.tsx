@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Filter, Loader2, X } from 'lucide-react';
 import { ApiEnvelope, apiFetch } from '@/lib/api';
 import { CategoryItem, ProductItem } from '@/types/marketplace';
@@ -16,6 +16,7 @@ import { CategoryCarousel } from '@/components/CategoryCarousel';
 import { buildActiveFilterChips } from '@/components/catalog/catalogHelpers';
 import { CatalogFilterSidebar } from '@/components/catalog/CatalogFilterSidebar';
 import { CatalogTopBar } from '@/components/catalog/CatalogTopBar';
+import { MOTION_EASE } from '@/components/MotionPrimitives';
 
 interface CatalogBrowserProps {
   basePath: string;
@@ -454,33 +455,52 @@ export function CatalogBrowser({
         </section>
       </div>
 
-      {/* Mobile Filter Drawer */}
-      {mobileFiltersOpen && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/50 lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile product filters"
-        >
-          <div className="h-full w-80 max-w-[88vw] overflow-y-auto bg-input p-4 shadow-xl">
-            <div className="mb-3 flex items-center justify-between border-b border-border pb-3">
-              <span className="flex items-center gap-1.5 text-sm font-bold text-ink-primary">
-                <Filter className="h-4 w-4 text-brand-primary" />
-                {t.catalog.filters}
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileFiltersOpen(false)}
-                aria-label="Close filters"
-                className="rounded p-1.5 hover:bg-surface-warm"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {filterSidebar}
-          </div>
-        </div>
-      )}
+      {/* Mobile Filter Drawer (smooth slide from right) */}
+      <AnimatePresence>
+        {mobileFiltersOpen && (
+          <motion.div
+            key="mobile-filter-drawer"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px] lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile product filters"
+          >
+            <button
+              type="button"
+              aria-label="Close filters backdrop"
+              className="flex-1"
+              onClick={() => setMobileFiltersOpen(false)}
+            />
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ duration: 0.28, ease: MOTION_EASE }}
+              className="h-full w-80 max-w-[88vw] overflow-y-auto bg-input p-4 shadow-2xl"
+            >
+              <div className="mb-3 flex items-center justify-between border-b border-border pb-3">
+                <span className="flex items-center gap-1.5 text-sm font-bold text-ink-primary">
+                  <Filter className="h-4 w-4 text-brand-primary" />
+                  {t.catalog.filters}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  aria-label="Close filters"
+                  className="rounded p-1.5 hover:bg-surface-warm"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {filterSidebar}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Location Picker Modal */}
       <LocationPickerModal

@@ -11,8 +11,10 @@ import { ProductItem } from '@/types/marketplace';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
 import {
+  BkashPaymentDetails,
   CheckoutConfirmationCard,
   CheckoutOrderSummary,
+  CheckoutPaymentMethod,
   CheckoutPaymentSection,
   OrderConfirmation,
 } from './CheckoutSummaryAndPayment';
@@ -34,7 +36,13 @@ function CheckoutPageContent() {
   const [customerArea, setCustomerArea] = useState('Dhaka');
   const [customerAddress, setCustomerAddress] = useState('');
   const [deliveryZone, setDeliveryZone] = useState<'inside_dhaka' | 'outside_dhaka'>('inside_dhaka');
-  const [sslHint, setSslHint] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cod');
+  const [bkashDetails, setBkashDetails] = useState<BkashPaymentDetails>({
+    senderNumber: '',
+    amount: '',
+    transactionId: '',
+    screenshotUrl: '',
+  });
   const [website, setWebsite] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
@@ -142,6 +150,19 @@ function CheckoutPageContent() {
     e.preventDefault();
     if (!product) return;
     setSubmitError('');
+
+    if (paymentMethod === 'bkash') {
+      const parsedAmount = Number(bkashDetails.amount);
+      if (!bkashDetails.senderNumber.trim() || !bkashDetails.transactionId.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+        setSubmitError(
+          lang === 'bn'
+            ? 'বিকাশ পেমেন্টের জন্য মোবাইল নম্বর, টাকার পরিমাণ এবং ট্রানজেকশন আইডি পূরণ করুন।'
+            : 'Please fill in your bKash mobile number, amount, and transaction ID.'
+        );
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const res = await apiFetch<OrderConfirmation>('/orders/public', {
@@ -157,7 +178,19 @@ function CheckoutPageContent() {
           customerArea: customerArea.trim(),
           customerAddress: customerAddress.trim(),
           deliveryZone,
-          paymentMethod: 'cod',
+          paymentMethod,
+          ...(paymentMethod === 'bkash'
+            ? {
+                bkashDetails: {
+                  senderNumber: bkashDetails.senderNumber.trim(),
+                  amount: Number(bkashDetails.amount),
+                  transactionId: bkashDetails.transactionId.trim(),
+                  ...(bkashDetails.screenshotUrl.trim()
+                    ? { screenshotUrl: bkashDetails.screenshotUrl.trim() }
+                    : {}),
+                },
+              }
+            : {}),
           website,
         }),
       });
@@ -432,7 +465,13 @@ function CheckoutPageContent() {
             </div>
           </section>
 
-          <CheckoutPaymentSection sslHint={sslHint} setSslHint={setSslHint} />
+          <CheckoutPaymentSection
+            paymentMethod={paymentMethod}
+            setPaymentMethod={setPaymentMethod}
+            bkashDetails={bkashDetails}
+            setBkashDetails={setBkashDetails}
+            payableTotal={pricing.totalPayable}
+          />
         </div>
 
         <CheckoutOrderSummary
