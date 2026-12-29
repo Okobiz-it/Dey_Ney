@@ -19,12 +19,12 @@ interface ProductCardProps {
 function AdminDnmBadge() {
   return (
     <span
-      title="DeyNey Official Listing"
+      title="DeyNey Mart Listing"
       className="inline-flex shrink-0 items-center rounded border border-border bg-surface px-1 py-0.5 shadow-sm sm:px-1.5"
     >
       <img
         src="/images/dnm-badge.png"
-        alt="DeyNey Official"
+        alt="DeyNey Mart"
         className="h-3.5 w-auto object-contain sm:h-4"
       />
     </span>

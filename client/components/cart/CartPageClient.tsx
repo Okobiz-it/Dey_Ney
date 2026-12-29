@@ -78,8 +78,8 @@ export function CartPageClient() {
     if (orderableItems.length === 0) {
       setErrorMsg(
         lang === 'bn'
-          ? 'অনলাইন অর্ডারের জন্য কার্টে অন্তত একটি DeyNey Official পণ্য থাকতে হবে।'
-          : 'Your cart needs at least one orderable DeyNey Official item to place a COD order.'
+          ? 'অনলাইন অর্ডারের জন্য কার্টে অন্তত একটি দেইনেই মার্ট পণ্য থাকতে হবে।'
+          : 'Your cart needs at least one orderable DeyNey Mart item to place a COD order.'
       );
       return;
     }

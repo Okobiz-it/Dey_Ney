@@ -232,12 +232,12 @@ export function ProductDetailClient({
                   )}
                   {isOfficialProduct && product.priceType !== 'on_request' && (
                     <span
-                      title="DeyNey Official Product"
+                      title="DeyNey Mart Product"
                       className="inline-flex items-center rounded border border-border bg-surface px-2 py-1 shadow-sm"
                     >
                       <img
                         src="/images/dnm-badge.png"
-                        alt="DeyNey Official"
+                        alt="DeyNey Mart"
                         className="h-5 w-auto object-contain"
                       />
                     </span>

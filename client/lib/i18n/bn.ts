@@ -71,7 +71,7 @@ export const bn = {
     giveForFree: 'বিনামূল্যে',
     priceOnRequest: 'আলোচনা সাপেক্ষে',
     fromPrefix: '',
-    officialSeller: 'দেইনেই অফিশিয়াল',
+    officialSeller: 'দেইনেই মার্ট',
     communitySeller: 'ব্যক্তিগত বিক্রেতা',
   },
   catalog: {
@@ -108,7 +108,7 @@ export const bn = {
     apply: 'দেখুন',
     sellerType: 'বিক্রেতার ধরন',
     allSellers: 'সব বিক্রেতা',
-    official: 'দেইনেই অফিশিয়াল',
+    official: 'দেইনেই মার্ট',
     communitySellers: 'ব্যক্তিগত বিক্রেতা',
     listingType: 'বিজ্ঞাপনের ধরন',
     allListings: 'সব বিজ্ঞাপন',
@@ -251,7 +251,7 @@ export const bn = {
     condUsedOpt: 'ব্যবহৃত',
   },
   chat: {
-    title: 'দেইনেই অফিশিয়াল সাপোর্ট',
+    title: 'দেইনেই মার্ট সাপোর্ট',
     adminOnline: 'অ্যাডমিন অনলাইনে আছেন',
     adminOffline: 'অ্যাডমিন অফলাইনে · মেসেজ জমা থাকবে',
     autoClear: '২৪ ঘণ্টা সংরক্ষিত',
@@ -376,7 +376,7 @@ export const bn = {
   checkout: {
     backToProduct: 'পণ্যে ফিরে যান',
     title: 'অর্ডার সম্পন্ন করুন',
-    subtitle: 'দেইনেই অফিশিয়াল স্টোর থেকে নিরাপদ ক্যাশ অন ডেলিভারি অর্ডার',
+    subtitle: 'দেইনেই মার্ট স্টোর থেকে নিরাপদ ক্যাশ অন ডেলিভারি অর্ডার',
     buyerInfoTitle: 'ক্রেতা ও যোগাযোগের তথ্য',
     fullNameLabel: 'পূর্ণ নাম *',
     fullNamePlaceholder: 'মাহমুদুল হাসান',
@@ -413,6 +413,6 @@ export const bn = {
     successBody: 'ধন্যবাদ। আমাদের টিম শীঘ্রই ফোনে কথা বলে আপনার অর্ডারটি কুরিয়ারে পাঠিয়ে দেবে।',
     browseMore: 'আরও পণ্য দেখুন',
     notFoundTitle: 'চেকআউটের জন্য পণ্যটি পাওয়া যায়নি',
-    notFoundBody: 'সরাসরি চেকআউট শুধু দেইনেই অফিশিয়াল পণ্যের জন্য প্রযোজ্য। অনুগ্রহ করে সকল পণ্যের পেজ থেকে অফিশিয়াল পণ্য বেছে নিন।',
+    notFoundBody: 'সরাসরি চেকআউট শুধু দেইনেই মার্ট পণ্যের জন্য প্রযোজ্য। অনুগ্রহ করে সকল পণ্যের পেজ থেকে দেইনেই মার্ট পণ্য বেছে নিন।',
   },
 } as const;

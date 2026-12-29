@@ -71,7 +71,7 @@ export const en = {
       giveForFree: 'Give for Free',
       priceOnRequest: 'Price on request',
       fromPrefix: 'From ',
-      officialSeller: 'DeyNey Official',
+      officialSeller: 'DeyNey Mart',
       communitySeller: 'Community Seller',
     },
     catalog: {
@@ -108,7 +108,7 @@ export const en = {
       apply: 'Apply',
       sellerType: 'Seller Type',
       allSellers: 'All Sellers',
-      official: 'DeyNey Official',
+      official: 'DeyNey Mart',
       communitySellers: 'Community Sellers',
       listingType: 'Listing Type',
       allListings: 'All Listings',
@@ -251,7 +251,7 @@ export const en = {
       condUsedOpt: 'Used',
     },
     chat: {
-      title: 'DeyNey Official Support',
+      title: 'DeyNey Mart Support',
       adminOnline: 'Admin Online',
       adminOffline: 'Admin Offline · Messages saved',
       autoClear: '24h auto-clear',
@@ -372,7 +372,7 @@ export const en = {
     checkout: {
       backToProduct: 'Back to Product',
       title: 'Checkout',
-      subtitle: 'Direct order from DeyNey Official Store with Cash on Delivery',
+      subtitle: 'Direct order from DeyNey Mart Store with Cash on Delivery',
       buyerInfoTitle: 'Buyer & Contact Information',
       fullNameLabel: 'Full Name *',
       fullNamePlaceholder: 'Mahmudul Hasan',
@@ -409,6 +409,6 @@ export const en = {
       successBody: 'Thank you. Our team will confirm your order by phone and dispatch via courier.',
       browseMore: 'Browse More Products',
       notFoundTitle: 'Product Unavailable for Checkout',
-      notFoundBody: 'Direct checkout applies to DeyNey Official listings. Please pick an official item from All Products.',
+      notFoundBody: 'Direct checkout applies to DeyNey Mart listings. Please pick a DeyNey Mart item from All Products.',
     },
 } as const;

@@ -183,8 +183,8 @@ export function CartOrderSummary({
         {nonOrderableCount > 0 && orderableCount > 0 && (
           <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
             {lang === 'bn'
-              ? `শুধুমাত্র ${new Intl.NumberFormat('bn-BD').format(orderableCount)}টি DeyNey Official পণ্য এই অর্ডারে যুক্ত হবে।`
-              : `Only ${orderableCount} DeyNey Official item(s) will be placed in this COD order.`}
+              ? `শুধুমাত্র ${new Intl.NumberFormat('bn-BD').format(orderableCount)}টি দেইনেই মার্ট পণ্য এই অর্ডারে যুক্ত হবে।`
+              : `Only ${orderableCount} DeyNey Mart item(s) will be placed in this COD order.`}
           </p>
         )}
 

@@ -95,7 +95,7 @@ const POLICY_SECTIONS = {
         title: '2. How We Use Your Information',
         points: [
           'Order Fulfillment & Delivery: Confirming Cash on Delivery orders, calculating inside/outside Dhaka delivery charges, and dispatching shipments via courier partners.',
-          'Direct Communication & Support: Routing inquiries, live chat messages, and support requests to DeyNey Official staff or marketplace sellers.',
+          'Direct Communication & Support: Routing inquiries, live chat messages, and support requests to DeyNey Mart staff or marketplace sellers.',
           'Marketplace Safety & Moderation: Reviewing seller reports alongside listing details to remove fraudulent or policy-violating listings.',
           'Personalized Discovery: Powering your "Recently Viewed" rail and "Similar Products" recommendations using time-decayed category, keyword, and price-band affinities.',
         ],
