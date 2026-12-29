@@ -3,6 +3,7 @@ import { env } from '../../config/env';
 
 export interface ShipmentInput {
   idempotencyKey: string;
+  invoice?: string;
   recipientName: string;
   recipientPhone: string;
   recipientAddress: string;
@@ -10,6 +11,44 @@ export interface ShipmentInput {
   codAmount: number;
   weightKg: number;
   note?: string;
+}
+
+/**
+ * Strip characters that Steadfast replaces server-side (`{ } ; < > $`)
+ * and truncate strictly to documented column lengths so payloads match stored values.
+ */
+function sanitizeSteadfastText(value: string, maxLen: number): string {
+  return value
+    .replace(/[{};<>$]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+/**
+ * Normalize Bangladeshi mobile numbers to local 11-digit format (e.g. 01712345678).
+ */
+function normalizeSteadfastPhone(phone: string): string {
+  const digits = phone.replace(/[^\d]/g, '');
+  if (digits.startsWith('880') && digits.length === 13) {
+    return digits.slice(2);
+  }
+  return digits.slice(0, 40);
+}
+
+/**
+ * Strict Steadfast status mapping per API guide:
+ * Any `*_approval_pending` status is rider-reported only and MUST NOT settle orders
+ * as delivered/cancelled until confirmed (`delivered`, `partial_delivered`, or `cancelled`).
+ */
+export function mapSteadfastDeliveryStatus(
+  rawStatus: string
+): ShipmentStatusResult['status'] {
+  const raw = String(rawStatus || 'unknown').trim().toLowerCase();
+  if (raw === 'delivered' || raw === 'partial_delivered') return 'delivered';
+  if (raw === 'cancelled') return 'cancelled';
+  if (raw === 'pending' || raw === 'in_review') return 'created';
+  return 'in_transit';
 }
 
 export interface ShipmentResult {
@@ -23,6 +62,22 @@ export interface ShipmentStatusResult {
   status: 'created' | 'in_transit' | 'delivered' | 'cancelled' | 'failed';
   rawStatus: string;
   note?: string;
+  notFound?: boolean;
+}
+
+export interface ReturnRequestInput {
+  consignmentId?: string;
+  trackingCode?: string;
+  invoice?: string;
+  reason?: string;
+}
+
+export interface ReturnRequestResult {
+  ok: boolean;
+  alreadyRemoved?: boolean;
+  requestId?: string;
+  rawStatus?: string;
+  message: string;
 }
 
 export interface CourierProvider {
@@ -30,6 +85,7 @@ export interface CourierProvider {
   isConfigured(): boolean;
   createShipment(input: ShipmentInput): Promise<ShipmentResult>;
   getShipmentStatus(reference: string): Promise<ShipmentStatusResult>;
+  createReturnRequest?(input: ReturnRequestInput): Promise<ReturnRequestResult>;
   cancelShipment?(reference: string): Promise<void>;
   verifyWebhookSignature?(payloadRaw: string, signatureHeader: string | undefined): boolean;
 }
@@ -43,7 +99,7 @@ export class UnconfiguredCourierProvider implements CourierProvider {
 
   async createShipment(): Promise<ShipmentResult> {
     throw new Error(
-      'No courier provider is configured. Set STEADFAST_* or PATHAO_* credentials in server/.env.'
+      'No courier provider is configured. Set STEADFAST_API_KEY and STEADFAST_API_SECRET in server/.env.'
     );
   }
 
@@ -54,7 +110,6 @@ export class UnconfiguredCourierProvider implements CourierProvider {
 
 /**
  * Steadfast Courier adapter (Packzy / Steadfast API v1).
- * Ready to dispatch live orders as soon as STEADFAST_API_KEY & STEADFAST_API_SECRET are set in server/.env.
  */
 export class SteadfastCourierProvider implements CourierProvider {
   readonly providerName = 'steadfast';
@@ -88,32 +143,89 @@ export class SteadfastCourierProvider implements CourierProvider {
     }
   }
 
+  private formatHttpError(status: number, bodyText: string, json?: any): string {
+    if (status === 401) {
+      return 'Steadfast API 401 Unauthorized: invalid or revoked Api-Key/Secret-Key. Fix credentials before retrying (10 failures in 5 min lock out for 60 min).';
+    }
+    if (status === 403) {
+      return 'Steadfast API 403 Forbidden: merchant account inactive or KYC incomplete.';
+    }
+    if (status === 422 && json?.errors && typeof json.errors === 'object') {
+      const details = Object.entries(json.errors as Record<string, unknown>)
+        .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`)
+        .join(' | ');
+      return `Steadfast validation error (422): ${details}`;
+    }
+    if (status === 429) {
+      return 'Steadfast API 429 Rate Limited: back off before retrying.';
+    }
+    if (status >= 500) {
+      return `Steadfast API error (${status}): upstream server error. Safe to retry with the same invoice number.`;
+    }
+    const msg = json?.message || bodyText.slice(0, 200) || 'Upstream error';
+    return `Steadfast API error (${status}): ${msg}`;
+  }
+
+  private getHeaders(includeJson = false): Record<string, string> {
+    return {
+      ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
+      'Api-Key': this.apiKey,
+      'Secret-Key': this.apiSecret,
+    };
+  }
+
+  async ping(): Promise<{ ok: boolean; status: number; body?: unknown }> {
+    const response = await fetch(`${this.baseUrl}/ping`, { signal: AbortSignal.timeout(8000) });
+    const body = await response.json().catch(() => null);
+    return { ok: response.ok, status: response.status, body };
+  }
+
+  async getBalance(): Promise<{ currentBalance: number; raw: unknown }> {
+    this.assertConfigured();
+    const response = await fetch(`${this.baseUrl}/get_balance`, {
+      headers: this.getHeaders(false),
+      signal: AbortSignal.timeout(10000),
+    });
+    const text = await response.text().catch(() => '');
+    const data = (() => { try { return JSON.parse(text); } catch { return null; } })();
+    if (!response.ok || (data?.status && Number(data.status) >= 400)) {
+      throw new Error(this.formatHttpError(Number(data?.status) || response.status, text, data));
+    }
+    return { currentBalance: Number(data?.current_balance ?? 0), raw: data };
+  }
+
   async createShipment(input: ShipmentInput): Promise<ShipmentResult> {
     this.assertConfigured();
+    const trimmedAddr = input.recipientAddress.trim();
+    const trimmedDist = input.recipientDistrict.trim();
+    const fullAddress =
+      trimmedDist && !trimmedAddr.toLowerCase().includes(trimmedDist.toLowerCase())
+        ? `${trimmedAddr}, ${trimmedDist}`
+        : trimmedAddr;
+
+    const payload = {
+      invoice: sanitizeSteadfastText(input.invoice || input.idempotencyKey, 100),
+      recipient_name: sanitizeSteadfastText(input.recipientName, 100),
+      recipient_phone: normalizeSteadfastPhone(input.recipientPhone),
+      recipient_address: sanitizeSteadfastText(fullAddress, 490),
+      cod_amount: Math.max(0, Math.round(Number(input.codAmount) || 0)),
+      note: sanitizeSteadfastText(input.note || '', 480),
+    };
+
     const response = await fetch(`${this.baseUrl}/create_order`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Api-Key': this.apiKey,
-        'Secret-Key': this.apiSecret,
-      },
-      body: JSON.stringify({
-        invoice: input.idempotencyKey,
-        recipient_name: input.recipientName,
-        recipient_phone: input.recipientPhone,
-        recipient_address: `${input.recipientAddress}, ${input.recipientDistrict}`,
-        cod_amount: input.codAmount,
-        note: input.note || '',
-      }),
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(12000),
     });
 
-    if (!response.ok) {
-      const errText = await response.text().catch(() => 'Upstream error');
-      throw new Error(`Steadfast API error (${response.status}): ${errText.slice(0, 200)}`);
+    const rawText = await response.text().catch(() => '');
+    const data = (() => { try { return JSON.parse(rawText); } catch { return null; } })();
+    const bodyStatus = data?.status ? Number(data.status) : response.status;
+    if (!response.ok || bodyStatus >= 400) {
+      throw new Error(this.formatHttpError(bodyStatus || response.status, rawText, data));
     }
 
-    const data = (await response.json()) as any;
     const consignment = data?.consignment || data;
     if (!consignment?.consignment_id && !consignment?.tracking_code) {
       throw new Error('Unexpected Steadfast API response shape');
@@ -131,26 +243,85 @@ export class SteadfastCourierProvider implements CourierProvider {
     this.assertConfigured();
     const response = await fetch(
       `${this.baseUrl}/status_by_trackingcode/${encodeURIComponent(reference)}`,
-      {
-        headers: {
-          'Api-Key': this.apiKey,
-          'Secret-Key': this.apiSecret,
-        },
-        signal: AbortSignal.timeout(10000),
-      }
+      { headers: this.getHeaders(false), signal: AbortSignal.timeout(10000) }
     );
-
-    if (!response.ok) {
-      throw new Error(`Steadfast status lookup failed (${response.status})`);
+    const rawText = await response.text().catch(() => '');
+    const data = (() => { try { return JSON.parse(rawText); } catch { return null; } })();
+    if (response.status === 404 || Number(data?.status) === 404) {
+      return { status: 'cancelled', rawStatus: 'not_found', notFound: true };
     }
-    const data = (await response.json()) as any;
+    if (!response.ok) {
+      throw new Error(this.formatHttpError(response.status, rawText, data));
+    }
     const raw = String(data?.delivery_status || 'unknown').toLowerCase();
-    let mapped: ShipmentStatusResult['status'] = 'in_transit';
-    if (raw.includes('delivered')) mapped = 'delivered';
-    else if (raw.includes('cancel')) mapped = 'cancelled';
-    else if (raw.includes('pending') || raw.includes('review')) mapped = 'created';
+    return { status: mapSteadfastDeliveryStatus(raw), rawStatus: raw };
+  }
 
-    return { status: mapped, rawStatus: raw };
+  async createReturnRequest(input: ReturnRequestInput): Promise<ReturnRequestResult> {
+    this.assertConfigured();
+    const payload: Record<string, string | number> = {};
+    if (input.consignmentId && /^\d+$/.test(input.consignmentId.trim())) {
+      payload.consignment_id = Number(input.consignmentId.trim());
+    } else if (input.trackingCode?.trim()) {
+      payload.tracking_code = sanitizeSteadfastText(input.trackingCode, 100);
+    } else if (input.invoice?.trim()) {
+      payload.invoice = sanitizeSteadfastText(input.invoice, 100);
+    } else {
+      throw new Error('A consignment ID, tracking code, or invoice is required to remove a parcel.');
+    }
+    if (input.reason?.trim()) payload.reason = sanitizeSteadfastText(input.reason, 480);
+
+    const response = await fetch(`${this.baseUrl}/create_return_request`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(12000),
+    });
+    const rawText = await response.text().catch(() => '');
+    const data = (() => { try { return JSON.parse(rawText); } catch { return null; } })();
+    const bodyStatus = data?.status ? Number(data.status) : response.status;
+    if (response.status === 404 || bodyStatus === 404) {
+      return {
+        ok: true,
+        alreadyRemoved: true,
+        message: 'Parcel was not found on Steadfast (already removed). Order restored to pending.',
+      };
+    }
+    if (!response.ok || bodyStatus >= 400) {
+      const lowerMsg = rawText.toLowerCase();
+      if (lowerMsg.includes('not found') || lowerMsg.includes('does not exist')) {
+        return {
+          ok: true,
+          alreadyRemoved: true,
+          message: 'Parcel was already removed from Steadfast. Order restored to pending.',
+        };
+      }
+      throw new Error(this.formatHttpError(bodyStatus || response.status, rawText, data));
+    }
+    return {
+      ok: true,
+      requestId: data?.id ? String(data.id) : undefined,
+      rawStatus: data?.status ? String(data.status) : 'pending',
+      message: 'Return request submitted to Steadfast. Order has been reverted to pending.',
+    };
+  }
+
+  async getStatusByInvoice(invoice: string): Promise<ShipmentStatusResult> {
+    this.assertConfigured();
+    const response = await fetch(
+      `${this.baseUrl}/status_by_invoice/${encodeURIComponent(invoice)}`,
+      { headers: this.getHeaders(false), signal: AbortSignal.timeout(10000) }
+    );
+    const rawText = await response.text().catch(() => '');
+    const data = (() => { try { return JSON.parse(rawText); } catch { return null; } })();
+    if (response.status === 404 || Number(data?.status) === 404) {
+      return { status: 'cancelled', rawStatus: 'not_found', notFound: true };
+    }
+    if (!response.ok) {
+      throw new Error(this.formatHttpError(response.status, rawText, data));
+    }
+    const raw = String(data?.delivery_status || 'unknown').toLowerCase();
+    return { status: mapSteadfastDeliveryStatus(raw), rawStatus: raw };
   }
 
   verifyWebhookSignature(payloadRaw: string, signatureHeader: string | undefined): boolean {
@@ -165,183 +336,17 @@ export class SteadfastCourierProvider implements CourierProvider {
   }
 }
 
-/**
- * Pathao Courier Merchant API adapter (Aladdin v1).
- * Automatically caches OAuth bearer tokens when PATHAO_* env variables are set.
- */
-export class PathaoCourierProvider implements CourierProvider {
-  readonly providerName = 'pathao';
-  private readonly baseUrl: string;
-  private readonly clientId: string;
-  private readonly clientSecret: string;
-  private readonly username: string;
-  private readonly password: string;
-  private readonly storeId: string;
-  private cachedToken: { token: string; expiresAt: number } | null = null;
+// PathaoCourierProvider is temporarily disabled and archived in ./pathao.provider.disabled.ts
 
-  constructor() {
-    this.baseUrl = (env.PATHAO_API_BASE_URL || 'https://api-hermes.pathao.com').replace(/\/$/, '');
-    this.clientId = env.PATHAO_CLIENT_ID || '';
-    this.clientSecret = env.PATHAO_CLIENT_SECRET || '';
-    this.username = env.PATHAO_USERNAME || '';
-    this.password = env.PATHAO_PASSWORD || '';
-    this.storeId = env.PATHAO_STORE_ID || '';
-  }
-
-  isConfigured(): boolean {
-    return Boolean(
-      this.baseUrl &&
-        this.clientId &&
-        this.clientSecret &&
-        this.username &&
-        this.password &&
-        this.storeId
-    );
-  }
-
-  private assertConfigured(): void {
-    if (!this.isConfigured()) {
-      throw new Error(
-        'Pathao Courier is missing credentials. Set PATHAO_CLIENT_ID, PATHAO_CLIENT_SECRET, PATHAO_USERNAME, PATHAO_PASSWORD, and PATHAO_STORE_ID in server/.env.'
-      );
-    }
-  }
-
-  private async getAccessToken(): Promise<string> {
-    this.assertConfigured();
-    if (this.cachedToken && this.cachedToken.expiresAt > Date.now() + 60_000) {
-      return this.cachedToken.token;
-    }
-
-    const res = await fetch(`${this.baseUrl}/aladdin/api/v1/issue-token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        client_id: this.clientId,
-        client_secret: this.clientSecret,
-        username: this.username,
-        password: this.password,
-        grant_type: 'password',
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => 'Token issue failed');
-      throw new Error(`Pathao Auth error (${res.status}): ${errText.slice(0, 200)}`);
-    }
-
-    const json = (await res.json()) as any;
-    const token = json?.access_token;
-    if (!token) throw new Error('Pathao token response missing access_token');
-    const expiresInSec = Number(json?.expires_in) || 3600;
-    this.cachedToken = { token, expiresAt: Date.now() + expiresInSec * 1000 };
-    return token;
-  }
-
-  async createShipment(input: ShipmentInput): Promise<ShipmentResult> {
-    const token = await this.getAccessToken();
-    const res = await fetch(`${this.baseUrl}/aladdin/api/v1/orders`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        store_id: Number(this.storeId) || this.storeId,
-        merchant_order_id: input.idempotencyKey,
-        recipient_name: input.recipientName,
-        recipient_phone: input.recipientPhone,
-        recipient_address: `${input.recipientAddress}, ${input.recipientDistrict}`,
-        delivery_type: 48,
-        item_type: 2,
-        special_instruction: input.note || '',
-        item_quantity: 1,
-        item_weight: String(Math.max(0.5, input.weightKg)),
-        amount_to_collect: Math.round(input.codAmount),
-        item_description: input.note || 'Marketplace parcel',
-      }),
-      signal: AbortSignal.timeout(12000),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => 'Upstream error');
-      throw new Error(`Pathao API error (${res.status}): ${errText.slice(0, 200)}`);
-    }
-
-    const json = (await res.json()) as any;
-    const consignmentId = json?.data?.consignment_id;
-    if (!consignmentId) {
-      throw new Error('Unexpected Pathao API response shape');
-    }
-
-    return {
-      consignmentId: String(consignmentId),
-      trackingCode: String(consignmentId),
-      status: 'created',
-      rawStatus: String(json?.data?.order_status || 'Pending'),
-    };
-  }
-
-  async getShipmentStatus(reference: string): Promise<ShipmentStatusResult> {
-    const token = await this.getAccessToken();
-    const res = await fetch(
-      `${this.baseUrl}/aladdin/api/v1/orders/${encodeURIComponent(reference)}/info`,
-      {
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        signal: AbortSignal.timeout(10000),
-      }
-    );
-
-    if (!res.ok) {
-      throw new Error(`Pathao status lookup failed (${res.status})`);
-    }
-    const json = (await res.json()) as any;
-    const raw = String(json?.data?.order_status || 'unknown').toLowerCase();
-    let mapped: ShipmentStatusResult['status'] = 'in_transit';
-    if (raw.includes('delivered')) mapped = 'delivered';
-    else if (raw.includes('cancel') || raw.includes('return')) mapped = 'cancelled';
-    else if (raw.includes('pending') || raw.includes('pickup')) mapped = 'created';
-
-    return { status: mapped, rawStatus: raw };
-  }
-
-  verifyWebhookSignature(payloadRaw: string, signatureHeader: string | undefined): boolean {
-    const secret = env.COURIER_WEBHOOK_SECRET || '';
-    if (!secret || !signatureHeader) return false;
-    const expected = crypto
-      .createHmac('sha256', secret)
-      .update(payloadRaw)
-      .digest('hex');
-    const a = Buffer.from(signatureHeader);
-    const b = Buffer.from(expected);
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
-  }
-}
-
-export function getCourierProvider(preferred?: 'auto' | 'steadfast' | 'pathao'): CourierProvider {
+export function getCourierProvider(preferred?: 'auto' | 'steadfast'): CourierProvider {
   const steadfast = new SteadfastCourierProvider();
-  const pathao = new PathaoCourierProvider();
-
   if (preferred === 'steadfast') return steadfast;
-  if (preferred === 'pathao') return pathao;
-
-  if (env.COURIER_PROVIDER.startsWith('pathao') && pathao.isConfigured()) return pathao;
-  if (env.COURIER_PROVIDER.startsWith('steadfast') && steadfast.isConfigured()) return steadfast;
-
   if (steadfast.isConfigured()) return steadfast;
-  if (pathao.isConfigured()) return pathao;
-
   return new UnconfiguredCourierProvider();
 }
 
 export function getCourierIntegrationsStatus() {
   const steadfast = new SteadfastCourierProvider();
-  const pathao = new PathaoCourierProvider();
   const active = getCourierProvider('auto');
   return {
     activeProvider: active.providerName,
@@ -351,17 +356,6 @@ export function getCourierIntegrationsStatus() {
         configured: steadfast.isConfigured(),
         baseUrl: env.STEADFAST_API_BASE_URL,
         requiredEnv: ['STEADFAST_API_KEY', 'STEADFAST_API_SECRET'],
-      },
-      pathao: {
-        configured: pathao.isConfigured(),
-        baseUrl: env.PATHAO_API_BASE_URL,
-        requiredEnv: [
-          'PATHAO_CLIENT_ID',
-          'PATHAO_CLIENT_SECRET',
-          'PATHAO_USERNAME',
-          'PATHAO_PASSWORD',
-          'PATHAO_STORE_ID',
-        ],
       },
     },
   };

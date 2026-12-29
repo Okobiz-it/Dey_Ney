@@ -143,32 +143,44 @@ function buildAuthHeaders(options: RequestInit, tokenOverride?: string | null): 
   };
 }
 
+let inFlightRefresh: Promise<boolean> | null = null;
+
 export async function refreshPortalSession(): Promise<boolean> {
-  const refreshToken = getStoredRefreshToken();
-  const refresh = await fetch(`${API_BASE_URL}/auth/refresh`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(refreshToken ? { refreshToken } : {}),
-  });
+  if (inFlightRefresh) return inFlightRefresh;
 
-  if (!refresh.ok) {
-    if (refresh.status === 401 || refresh.status === 403) {
-      clearPortalTokens();
+  inFlightRefresh = (async () => {
+    try {
+      const refreshToken = getStoredRefreshToken();
+      const refresh = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+      });
+
+      if (!refresh.ok) {
+        if (refresh.status === 401 || refresh.status === 403) {
+          clearPortalTokens();
+        }
+        return false;
+      }
+
+      try {
+        const json = (await refresh.json()) as ApiEnvelope<{
+          accessToken?: string;
+          refreshToken?: string;
+        }>;
+        storePortalTokens(json?.data?.accessToken, json?.data?.refreshToken);
+      } catch {
+        // Cookie-only refresh responses without JSON still succeed
+      }
+      return true;
+    } finally {
+      inFlightRefresh = null;
     }
-    return false;
-  }
+  })();
 
-  try {
-    const json = (await refresh.json()) as ApiEnvelope<{
-      accessToken?: string;
-      refreshToken?: string;
-    }>;
-    storePortalTokens(json?.data?.accessToken, json?.data?.refreshToken);
-  } catch {
-    // Cookie-only refresh responses without JSON still succeed
-  }
-  return true;
+  return inFlightRefresh;
 }
 
 export async function portalFetch<T>(

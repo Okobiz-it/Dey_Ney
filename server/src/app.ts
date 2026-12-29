@@ -43,15 +43,25 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
-  // Temporary open CORS (allows any origin with credentials)
-  app.use(
-    cors({
-      origin: true,
-      credentials: true,
-      exposedHeaders: ['X-Visitor-Token', 'X-Request-Id'],
-    })
+  const allowedOrigins = new Set(
+    [env.CLIENT_URL, env.ADMIN_URL, 'http://localhost:3000', 'http://localhost:3001']
+      .flatMap((v) => String(v || '').split(','))
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
   );
-  app.options('*', cors({ origin: true, credentials: true }));
+  const corsOptions: cors.CorsOptions = {
+    origin: (origin, callback) => {
+      // Allow same-origin / server-to-server / curl requests with no Origin header
+      if (!origin) return callback(null, true);
+      const normalized = origin.trim().replace(/\/+$/, '');
+      if (allowedOrigins.has(normalized)) return callback(null, true);
+      return callback(null, false);
+    },
+    credentials: true,
+    exposedHeaders: ['X-Visitor-Token', 'X-Request-Id'],
+  };
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
   app.use(compression());
   app.use(
     express.json({
@@ -64,6 +74,17 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser());
   app.use(noSqlSanitizeMiddleware);
+
+  // Health check MUST sit above apiRateLimiter so uptime probes/load balancers are never throttled
+  app.get('/api/v1/health', (_req, res) => {
+    return sendSuccess(res, {
+      status: 'ok',
+      database: isDatabaseConnected() ? 'connected' : 'disconnected',
+      uptimeSeconds: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
   app.use('/api', apiRateLimiter);
 
   // Serve local uploaded images safely when using local storage adapter
@@ -86,15 +107,6 @@ export function createApp() {
     } catch (err) {
       next(err);
     }
-  });
-
-  app.get('/api/v1/health', (_req, res) => {
-    return sendSuccess(res, {
-      status: 'ok',
-      database: isDatabaseConnected() ? 'connected' : 'disconnected',
-      uptimeSeconds: Math.floor(process.uptime()),
-      timestamp: new Date().toISOString(),
-    });
   });
 
   if (env.NODE_ENV !== 'production') {

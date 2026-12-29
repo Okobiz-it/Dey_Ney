@@ -20,6 +20,7 @@ interface HeroSlide {
 export function HomeHeroBanner({ promotions }: { promotions?: PromotionItem[] }) {
   const { lang, t } = useLanguage();
   const [activeIdx, setActiveIdx] = useState(0);
+  const [hasInteracted, setHasInteracted] = useState(false);
   const [paused, setPaused] = useState(false);
 
   const slides: HeroSlide[] = useMemo(() => {
@@ -62,6 +63,7 @@ export function HomeHeroBanner({ promotions }: { promotions?: PromotionItem[] })
   useEffect(() => {
     if (!hasMultiple || paused) return;
     const timer = window.setInterval(() => {
+      setHasInteracted(true);
       setActiveIdx((prev) => (prev + 1) % slides.length);
     }, 4000);
     return () => window.clearInterval(timer);
@@ -76,12 +78,15 @@ export function HomeHeroBanner({ promotions }: { promotions?: PromotionItem[] })
       <section className="relative flex min-h-[255px] items-center overflow-visible border-b border-[#545659]/40 bg-[#19191a] pb-10 pt-7 text-[#fafafa] sm:min-h-[430px] sm:py-16 lg:min-h-[470px]">
         {/* Full-bleed stretched background image + dark readability scrim */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <AnimatePresence mode="sync">
+          <AnimatePresence mode="sync" initial={false}>
             <motion.img
               key={activeSlide.id}
               src={activeSlide.imageUrl}
               alt={activeSlide.heading}
-              initial={{ opacity: 0, scale: 1.03 }}
+              loading="eager"
+              decoding="async"
+              fetchPriority={safeIdx === 0 ? 'high' : 'auto'}
+              initial={hasInteracted ? { opacity: 0, scale: 1.03 } : false}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.7, ease: MOTION_EASE }}
@@ -157,7 +162,10 @@ export function HomeHeroBanner({ promotions }: { promotions?: PromotionItem[] })
                 key={s.id}
                 type="button"
                 aria-label={`Go to banner ${idx + 1}`}
-                onClick={() => setActiveIdx(idx)}
+                onClick={() => {
+                  setHasInteracted(true);
+                  setActiveIdx(idx);
+                }}
                 className={`h-2 rounded-full transition-all ${
                   idx === safeIdx ? 'w-6 bg-[#fafafa]' : 'w-2 bg-white/45 hover:bg-white/75'
                 }`}

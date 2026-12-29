@@ -402,6 +402,7 @@ export function ManageProductEditForm({
           <Link
             href={`/products/${product.slug}`}
             target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded border border-border bg-input px-3.5 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:bg-surface-warm"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

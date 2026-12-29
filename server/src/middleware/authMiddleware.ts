@@ -57,7 +57,7 @@ export async function requireAuth(
     }
 
     if (
-      typeof payload.tokenVersion === 'number' &&
+      typeof payload.tokenVersion !== 'number' ||
       user.tokenVersion !== payload.tokenVersion
     ) {
       return next(new AppError(401, 'Session has been revoked', 'SESSION_REVOKED'));

@@ -1,46 +1,31 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Clock,
-  Lock,
-  PackageCheck,
   RefreshCw,
   Search,
   ShoppingBag,
   Trash2,
   Truck,
+  Wallet,
   X,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PaginationBar } from '@/components/PaginationBar';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
-import { formatBdt, portalFetch, resolveAssetUrl } from '@/lib/api';
+import { formatBdt, portalFetch } from '@/lib/api';
 import { OrderDispatchModal } from './OrderDispatchModal';
-
-const ORDER_STATUS_STYLE: Record<string, string> = {
-  pending: 'border-amber-200 bg-amber-50 text-amber-800',
-  confirmed: 'border-sky-200 bg-sky-50 text-sky-800',
-  packed: 'border-indigo-200 bg-indigo-50 text-indigo-800',
-  dispatched: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  delivered: 'border-emerald-300 bg-emerald-100 text-emerald-900',
-  cancelled: 'border-rose-200 bg-rose-50 text-rose-800',
-};
-
-function isOrderDispatchedOrLocked(order: any): boolean {
-  return Boolean(
-    order?.courierShipmentId ||
-      order?.trackingCode ||
-      ['dispatched', 'delivered', 'cancelled'].includes(order?.status)
-  );
-}
+import {
+  OrdersTable,
+  isOrderDispatched,
+  isOrderDispatchedOrLocked,
+} from './OrdersTable';
 
 export function AdminOrdersClient() {
-  const router = useRouter();
   const qc = useQueryClient();
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -48,8 +33,9 @@ export function AdminOrdersClient() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [dispatchOrder, setDispatchOrder] = useState<any | null>(null);
   const [bulkDispatchOpen, setBulkDispatchOpen] = useState(false);
-  const [dispatchProvider, setDispatchProvider] = useState<'steadfast' | 'pathao'>('steadfast');
+  const [dispatchProvider, setDispatchProvider] = useState<'steadfast' /* | 'pathao' */>('steadfast');
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [removeParcelOrder, setRemoveParcelOrder] = useState<any | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -68,6 +54,14 @@ export function AdminOrdersClient() {
     },
   });
 
+  const balanceQuery = useQuery({
+    queryKey: ['steadfast-balance'],
+    queryFn: () => portalFetch<{ currentBalance: number }>('/couriers/steadfast/balance').then((r) => r.data),
+    staleTime: 60_000,
+    retry: false, // Never retry in a loop on 401/429 per Steadfast API guide
+    refetchOnWindowFocus: false,
+  });
+
   const summary = ordersQuery.data?.data?.summary || { total: 0, pending: 0, dispatched: 0, delivered: 0 };
   const orders = ordersQuery.data?.data?.orders || [];
   const meta = ordersQuery.data?.meta || { page: 1, limit: 20, total: orders.length, totalPages: 1 };
@@ -78,8 +72,17 @@ export function AdminOrdersClient() {
     return map;
   }, [orders]);
 
+  const selectableOrders = useMemo(
+    () => orders.filter((o) => !isOrderDispatched(o)),
+    [orders]
+  );
+
   const visibleSelectedIds = useMemo(
-    () => selectedIds.filter((id) => visibleOrderMap.has(id)),
+    () =>
+      selectedIds.filter((id) => {
+        const ord = visibleOrderMap.get(id);
+        return Boolean(ord && !isOrderDispatched(ord));
+      }),
     [selectedIds, visibleOrderMap]
   );
 
@@ -88,17 +91,20 @@ export function AdminOrdersClient() {
     [visibleSelectedIds, visibleOrderMap]
   );
 
-  const allVisibleSelected = orders.length > 0 && visibleSelectedIds.length === orders.length;
+  const allVisibleSelected =
+    selectableOrders.length > 0 && visibleSelectedIds.length === selectableOrders.length;
 
   const toggleSelectAll = () => {
     if (allVisibleSelected) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(orders.map((o) => o._id));
+      setSelectedIds(selectableOrders.map((o) => o._id));
     }
   };
 
   const toggleSelectOne = (id: string) => {
+    const ord = visibleOrderMap.get(id);
+    if (!ord || isOrderDispatched(ord)) return;
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
@@ -174,13 +180,31 @@ export function AdminOrdersClient() {
     }
   };
 
-  const syncCourier = async (shipmentId: string) => {
+  const confirmRemoveParcel = async () => {
+    if (!removeParcelOrder) return;
     setErr(null);
+    setMsg(null);
+    setBusy(true);
     try {
-      await portalFetch(`/couriers/shipments/${shipmentId}/sync`, { method: 'POST' });
+      const res = await portalFetch<{ order: any; result: { message: string } }>(
+        `/orders/${removeParcelOrder._id}/remove-parcel`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            reason: `Removed from admin panel for order ${removeParcelOrder.orderNumber}`,
+          }),
+        }
+      );
+      setMsg(res.message || `Parcel removed from Steadfast for ${removeParcelOrder.orderNumber}.`);
+      setRemoveParcelOrder(null);
       void qc.invalidateQueries({ queryKey: ['admin-orders'] });
+      void qc.invalidateQueries({ queryKey: ['admin-unread-counts'] });
+      void qc.invalidateQueries({ queryKey: ['steadfast-balance'] });
     } catch (error) {
+      setRemoveParcelOrder(null);
       setErr((error as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -236,6 +260,58 @@ export function AdminOrdersClient() {
             <p className="mt-0.5 text-xs text-ink-secondary">
               Manage official DeyNey orders, bulk dispatch via courier, or click any order to inspect full details.
             </p>
+          </div>
+
+          <div
+            className="flex items-center gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2.5 shadow-sm"
+            title={
+              balanceQuery.isError
+                ? (balanceQuery.error as Error)?.message || 'Unable to load Steadfast balance'
+                : 'Current receivable balance in your Steadfast Courier account'
+            }
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-primary ring-1 ring-emerald-200/70">
+              <Wallet className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-[116px]">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-900/80">
+                  Steadfast Balance
+                </span>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    balanceQuery.isError
+                      ? 'bg-rose-500'
+                      : balanceQuery.isSuccess
+                      ? 'bg-emerald-500'
+                      : 'bg-amber-400'
+                  }`}
+                  aria-hidden="true"
+                />
+              </div>
+              {balanceQuery.isLoading ? (
+                <div className="mt-1 h-5 w-20 animate-pulse rounded bg-emerald-200/60" />
+              ) : balanceQuery.isError ? (
+                <p className="text-xs font-bold text-rose-700">Unavailable</p>
+              ) : (
+                <p className="text-base font-extrabold leading-tight tabular-nums text-brand-primary">
+                  {formatBdt(balanceQuery.data?.currentBalance ?? 0, 'fixed')}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void balanceQuery.refetch()}
+              disabled={balanceQuery.isFetching}
+              aria-label="Refresh Steadfast balance"
+              title="Refresh balance"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-white text-ink-secondary transition-colors hover:border-brand-primary hover:text-brand-primary disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${balanceQuery.isFetching ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
           </div>
         </div>
 
@@ -379,229 +455,26 @@ export function AdminOrdersClient() {
           </div>
         )}
 
-        <div className="portal-table-wrap rounded-xl border border-border bg-surface shadow-sm">
-          <table className="w-full min-w-[880px] text-left text-xs">
-            <thead>
-              <tr className="whitespace-nowrap border-b border-border text-ink-secondary">
-                <th scope="col" className="w-11 p-3.5">
-                  <input
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    onChange={toggleSelectAll}
-                    aria-label="Select all orders on this page"
-                    className="h-4 w-4 cursor-pointer rounded accent-brand-primary"
-                  />
-                </th>
-                <th scope="col" className="p-3.5">Order</th>
-                <th scope="col" className="p-3.5">Customer</th>
-                <th scope="col" className="p-3.5">Item &amp; Total</th>
-                <th scope="col" className="p-3.5">Order Status</th>
-                <th scope="col" className="p-3.5">Courier &amp; Tracking</th>
-                <th scope="col" className="p-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {orders.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="p-10 text-center text-ink-secondary">
-                    No customer orders found.
-                  </td>
-                </tr>
-              ) : (
-                orders.map((o) => {
-                  const locked = isOrderDispatchedOrLocked(o);
-                  const isDispatched = Boolean(
-                    o.courierShipmentId || o.trackingCode || o.status === 'dispatched' || o.status === 'delivered'
-                  );
-                  const checked = visibleSelectedIds.includes(o._id);
-                  const mainImg =
-                    o.productId?.images?.find((img: any) => img.isMain) || o.productId?.images?.[0];
-
-                  return (
-                    <tr
-                      key={o._id}
-                      onClick={() => router.push(`/admin/orders/${o._id}`)}
-                      className={`cursor-pointer transition-colors hover:bg-surface-warm/70 ${
-                        !o.seenByAdmin ? 'bg-amber-50/35' : ''
-                      }`}
-                    >
-                      <td
-                        className="p-3.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleSelectOne(o._id)}
-                          aria-label={`Select order ${o.orderNumber}`}
-                          className="h-4 w-4 cursor-pointer rounded accent-brand-primary"
-                        />
-                      </td>
-                      <td className="p-3.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-ink-primary">{o.orderNumber}</span>
-                          {!o.seenByAdmin && (
-                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-800">
-                              New
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-ink-secondary">
-                          {new Date(o.createdAt).toLocaleDateString('en-BD', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </p>
-                      </td>
-                      <td className="p-3.5">
-                        <p className="font-semibold text-ink-primary">{o.customerName}</p>
-                        <p className="text-[11px] text-ink-secondary">
-                          {o.customerPhone} &middot; {o.customerDistrict}
-                        </p>
-                      </td>
-                      <td className="p-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <img
-                            src={resolveAssetUrl(mainImg?.variants?.thumb || mainImg?.url)}
-                            alt={o.productTitle}
-                            className="h-9 w-9 shrink-0 rounded-md border border-border bg-surface-warm object-cover"
-                          />
-                          <div className="min-w-0">
-                            <p className="max-w-[200px] truncate font-semibold text-ink-primary">
-                              {o.productTitle} &times; {o.quantity}
-                            </p>
-                            {o.variantLabel && (
-                              <span className="mt-0.5 inline-flex items-center gap-1 rounded border border-border bg-surface-warm px-1.5 py-0.5 text-[10px] font-bold text-ink-primary">
-                                {o.variantColor && (
-                                  <span
-                                    aria-hidden="true"
-                                    className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/20"
-                                    style={{ backgroundColor: o.variantColor }}
-                                  />
-                                )}
-                                <span className="max-w-[140px] truncate">{o.variantLabel}</span>
-                              </span>
-                            )}
-                            <p className="text-[11px] font-bold tabular-nums text-brand-primary">
-                              {formatBdt(o.totalAmount, 'fixed')} (
-                              {o.paymentMethod === 'cod' ? (
-                                `COD ৳${o.codAmount}`
-                              ) : o.paymentMethod === 'bkash' ? (
-                                <span className="text-[#e2136e]">
-                                  bKash ৳{o.bkashDetails?.amount ?? 0}
-                                  {o.bkashDetails?.transactionId ? ` · ${o.bkashDetails.transactionId}` : ''}
-                                  {' · '}
-                                  <span className="text-brand-primary">
-                                    Due ৳
-                                    {Math.max(
-                                      0,
-                                      (Number(o.totalAmount) || 0) -
-                                        (Number(o.bkashDetails?.amount) || 0)
-                                    )}
-                                  </span>
-                                </span>
-                              ) : (
-                                'Paid'
-                              )}
-                              )
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-3.5" onClick={(e) => e.stopPropagation()}>
-                        {locked ? (
-                          <div className="space-y-0.5">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-bold capitalize ${
-                                ORDER_STATUS_STYLE[o.status] || 'border-border bg-background'
-                              }`}
-                            >
-                              <Lock className="h-3 w-3 opacity-70" aria-hidden="true" />
-                              {o.status}
-                            </span>
-                            {isDispatched && (
-                              <p className="text-[10px] text-ink-secondary">Auto via webhook</p>
-                            )}
-                          </div>
-                        ) : (
-                          <ScrollableSelect
-                            value={o.status}
-                            onValueChange={(val) => void updateOrderStatus(o._id, val)}
-                            className="w-32"
-                            buttonClassName={`min-h-[30px] px-2.5 py-1 text-[11px] font-bold capitalize ${
-                              ORDER_STATUS_STYLE[o.status] || 'border-border bg-background'
-                            }`}
-                            options={[
-                              { value: 'pending', label: 'Pending' },
-                              { value: 'confirmed', label: 'Confirmed' },
-                              { value: 'packed', label: 'Packed' },
-                              { value: 'cancelled', label: 'Cancelled' },
-                            ]}
-                          />
-                        )}
-                      </td>
-                      <td className="p-3.5">
-                        {o.trackingCode ? (
-                          <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 font-bold uppercase text-emerald-800">
-                              <PackageCheck className="h-3 w-3" />
-                              {o.courierProvider || 'courier'}
-                            </span>
-                            <p className="font-mono text-[11px] text-ink-primary">{o.trackingCode}</p>
-                            {(o.courierStatus || o.courierShipmentId?.status) && (
-                              <p className="text-[10px] font-semibold capitalize text-ink-secondary">
-                                {String(o.courierStatus || o.courierShipmentId?.status).replace(/_/g, ' ')}
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-ink-secondary">Not dispatched</span>
-                        )}
-                      </td>
-                      <td className="p-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          {!locked ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDispatchOrder(o);
-                                setErr(null);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-brand-primary hover:bg-emerald-100"
-                            >
-                              <Truck className="h-3.5 w-3.5" />
-                              Dispatch Courier
-                            </button>
-                          ) : (
-                            o.courierShipmentId?._id && (
-                              <button
-                                type="button"
-                                onClick={() => void syncCourier(o.courierShipmentId._id)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1.5 font-semibold text-ink-primary hover:border-brand-primary"
-                              >
-                                <RefreshCw className="h-3.5 w-3.5" />
-                                Sync
-                              </button>
-                            )
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setDeleteId(o._id)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-danger hover:bg-rose-600 hover:text-white"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        <OrdersTable
+          orders={orders}
+          selectableOrdersCount={selectableOrders.length}
+          visibleSelectedIds={visibleSelectedIds}
+          allVisibleSelected={allVisibleSelected}
+          busy={busy}
+          onToggleSelectAll={toggleSelectAll}
+          onToggleSelectOne={toggleSelectOne}
+          onUpdateStatus={(id, status) => void updateOrderStatus(id, status)}
+          onDispatch={(o) => {
+            setDispatchOrder(o);
+            setErr(null);
+          }}
+          onRemoveParcel={(o) => {
+            setErr(null);
+            setMsg(null);
+            setRemoveParcelOrder(o);
+          }}
+          onDelete={(id) => setDeleteId(id)}
+        />
 
         <PaginationBar
           page={meta.page}
@@ -636,6 +509,16 @@ export function AdminOrdersClient() {
           onClose={() => setBulkDispatchOpen(false)}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(removeParcelOrder)}
+        title={`Remove Parcel for ${removeParcelOrder?.orderNumber || ''}?`}
+        description="This submits a return/cancellation request to Steadfast (their API uses Return Requests rather than hard deletion) and reverts this order back to Pending. If the parcel was already deleted inside the Steadfast panel, confirming will restore this order immediately."
+        confirmLabel={busy ? 'Removing...' : 'Yes, Remove Parcel'}
+        tone="danger"
+        onConfirm={() => void confirmRemoveParcel()}
+        onCancel={() => setRemoveParcelOrder(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(deleteId)}

@@ -140,7 +140,11 @@ router.post(
       throw new AppError(404, 'Not a valid product URL of DeyNey.', 'INVALID_PRODUCT_URL');
     }
 
-    const product = await ProductModel.findOne({ slug })
+    const product = await ProductModel.findOne({
+      slug,
+      status: 'approved',
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }],
+    })
       .select('title titleBn slug productCode images status')
       .lean();
 

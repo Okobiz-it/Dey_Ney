@@ -1,6 +1,21 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
+import { Hind_Siliguri, Noto_Sans_Bengali } from 'next/font/google';
 import './globals.css';
+
+const hindSiliguri = Hind_Siliguri({
+  subsets: ['latin', 'bengali'],
+  weight: ['300', '400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-hind-siliguri',
+});
+
+const notoSansBengali = Noto_Sans_Bengali({
+  subsets: ['bengali'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-noto-sans-bengali',
+});
 import { Providers } from '@/components/Providers';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
@@ -57,15 +72,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const initialLang = cookieStore.get('deyney_lang')?.value === 'en' ? 'en' : 'bn';
 
   return (
-    <html lang={initialLang}>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Noto+Sans+Bengali:wght@100..900&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html
+      lang={initialLang}
+      className={`${hindSiliguri.variable} ${notoSansBengali.variable}`}
+    >
       <body className="flex min-h-screen flex-col font-sans antialiased">
         <Providers initialLang={initialLang}>
           <Header categories={categories} />

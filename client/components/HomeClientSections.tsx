@@ -17,9 +17,9 @@ export function HomeClientSections() {
     queryKey: ['recommendations', 'recently-viewed'],
     queryFn: () =>
       apiFetch<ProductItem[]>('/recommendations/recently-viewed?limit=8').then((r) => r.data),
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
+    staleTime: 60_000,
+    refetchOnMount: true,
+    refetchOnWindowFocus: false,
   });
 
   if (!recentlyViewed.data || recentlyViewed.data.length === 0) {

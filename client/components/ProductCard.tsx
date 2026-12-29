@@ -25,6 +25,9 @@ function AdminDnmBadge() {
       <img
         src="/images/dnm-badge.png"
         alt="DeyNey Mart"
+        width={23}
+        height={16}
+        decoding="async"
         className="h-3.5 w-auto object-contain sm:h-4"
       />
     </span>
@@ -40,6 +43,9 @@ function CsrDonateBadge() {
       <img
         src="/images/csr-badge.webp"
         alt="CSR Give for Free"
+        width={27}
+        height={16}
+        decoding="async"
         className="h-3.5 w-auto object-contain sm:h-4"
       />
     </span>
@@ -181,6 +187,10 @@ export function ProductCard({
                 src="/images/seller-store-default.webp"
                 alt=""
                 aria-hidden="true"
+                width={20}
+                height={19}
+                loading="lazy"
+                decoding="async"
                 className="block h-4 w-4 shrink-0 rounded object-contain sm:h-5 sm:w-5"
               />
               <span

@@ -69,6 +69,7 @@ export function AdminRealtimeNotifier() {
   const refreshAttemptedRef = useRef(false);
   const [toasts, setToasts] = useState<LiveToast[]>([]);
   const [permState, setPermState] = useState<'granted' | 'default' | 'denied' | 'unsupported'>('granted');
+  const [permChecked, setPermChecked] = useState(false);
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [requestingPerm, setRequestingPerm] = useState(false);
   const [quietBlockedHint, setQuietBlockedHint] = useState(false);
@@ -130,34 +131,81 @@ export function AdminRealtimeNotifier() {
     }
   }, []);
 
-  // Check browser Notification permission live; hide prompt immediately when granted
+  // Verify browser Notification permission via BOTH Notification.permission and Permissions API
+  // before ever showing the top-right prompt; if already granted, never display it.
   useEffect(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       setPermState('unsupported');
+      setPermChecked(true);
       return;
     }
-    const syncPermission = () => {
-      setPermState(Notification.permission);
-      if (Notification.permission === 'granted') {
+
+    let cancelled = false;
+    let statusObj: PermissionStatus | null = null;
+
+    const applyPermission = (next: 'granted' | 'default' | 'denied') => {
+      if (cancelled) return;
+      setPermState(next);
+      if (next === 'granted') {
         setPromptDismissed(true);
+        setQuietBlockedHint(false);
         void registerWebPush();
       }
+      setPermChecked(true);
     };
-    syncPermission();
 
-    let statusObj: PermissionStatus | null = null;
-    if (navigator.permissions?.query) {
-      void navigator.permissions
-        .query({ name: 'notifications' as PermissionName })
-        .then((status) => {
-          statusObj = status;
-          status.onchange = syncPermission;
-        })
-        .catch(() => undefined);
-    }
+    const checkPermission = async () => {
+      // Fast-path: Notification API already confirms granted
+      if (Notification.permission === 'granted') {
+        applyPermission('granted');
+        return;
+      }
+
+      if (navigator.permissions?.query) {
+        try {
+          const status = await navigator.permissions.query({
+            name: 'notifications' as PermissionName,
+          });
+          if (cancelled) return;
+          if (!statusObj) {
+            statusObj = status;
+            status.onchange = () => {
+              void checkPermission();
+            };
+          }
+          if (status.state === 'granted') {
+            applyPermission('granted');
+            return;
+          }
+          if (status.state === 'denied' || Notification.permission === 'denied') {
+            applyPermission('denied');
+            return;
+          }
+          applyPermission('default');
+          return;
+        } catch {
+          // Permissions API unsupported or blocked; fall back to Notification.permission
+        }
+      }
+
+      applyPermission(Notification.permission);
+    };
+
+    void checkPermission();
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void checkPermission();
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
     return () => {
+      cancelled = true;
       if (statusObj) statusObj.onchange = null;
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [registerWebPush]);
 
@@ -431,6 +479,7 @@ export function AdminRealtimeNotifier() {
   const isLoginRoute = Boolean(pathname?.startsWith('/admin/login'));
   const showPermissionPrompt =
     !isLoginRoute &&
+    permChecked &&
     !promptDismissed &&
     (permState === 'default' || permState === 'denied');
 

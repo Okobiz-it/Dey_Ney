@@ -62,6 +62,10 @@ export function Footer() {
             <img
               src="/images/deyney-logo.webp"
               alt="DeyNey — Buy. Sell. Share. Care."
+              width={101}
+              height={36}
+              loading="lazy"
+              decoding="async"
               className="h-9 w-auto object-contain"
             />
           </Link>

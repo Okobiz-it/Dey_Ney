@@ -14,8 +14,8 @@ export function OrderDispatchModal({
 }: {
   order?: any | null;
   bulkCount?: number;
-  provider: 'steadfast' | 'pathao';
-  setProvider: (v: 'steadfast' | 'pathao') => void;
+  provider: 'steadfast' /* | 'pathao' */;
+  setProvider: (v: 'steadfast' /* | 'pathao' */) => void;
   busy: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -65,7 +65,10 @@ export function OrderDispatchModal({
               {order.customerAddress}, {order.customerDistrict}
             </p>
             <p className="font-semibold text-brand-primary">
-              COD: ৳{order.codAmount}
+              COD: ৳
+              {order.paymentMethod === 'bkash' && order.bkashDetails
+                ? Math.max(0, (Number(order.totalAmount) || 0) - (Number(order.bkashDetails.amount) || 0))
+                : order.codAmount}
             </p>
           </div>
         ) : null}
@@ -74,12 +77,13 @@ export function OrderDispatchModal({
           <label className="block text-xs font-semibold text-ink-primary">Courier Provider</label>
           <ScrollableSelect
             value={provider}
-            onValueChange={(val) => setProvider(val as 'steadfast' | 'pathao')}
+            onValueChange={(val) => setProvider(val as 'steadfast' /* | 'pathao' */)}
             className="mt-1.5"
             buttonClassName="min-h-[40px] bg-background text-xs font-medium"
             options={[
               { value: 'steadfast', label: 'Steadfast Courier' },
-              { value: 'pathao', label: 'Pathao Courier' },
+              // Pathao Courier temporarily disabled
+              // { value: 'pathao', label: 'Pathao Courier' },
             ]}
           />
         </div>

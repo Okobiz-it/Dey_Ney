@@ -290,6 +290,9 @@ const productSchema = new Schema<IProduct>(
 productSchema.index({ expiresAt: 1 });
 
 productSchema.index({ status: 1, categoryId: 1, publishedAt: -1 });
+productSchema.index({ status: 1, expiresAt: 1, publishedAt: -1 });
+productSchema.index({ status: 1, discountPercent: -1, discountValue: -1 });
+productSchema.index({ ownershipType: 1, status: 1, updatedAt: -1 });
 productSchema.index({ status: 1, vendorId: 1, updatedAt: -1 });
 productSchema.index({ status: 1, availability: 1, price: 1 });
 productSchema.index({ status: 1, popularityScore: -1 });

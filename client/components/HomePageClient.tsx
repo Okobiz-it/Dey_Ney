@@ -255,6 +255,10 @@ export function HomePageClient({
               <img
                 src="/images/bangladesh-map.png"
                 alt="Map of Bangladesh"
+                width={111}
+                height={144}
+                loading="lazy"
+                decoding="async"
                 className="h-28 w-auto object-contain drop-shadow-[0_6px_12px_rgba(33,37,41,0.28)] sm:h-36"
               />
             </div>

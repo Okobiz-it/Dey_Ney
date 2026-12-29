@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { API_BASE_URL } from '@/lib/api';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -16,9 +16,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const [catRes, prodRes] = await Promise.all([
-      fetch(`${API_BASE_URL}/categories`, { cache: 'no-store' }),
-      fetch(`${API_BASE_URL}/products/public?limit=100`, { cache: 'no-store' }),
+    const [catRes, firstProdRes] = await Promise.all([
+      fetch(`${API_BASE_URL}/categories`, { next: { revalidate: 3600 } }),
+      fetch(`${API_BASE_URL}/products/public?page=1&limit=100`, { next: { revalidate: 3600 } }),
     ]);
 
     if (catRes.ok) {
@@ -33,15 +33,39 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }
     }
 
-    if (prodRes.ok) {
-      const prodJson = await prodRes.json();
-      for (const p of prodJson?.data || []) {
-        entries.push({
-          url: `${siteUrl}/products/${p.slug}`,
-          lastModified: p.updatedAt ? new Date(p.updatedAt) : new Date(),
-          changeFrequency: 'daily',
-          priority: 0.8,
-        });
+    if (firstProdRes.ok) {
+      const firstJson = await firstProdRes.json();
+      const totalPages = Math.min(Number(firstJson?.meta?.totalPages) || 1, 100);
+      const appendProducts = (list: Array<{ slug?: string; updatedAt?: string }>) => {
+        for (const p of list) {
+          if (!p?.slug) continue;
+          entries.push({
+            url: `${siteUrl}/products/${p.slug}`,
+            lastModified: p.updatedAt ? new Date(p.updatedAt) : new Date(),
+            changeFrequency: 'daily',
+            priority: 0.8,
+          });
+        }
+      };
+
+      appendProducts(Array.isArray(firstJson?.data) ? firstJson.data : []);
+
+      // Fetch remaining pages in small batches so sitemaps never silently drop products > 100
+      for (let page = 2; page <= totalPages; page += 5) {
+        const batch = [];
+        for (let p = page; p < Math.min(page + 5, totalPages + 1); p += 1) {
+          batch.push(
+            fetch(`${API_BASE_URL}/products/public?page=${p}&limit=100`, {
+              next: { revalidate: 3600 },
+            })
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+          );
+        }
+        const results = await Promise.all(batch);
+        for (const json of results) {
+          if (Array.isArray(json?.data)) appendProducts(json.data);
+        }
       }
     }
   } catch {

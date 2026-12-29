@@ -31,6 +31,7 @@ export interface IOrder extends Document {
     amount: number;
     transactionId: string;
     screenshotUrl?: string;
+    verified?: boolean;
   } | null;
   weightKg: number;
   courierShipmentId?: Types.ObjectId | null;
@@ -80,6 +81,7 @@ const OrderSchema = new Schema<IOrder>(
           amount: { type: Number, required: true, min: 0 },
           transactionId: { type: String, required: true, trim: true, maxlength: 80 },
           screenshotUrl: { type: String, trim: true, maxlength: 500 },
+          verified: { type: Boolean, default: false },
         },
         { _id: false }
       ),
@@ -101,5 +103,10 @@ const OrderSchema = new Schema<IOrder>(
   },
   { timestamps: true }
 );
+
+OrderSchema.index({ createdAt: -1 });
+OrderSchema.index({ status: 1, createdAt: -1 });
+OrderSchema.index({ courierShipmentId: 1 });
+OrderSchema.index({ trackingCode: 1 });
 
 export const OrderModel = mongoose.model<IOrder>('Order', OrderSchema);

@@ -148,6 +148,10 @@ export function Header({ categories: _categories }: { categories: CategoryItem[]
             <img
               src="/images/deyney-logo.webp"
               alt="DeyNey — Buy. Sell. Share. Care."
+              width={156}
+              height={56}
+              fetchPriority="high"
+              decoding="async"
               className="h-11 w-auto object-contain sm:h-14"
             />
           </Link>
@@ -239,7 +243,14 @@ export function Header({ categories: _categories }: { categories: CategoryItem[]
                   className="flex h-full w-72 max-w-[82vw] flex-col border-r border-border bg-surface p-4 shadow-2xl"
                 >
                   <div className="flex items-center justify-between border-b border-border pb-3">
-                    <img src="/images/deyney-logo.webp" alt="DeyNey" className="h-8 w-auto object-contain" />
+                    <img
+                      src="/images/deyney-logo.webp"
+                      alt="DeyNey"
+                      width={89}
+                      height={32}
+                      decoding="async"
+                      className="h-8 w-auto object-contain"
+                    />
                     <button
                       type="button"
                       onClick={() => setMobileMenuOpen(false)}

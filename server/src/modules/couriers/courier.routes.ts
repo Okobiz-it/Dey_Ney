@@ -6,7 +6,12 @@ import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
 import { isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
-import { getCourierIntegrationsStatus, getCourierProvider } from './courierProvider';
+import {
+  SteadfastCourierProvider,
+  getCourierIntegrationsStatus,
+  getCourierProvider,
+  mapSteadfastDeliveryStatus,
+} from './courierProvider';
 import { recordAuditLog } from '../../services/auditService';
 import { getIO } from '../../sockets/chatSocket';
 import { env } from '../../config/env';
@@ -15,7 +20,7 @@ const router = Router();
 
 const createShipmentSchema = z.object({
   idempotencyKey: z.string().min(6).max(100),
-  provider: z.enum(['auto', 'steadfast', 'pathao']).default('auto'),
+  provider: z.enum(['auto', 'steadfast' /* , 'pathao' */]).default('steadfast'),
   referenceType: z.enum(['inquiry', 'manual']).default('manual'),
   referenceId: z.string().max(100).optional(),
   productId: z.string().optional(),
@@ -44,10 +49,32 @@ router.get(
         hasWebhookSecret: Boolean(env.COURIER_WEBHOOK_SECRET),
         message: integrations.configured
           ? `Courier integration ready (${integrations.activeProvider.toUpperCase()}).`
-          : 'Set STEADFAST_API_KEY / STEADFAST_API_SECRET or PATHAO_* credentials in server/.env to enable live courier dispatch.',
+          : 'Set STEADFAST_API_KEY / STEADFAST_API_SECRET in server/.env to enable live courier dispatch.',
       },
       'Courier configuration status retrieved'
     );
+  })
+);
+
+router.get(
+  '/steadfast/ping',
+  requireAuth,
+  requireRole('admin', 'super_admin', 'support_staff'),
+  asyncHandler(async (_req, res) => {
+    const steadfast = new SteadfastCourierProvider();
+    const result = await steadfast.ping();
+    return sendSuccess(res, result, result.ok ? 'Steadfast API reachable' : 'Steadfast ping failed');
+  })
+);
+
+router.get(
+  '/steadfast/balance',
+  requireAuth,
+  requireRole('admin', 'super_admin'),
+  asyncHandler(async (_req, res) => {
+    const steadfast = new SteadfastCourierProvider();
+    const balance = await steadfast.getBalance();
+    return sendSuccess(res, balance, 'Steadfast balance retrieved');
   })
 );
 
@@ -174,11 +201,9 @@ router.post(
     if (!shipment) throw new AppError(404, 'Shipment not found', 'NOT_FOUND');
 
     const preferred =
-      shipment.provider === 'pathao'
-        ? 'pathao'
-        : shipment.provider === 'steadfast'
-        ? 'steadfast'
-        : 'auto';
+      shipment.provider === 'steadfast' ? 'steadfast' : 'auto';
+    // Pathao temporarily disabled:
+    // const preferred = shipment.provider === 'pathao' ? 'pathao' : shipment.provider === 'steadfast' ? 'steadfast' : 'auto';
     const provider = getCourierProvider(preferred);
     if (!provider.isConfigured() || !shipment.trackingCode) {
       throw new AppError(503, 'Courier provider not configured or tracking code missing', 'COURIER_NOT_CONFIGURED');
@@ -228,16 +253,15 @@ router.post(
   '/webhooks/:provider',
   asyncHandler(async (req, res) => {
     const reqProv = String(req.params.provider || '').toLowerCase();
-    if (!['steadfast', 'pathao'].includes(reqProv)) {
+    if (!['steadfast' /* , 'pathao' */].includes(reqProv)) {
       throw new AppError(400, 'Unsupported courier webhook provider', 'INVALID_PROVIDER');
     }
     if (!env.COURIER_WEBHOOK_SECRET) {
       throw new AppError(503, 'Webhook secret not configured', 'WEBHOOK_NOT_CONFIGURED');
     }
-    const provider = getCourierProvider(reqProv as 'steadfast' | 'pathao');
-    const sigHeader =
-      (req.headers['x-courier-signature'] as string | undefined) ||
-      (req.headers['x-pathao-signature'] as string | undefined);
+    const provider = getCourierProvider(reqProv as 'steadfast');
+    const sigHeader = req.headers['x-courier-signature'] as string | undefined;
+      // Pathao temporarily disabled: || (req.headers['x-pathao-signature'] as string | undefined);
     const rawBody = (req as Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body);
     if (!provider.verifyWebhookSignature || !provider.verifyWebhookSignature(rawBody, sigHeader)) {
       throw new AppError(401, 'Invalid webhook signature', 'INVALID_SIGNATURE');
@@ -254,12 +278,7 @@ router.post(
       provider: provider.providerName,
     });
     if (shipment) {
-      const mapped =
-        newStatus.toLowerCase().includes('deliver')
-          ? 'delivered'
-          : newStatus.toLowerCase().includes('cancel')
-          ? 'cancelled'
-          : 'in_transit';
+      const mapped = mapSteadfastDeliveryStatus(newStatus);
 
       if (shipment.status !== mapped) {
         shipment.status = mapped;

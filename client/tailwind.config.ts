@@ -53,7 +53,15 @@ const config: Config = {
         success: 'var(--success)',
       },
       fontFamily: {
-        sans: ['BnNumerals', 'Hind Siliguri', 'Noto Sans Bengali', 'system-ui', 'sans-serif'],
+        sans: [
+          'BnNumerals',
+          'var(--font-hind-siliguri)',
+          'var(--font-noto-sans-bengali)',
+          'Hind Siliguri',
+          'Noto Sans Bengali',
+          'system-ui',
+          'sans-serif',
+        ],
       },
     },
   },
