@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink, Package } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ProductForm } from '@/components/ProductForm';
 import { portalFetch } from '@/lib/api';
 
@@ -56,8 +57,8 @@ export function AdminEditProductClient({ id }: { id: string }) {
         </div>
 
         {isLoading ? (
-          <div className="rounded-xl border border-border bg-surface p-8 text-sm text-ink-secondary shadow-sm">
-            Loading product details...
+          <div className="flex min-h-[260px] items-center justify-center rounded-xl border border-border bg-surface p-8 shadow-sm">
+            <LoadingSpinner size="lg" label="Loading product details..." />
           </div>
         ) : isError || !data ? (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800 shadow-sm">

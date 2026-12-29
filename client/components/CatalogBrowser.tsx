@@ -7,7 +7,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Filter, Loader2, X } from 'lucide-react';
 import { ApiEnvelope, apiFetch } from '@/lib/api';
 import { CategoryItem, ProductItem } from '@/types/marketplace';
-import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
+import { ProductCard } from '@/components/ProductCard';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { EmptySearchIllustration } from '@/components/VectorArt';
 import { LocationPickerModal } from '@/components/LocationPickerModal';
 import { trackEvent } from '@/lib/tracker';
@@ -393,10 +394,8 @@ export function CatalogBrowser({
           )}
 
           {productsQuery.isLoading ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <ProductCardSkeleton key={i} />
-              ))}
+            <div className="flex min-h-[320px] items-center justify-center rounded-lg border border-border bg-surface p-10 shadow-sm">
+              <LoadingSpinner size="lg" label={lang === 'bn' ? 'পণ্য লোড হচ্ছে...' : 'Loading products...'} />
             </div>
           ) : products.length === 0 ? (
             <div className="flex flex-col items-center rounded-lg border border-border bg-surface p-10 text-center shadow-sm">

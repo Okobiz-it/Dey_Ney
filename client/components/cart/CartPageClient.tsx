@@ -25,6 +25,7 @@ import {
 } from '@/components/checkout/CheckoutSummaryAndPayment';
 import { CartConfirmationCard } from './CartConfirmationCard';
 import { CartOrderSummary } from './CartOrderSummary';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 
 export function CartPageClient() {
   const router = useRouter();
@@ -152,8 +153,8 @@ export function CartPageClient() {
 
   if (!hydrated) {
     return (
-      <div className="rounded border border-border bg-surface p-10 text-center text-sm text-ink-secondary">
-        {lang === 'bn' ? 'কার্ট লোড হচ্ছে...' : 'Loading cart...'}
+      <div className="flex min-h-[260px] items-center justify-center rounded border border-border bg-surface p-10 shadow-sm">
+        <LoadingSpinner size="lg" label={lang === 'bn' ? 'কার্ট লোড হচ্ছে...' : 'Loading cart...'} />
       </div>
     );
   }

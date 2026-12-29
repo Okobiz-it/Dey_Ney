@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
 import {
   ActivityAreaChart,
@@ -205,10 +206,14 @@ export function AdminDashboardClient() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-ink-secondary">{k.label}</p>
-                    <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-3xl font-extrabold tracking-tight tabular-nums text-ink-primary">
-                        {isLoading ? '—' : k.value}
-                      </span>
+                    <div className="mt-2 flex min-h-[36px] items-center gap-2">
+                      {isLoading ? (
+                        <LoadingSpinner size="sm" />
+                      ) : (
+                        <span className="text-3xl font-extrabold tracking-tight tabular-nums text-ink-primary">
+                          {k.value}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${k.iconBg}`}>

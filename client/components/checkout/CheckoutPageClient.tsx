@@ -9,6 +9,7 @@ import { apiFetch, BD_DIVISIONS, BD_DIVISION_NAMES, getDiscountedPrice } from '@
 import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 import { ProductItem } from '@/types/marketplace';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
 import {
   BkashPaymentDetails,
@@ -204,12 +205,8 @@ function CheckoutPageContent() {
 
   if (loading) {
     return (
-      <div className="space-y-4 py-4">
-        <div className="h-9 w-36 animate-pulse rounded bg-surface" />
-        <div className="grid gap-6 lg:grid-cols-12">
-          <div className="h-[520px] animate-pulse rounded-lg border border-border bg-surface lg:col-span-7" />
-          <div className="h-[420px] animate-pulse rounded-lg border border-border bg-surface lg:col-span-5" />
-        </div>
+      <div className="flex min-h-[340px] items-center justify-center rounded-lg border border-border bg-surface p-10 shadow-sm">
+        <LoadingSpinner size="lg" label={lang === 'bn' ? 'চেকআউট লোড হচ্ছে...' : 'Loading checkout...'} />
       </div>
     );
   }
@@ -492,12 +489,8 @@ export function CheckoutPageClient() {
   return (
     <Suspense
       fallback={
-        <div className="space-y-4 py-4">
-          <div className="h-9 w-36 animate-pulse rounded bg-surface" />
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="h-[520px] animate-pulse rounded-lg border border-border bg-surface lg:col-span-7" />
-            <div className="h-[420px] animate-pulse rounded-lg border border-border bg-surface lg:col-span-5" />
-          </div>
+        <div className="flex min-h-[340px] items-center justify-center rounded-lg border border-border bg-surface p-10 shadow-sm">
+          <LoadingSpinner size="lg" label="Loading checkout..." />
         </div>
       }
     >

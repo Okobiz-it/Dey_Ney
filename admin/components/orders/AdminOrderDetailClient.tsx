@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { formatBdt, portalFetch, resolveAssetUrl } from '@/lib/api';
 import { OrderDispatchModal } from './OrderDispatchModal';
@@ -318,9 +319,8 @@ export function AdminOrderDetailClient({ orderId }: { orderId: string }) {
         )}
 
         {orderQuery.isLoading ? (
-          <div className="grid gap-5 lg:grid-cols-12">
-            <div className="h-72 animate-pulse rounded-xl border border-border bg-surface lg:col-span-8" />
-            <div className="h-72 animate-pulse rounded-xl border border-border bg-surface lg:col-span-4" />
+          <div className="flex min-h-[300px] items-center justify-center rounded-xl border border-border bg-surface p-10 shadow-sm">
+            <LoadingSpinner size="lg" label="Loading order details..." />
           </div>
         ) : !order ? (
           <div className="rounded-xl border border-border bg-surface p-10 text-center text-sm text-ink-secondary">

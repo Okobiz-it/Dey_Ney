@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PaginationBar } from '@/components/PaginationBar';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
@@ -290,7 +291,10 @@ export function AdminOrdersClient() {
                 />
               </div>
               {balanceQuery.isLoading ? (
-                <div className="mt-1 h-5 w-20 animate-pulse rounded bg-emerald-200/60" />
+                <div className="mt-1 flex items-center gap-1.5">
+                  <LoadingSpinner size="sm" />
+                  <span className="text-[11px] font-medium text-ink-secondary">Loading...</span>
+                </div>
               ) : balanceQuery.isError ? (
                 <p className="text-xs font-bold text-rose-700">Unavailable</p>
               ) : (

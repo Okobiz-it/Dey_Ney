@@ -21,6 +21,7 @@ import {
   User,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { formatBdt, formatWaMeNumber, portalFetch, resolveAssetUrl } from '@/lib/api';
 import { formatInquiryDateTime, InquiryResolutionSidebar } from './InquiryResolutionSidebar';
 
@@ -114,8 +115,8 @@ export function AdminInquiryDetailClient({ id }: { id: string }) {
         </div>
 
         {detailQuery.isLoading ? (
-          <div className="rounded border border-border bg-surface p-12 text-center text-sm text-ink-secondary shadow-sm">
-            Loading record details...
+          <div className="flex min-h-[260px] items-center justify-center rounded border border-border bg-surface p-12 shadow-sm">
+            <LoadingSpinner size="lg" label="Loading record details..." />
           </div>
         ) : !item ? (
           <div className="rounded border border-border bg-surface p-12 text-center text-sm text-danger shadow-sm">

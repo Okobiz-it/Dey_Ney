@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { PortalShell } from '@/components/PortalShell';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { portalFetch, resolveAssetUrl } from '@/lib/api';
 import { BannerFormModal, BannerItem } from './banners/BannerFormModal';
@@ -169,9 +170,8 @@ export function AdminBannersClient() {
         )}
 
         {bannersQuery.isLoading ? (
-          <div className="space-y-3">
-            <div className="h-28 animate-pulse rounded-xl border border-border bg-surface" />
-            <div className="h-28 animate-pulse rounded-xl border border-border bg-surface" />
+          <div className="flex min-h-[240px] items-center justify-center rounded-xl border border-border bg-surface p-10 shadow-sm">
+            <LoadingSpinner size="lg" label="Loading banners..." />
           </div>
         ) : banners.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-surface p-12 text-center shadow-sm">

@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
@@ -47,8 +48,8 @@ function SellPreviewContent() {
 
   if (!loaded) {
     return (
-      <div className="rounded-lg border border-border bg-surface p-10 text-center text-sm text-ink-secondary">
-        {lang === 'bn' ? 'প্রিভিউ লোড হচ্ছে...' : 'Loading preview...'}
+      <div className="flex min-h-[300px] items-center justify-center rounded-lg border border-border bg-surface p-10 shadow-sm">
+        <LoadingSpinner size="lg" label={lang === 'bn' ? 'প্রিভিউ লোড হচ্ছে...' : 'Loading preview...'} />
       </div>
     );
   }

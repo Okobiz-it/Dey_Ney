@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, KeyRound, Tag, X } from 'lucide-react';
 import { apiFetch, BD_DIVISIONS } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
 import { ProductCondition, ProductImageItem } from '@/types/marketplace';
 import {
@@ -559,8 +560,8 @@ export function SellPageClient() {
   return (
     <Suspense
       fallback={
-        <div className="rounded border border-border bg-surface p-10 text-center text-sm text-ink-secondary">
-          Loading...
+        <div className="flex min-h-[300px] items-center justify-center rounded border border-border bg-surface p-10 shadow-sm">
+          <LoadingSpinner size="lg" label="Loading..." />
         </div>
       }
     >
