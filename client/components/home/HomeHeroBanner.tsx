@@ -95,11 +95,15 @@ export function HomeHeroBanner({ promotions }: { promotions?: PromotionItem[] })
           </AnimatePresence>
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#090a0b]/55 via-[#090a0b]/25 to-transparent sm:from-[#090a0b]/60 sm:via-[#090a0b]/25 sm:to-transparent"
+            className="absolute inset-0 bg-gradient-to-r from-[#090a0b]/55 via-[#090a0b]/20 to-transparent sm:bg-[linear-gradient(to_right,rgba(9,10,11,0.58)_0%,rgba(9,10,11,0.20)_38%,transparent_58%)]"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#090a0b]/30 via-transparent to-transparent"
+            className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_50%,rgba(255,255,255,0.10),transparent_58%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#090a0b]/20 via-transparent to-transparent sm:from-transparent"
           />
         </div>
 
