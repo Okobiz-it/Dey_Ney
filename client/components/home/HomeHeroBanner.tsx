@@ -95,11 +95,11 @@ export function HomeHeroBanner({ promotions }: { promotions?: PromotionItem[] })
           </AnimatePresence>
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#090a0b]/80 via-[#090a0b]/50 to-[#090a0b]/25 sm:from-[#090a0b]/85 sm:via-[#090a0b]/60 sm:to-[#090a0b]/40"
+            className="absolute inset-0 bg-gradient-to-r from-[#090a0b]/55 via-[#090a0b]/25 to-transparent sm:from-[#090a0b]/60 sm:via-[#090a0b]/25 sm:to-transparent"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#090a0b]/55 via-transparent to-[#090a0b]/25"
+            className="absolute inset-0 bg-gradient-to-t from-[#090a0b]/30 via-transparent to-transparent"
           />
         </div>
 
@@ -115,7 +115,7 @@ export function HomeHeroBanner({ promotions }: { promotions?: PromotionItem[] })
                 transition={{ duration: 0.4, ease: MOTION_EASE }}
                 className="space-y-2 sm:space-y-4"
               >
-                <h1 className="whitespace-pre-line text-[22px] font-extrabold leading-[1.15] tracking-tight text-[#fafafa] drop-shadow-sm sm:text-4xl lg:text-[46px] xl:text-5xl sm:leading-[1.12]">
+                <h1 className="whitespace-pre-line text-[20px] font-extrabold leading-[1.18] tracking-tight text-[#fafafa] drop-shadow-sm sm:text-3xl lg:text-[38px] xl:text-[42px] sm:leading-[1.15]">
                   {activeSlide.heading}
                   {activeSlide.headingAccent ? (
                     <>

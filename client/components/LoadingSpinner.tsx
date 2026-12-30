@@ -1,9 +1,9 @@
 type SpinnerSize = 'sm' | 'md' | 'lg';
 
-const SIZE_CLASSES: Record<SpinnerSize, { ring: string; border: string }> = {
-  sm: { ring: 'h-4 w-4', border: 'border-2' },
-  md: { ring: 'h-7 w-7', border: 'border-[2.5px]' },
-  lg: { ring: 'h-10 w-10', border: 'border-[3px]' },
+const SIZE_PX: Record<SpinnerSize, { px: number; stroke: number }> = {
+  sm: { px: 16, stroke: 2.5 },
+  md: { px: 28, stroke: 3 },
+  lg: { px: 40, stroke: 3.25 },
 };
 
 export function LoadingSpinner({
@@ -15,7 +15,10 @@ export function LoadingSpinner({
   label?: string;
   className?: string;
 }) {
-  const { ring, border } = SIZE_CLASSES[size];
+  const { px, stroke } = SIZE_PX[size];
+  const radius = (px - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+
   return (
     <div
       role="status"
@@ -23,12 +26,33 @@ export function LoadingSpinner({
       aria-label={label || 'Loading'}
       className={`inline-flex flex-col items-center justify-center gap-2.5 ${className}`}
     >
-      <span className={`relative inline-block shrink-0 ${ring}`} aria-hidden="true">
-        <span className={`block h-full w-full rounded-full border-[#d5d6d7] ${border}`} />
-        <span
-          className={`absolute inset-0 block h-full w-full animate-spin rounded-full border-transparent border-t-[#19191a] ${border}`}
+      <svg
+        width={px}
+        height={px}
+        viewBox={`0 0 ${px} ${px}`}
+        fill="none"
+        className="shrink-0 animate-spin"
+        style={{ animationDuration: '0.85s' }}
+        aria-hidden="true"
+      >
+        <circle
+          cx={px / 2}
+          cy={px / 2}
+          r={radius}
+          stroke="#e5e5e6"
+          strokeOpacity="0.45"
+          strokeWidth={stroke}
         />
-      </span>
+        <circle
+          cx={px / 2}
+          cy={px / 2}
+          r={radius}
+          stroke="#19191a"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${circumference * 0.28} ${circumference * 0.72}`}
+        />
+      </svg>
       {label ? (
         <span className="text-xs font-semibold tracking-wide text-[#282829]">{label}</span>
       ) : (
