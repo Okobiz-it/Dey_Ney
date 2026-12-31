@@ -161,6 +161,15 @@ export function Footer() {
                 {t.footer.privacyNotice}
               </Link>
             </li>
+            <li>
+              <Link
+                href="/terms"
+                className="group inline-flex items-center gap-2 transition-colors hover:text-[#fafafa]"
+              >
+                <span className="h-1 w-1 rounded-full bg-[#989a9e] transition-transform group-hover:scale-150 group-hover:bg-[#fafafa]" />
+                {lang === 'bn' ? 'শর্তাবলী' : 'Terms & Conditions'}
+              </Link>
+            </li>
           </ul>
         </div>
       </div>

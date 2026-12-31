@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
+import { RichTextEditor } from '@/components/RichTextEditor';
 import { ProductCondition } from '@/types/marketplace';
 import { FlatCategory } from './sellHelpers';
 
@@ -299,18 +300,15 @@ export function SellProductSection(props: {
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="sell-desc" className="block text-xs font-semibold text-ink-primary">
+                <label htmlFor="sell-desc" className="mb-1.5 block text-xs font-semibold text-ink-primary">
                   {t.sell.description}
                 </label>
-                <textarea
+                <RichTextEditor
                   id="sell-desc"
-                  rows={5}
-                  required
-                  minLength={10}
-                  placeholder={t.sell.descPlaceholder}
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1 w-full rounded border border-border bg-input p-3 text-sm focus:border-brand-primary focus:outline-none"
+                  onChange={setDescription}
+                  placeholder={t.sell.descPlaceholder}
+                  minHeightClass="min-h-[180px]"
                 />
               </div>
 

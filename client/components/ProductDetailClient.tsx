@@ -18,6 +18,7 @@ import { trackEvent, flushBehaviorEvents } from '@/lib/tracker';
 import { useMarketplaceUi } from './Providers';
 import { ProductCard } from './ProductCard';
 import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
+import { prepareRichHtmlForDisplay } from '@/lib/sanitizeHtml';
 import { MOTION_EASE } from './MotionPrimitives';
 import { ProductDetailGallery } from './product/ProductDetailGallery';
 import { ProductDetailSidebar } from './product/ProductDetailSidebar';
@@ -334,9 +335,12 @@ export function ProductDetailClient({
             <div className="border-t border-border pt-5 space-y-4">
               <div>
                 <h2 className="text-sm font-bold text-ink-primary sm:text-base">{t.detail.description}</h2>
-                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary sm:text-[15.5px]">
-                  {product.description}
-                </p>
+                <div
+                  className="rich-content mt-2 text-sm leading-relaxed text-ink-secondary sm:text-[15.5px]"
+                  dangerouslySetInnerHTML={{
+                    __html: prepareRichHtmlForDisplay(product.description || ''),
+                  }}
+                />
               </div>
 
               <div className="grid gap-2.5 sm:grid-cols-2">

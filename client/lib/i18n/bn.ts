@@ -340,7 +340,8 @@ export const bn = {
     adminLogin: 'অ্যাডমিন লগইন',
     privacy: 'প্রাইভেসি ও নীতিমালা',
     personalization: 'পার্সোনালাইজেশন সেটিংস',
-    privacyNotice: 'প্রাইভেসি নীতিমালা',
+    privacyNotice: 'প্রাইভেসি পলিসি',
+    termsConditions: 'শর্তাবলী',
   },
   contact: {
     eyebrow: 'সহায়তা ও যোগাযোগ',

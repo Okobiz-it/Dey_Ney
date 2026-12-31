@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { formatBdtPrice, getDiscountedPrice } from '@/lib/api';
 import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
+import { prepareRichHtmlForDisplay } from '@/lib/sanitizeHtml';
 import { MOTION_EASE } from '@/components/MotionPrimitives';
 import { ProductDetailGallery } from '@/components/product/ProductDetailGallery';
 import { ConditionIcon } from '@/components/product/ConditionIcon';
@@ -247,12 +248,17 @@ function SellPreviewContent() {
                 <h2 className="text-sm font-bold text-ink-primary sm:text-base">
                   {t.detail.description}
                 </h2>
-                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary sm:text-[15.5px]">
-                  {product.description ||
-                    (lang === 'bn'
-                      ? 'এখানে আপনার পণ্যের বিস্তারিত বিবরণ দেখানো হবে।'
-                      : 'Your detailed product description will appear here.')}
-                </p>
+                <div
+                  className="rich-content mt-2 text-sm leading-relaxed text-ink-secondary sm:text-[15.5px]"
+                  dangerouslySetInnerHTML={{
+                    __html: prepareRichHtmlForDisplay(
+                      product.description ||
+                        (lang === 'bn'
+                          ? 'এখানে আপনার পণ্যের বিস্তারিত বিবরণ দেখানো হবে।'
+                          : 'Your detailed product description will appear here.')
+                    ),
+                  }}
+                />
               </div>
 
               <div className="grid gap-2.5 sm:grid-cols-2">

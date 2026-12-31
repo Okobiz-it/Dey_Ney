@@ -336,7 +336,8 @@ export const en = {
       adminLogin: 'Admin Login',
       privacy: 'Privacy',
       personalization: 'Personalization',
-      privacyNotice: 'Privacy Notice',
+      privacyNotice: 'Privacy Policy',
+    termsConditions: 'Terms & Conditions',
     },
     contact: {
       eyebrow: 'Help & Support',

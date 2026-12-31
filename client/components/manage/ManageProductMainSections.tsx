@@ -4,6 +4,7 @@ import { FileText, Layers, Plus, Tag, Trash2 } from 'lucide-react';
 import { BD_DIVISIONS, BD_DIVISION_NAMES } from '@/lib/api';
 import { localizeDistrict, localizeDivision, useLanguage } from '@/lib/i18n';
 import { ScrollableSelect } from '@/components/ScrollableSelect';
+import { RichTextEditor } from '@/components/RichTextEditor';
 import { FlatCategory } from '@/components/sell/sellHelpers';
 import { ProductCondition } from '@/types/marketplace';
 
@@ -133,16 +134,18 @@ export function ManageProductMainSections(props: {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-ink-primary">
+          <label className="mb-1.5 block text-xs font-semibold text-ink-primary">
             {lang === 'bn' ? 'বিস্তারিত বিবরণ * (কমপক্ষে ১০ অক্ষর)' : 'Detailed Description * (min 10 chars)'}
           </label>
-          <textarea
-            required
-            minLength={10}
-            rows={5}
+          <RichTextEditor
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="mt-1 w-full rounded border border-border bg-input p-3 text-sm text-ink-primary focus:border-brand-primary focus:bg-[#fafafa] focus:outline-none"
+            onChange={setDescription}
+            placeholder={
+              lang === 'bn'
+                ? 'পণ্যের বিস্তারিত তথ্য লিখুন...'
+                : 'Describe your product in detail...'
+            }
+            minHeightClass="min-h-[180px]"
           />
         </div>
       </section>
