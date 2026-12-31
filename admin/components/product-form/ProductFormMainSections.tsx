@@ -3,6 +3,7 @@
 import { FileText, Layers, Plus, Search, Tag, Trash2 } from 'lucide-react';
 import { BD_DIVISION_NAMES, BD_DIVISIONS } from '@/lib/api';
 import { ScrollableSelect } from '../ScrollableSelect';
+import { RichTextEditor } from '../RichTextEditor';
 import { CategoryOption } from './ProductFormDraftModals';
 
 export function ProductFormMainSections(props: {
@@ -150,17 +151,15 @@ export function ProductFormMainSections(props: {
           </div>
 
           <div>
-            <label htmlFor="prod-desc" className="block text-xs font-semibold text-ink-primary">
+            <label htmlFor="prod-desc" className="mb-1.5 block text-xs font-semibold text-ink-primary">
               Detailed Description * (min 20 chars)
             </label>
-            <textarea
+            <RichTextEditor
               id="prod-desc"
-              required
-              minLength={20}
-              rows={6}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-border bg-background p-3.5 text-sm leading-relaxed focus:border-brand-primary focus:outline-none"
+              onChange={setDescription}
+              placeholder="Describe the product features, specifications, warranty, and usage details..."
+              minHeightClass="min-h-[200px]"
             />
           </div>
         </div>

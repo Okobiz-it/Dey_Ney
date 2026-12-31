@@ -10,6 +10,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { resolveAssetUrl } from '@/lib/api';
+import { prepareRichHtmlForDisplay } from '@/lib/sanitizeHtml';
 import { extractYouTubeVideoId, getYouTubeEmbedUrl, getYouTubeThumbUrl } from '@/lib/youtube';
 import { ADMIN_CONDITION_LABELS, ConditionIcon } from './ConditionIcon';
 
@@ -257,9 +258,12 @@ export function AdminProductGalleryAndInfo({
         <div className="space-y-4 border-t border-border pt-5">
           <div>
             <h2 className="text-sm font-bold text-ink-primary">Full Description</h2>
-            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
-              {display.description}
-            </p>
+            <div
+              className="rich-content mt-2 text-sm leading-relaxed text-ink-secondary"
+              dangerouslySetInnerHTML={{
+                __html: prepareRichHtmlForDisplay(display.description || ''),
+              }}
+            />
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2">

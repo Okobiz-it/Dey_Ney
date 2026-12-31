@@ -5,6 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   CheckSquare,
+  ChevronDown,
+  FileText,
   FolderTree,
   Image as ImageIcon,
   LayoutDashboard,
@@ -15,9 +17,10 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Scale,
   Settings,
+  ShieldCheck,
   ShoppingBag,
-  Store,
   Users,
   X,
 } from 'lucide-react';
@@ -29,6 +32,7 @@ interface NavItem {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  children?: { href: string; label: string; icon: React.ComponentType<{ className?: string }> }[];
 }
 
 const ADMIN_NAV: NavItem[] = [
@@ -41,6 +45,15 @@ const ADMIN_NAV: NavItem[] = [
   { href: '/admin/sellers', label: 'Sellers', icon: Users },
   { href: '/admin/inquiries', label: 'Inquiry & Reports', icon: MessageSquare },
   { href: '/admin/chats', label: 'Live Chats', icon: MessagesSquare },
+  {
+    href: '/admin/legal',
+    label: 'Legal Pages',
+    icon: Scale,
+    children: [
+      { href: '/admin/legal/privacy', label: 'Privacy Policy', icon: ShieldCheck },
+      { href: '/admin/legal/terms', label: 'Terms & Conditions', icon: FileText },
+    ],
+  },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -57,8 +70,17 @@ export function PortalShell({
   const router = useRouter();
   const { user, loading, logout } = usePortalAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(() => ({
+    '/admin/legal': pathname.startsWith('/admin/legal'),
+  }));
   const [collapsed, setCollapsed] = useState<boolean>(() => cachedSidebarCollapsed ?? false);
   const [animateSidebar, setAnimateSidebar] = useState(false);
+
+  useEffect(() => {
+    if (pathname.startsWith('/admin/legal')) {
+      setOpenMenus((prev) => (prev['/admin/legal'] ? prev : { ...prev, '/admin/legal': true }));
+    }
+  }, [pathname]);
 
   useEffect(() => {
     try {
@@ -203,6 +225,79 @@ export function PortalShell({
               ? unreadChats
               : 0;
           const badgeText = formatCompactCount(badgeCount);
+
+          if (item.children && item.children.length > 0) {
+            const isOpen = Boolean(openMenus[item.href]);
+            if (isCollapsed) {
+              return (
+                <Link
+                  key={item.href}
+                  href={item.children[0].href}
+                  title={item.label}
+                  aria-label={item.label}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`relative flex items-center justify-center rounded px-0 py-2.5 text-xs font-semibold transition-all ${
+                    active
+                      ? 'bg-accent text-ink-primary shadow-sm'
+                      : 'text-emerald-100/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                </Link>
+              );
+            }
+
+            return (
+              <div key={item.href} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenMenus((prev) => ({ ...prev, [item.href]: !prev[item.href] }))
+                  }
+                  className={`flex w-full items-center justify-between gap-2 rounded px-3 py-2.5 text-xs font-semibold transition-all ${
+                    active
+                      ? 'bg-white/15 text-white'
+                      : 'text-emerald-100/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="ml-4 space-y-0.5 border-l border-white/15 pl-2.5">
+                    {item.children.map((sub) => {
+                      const SubIcon = sub.icon;
+                      const subActive =
+                        pathname === sub.href || pathname.startsWith(`${sub.href}/`);
+                      return (
+                        <Link
+                          key={sub.href}
+                          href={sub.href}
+                          onClick={() => setSidebarOpen(false)}
+                          className={`flex items-center gap-2.5 rounded px-2.5 py-2 text-[11px] font-semibold transition-all ${
+                            subActive
+                              ? 'bg-accent text-ink-primary shadow-sm'
+                              : 'text-emerald-100/75 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{sub.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
 
           return (
             <Link
