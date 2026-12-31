@@ -207,7 +207,7 @@ export function RichTextEditor({
         className={`rich-content rich-editor-surface w-full overflow-y-auto bg-background/40 px-4 py-3 text-sm leading-relaxed text-ink-primary focus:bg-surface focus:outline-none ${minHeightClass}`}
       />
       <div className="flex items-center justify-between border-t border-border bg-background/60 px-3 py-1 text-[10px] font-medium text-ink-secondary">
-        <span>Rich Text · Select text and click toolbar buttons to format or toggle off</span>
+        <span>Select text and click toolbar buttons to format or toggle off</span>
         <span className="tabular-nums">{wordCount} {wordCount === 1 ? 'word' : 'words'} · {plainText.length} chars</span>
       </div>
     </div>
