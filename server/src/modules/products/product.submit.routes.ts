@@ -16,7 +16,7 @@ import {
   publicSubmitRateLimiter,
 } from '../../middleware/securityMiddleware';
 import { AppError, sendSuccess } from '../../utils/apiResponse';
-import { isValidBdPhone, normalizeBdPhone, sanitizePlainText } from '../../utils/sanitize';
+import { isValidBdPhone, normalizeBdPhone, sanitizePlainText, sanitizeRichHtml } from '../../utils/sanitize';
 import { getIO } from '../../sockets/chatSocket';
 import { getDivisionForDistrict } from '../../utils/bdLocations';
 import {
@@ -74,7 +74,7 @@ router.post(
       discountPercent: body.discountPercent,
     });
 
-    const cleanDesc = sanitizePlainText(body.description, 10000);
+    const cleanDesc = sanitizeRichHtml(body.description, 25000);
     const shortDesc = body.shortDescription?.trim()
       ? sanitizePlainText(body.shortDescription, 400)
       : '';

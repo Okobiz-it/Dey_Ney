@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { ListingType, PriceType, ProductImage, ProductModel } from '../../database/models/Product';
 import { VendorProfileModel } from '../../database/models/VendorProfile';
 import { AppError } from '../../utils/apiResponse';
-import { isSafeUrl, isValidBdPhone, sanitizePlainText, slugify } from '../../utils/sanitize';
+import { isSafeUrl, isValidBdPhone, sanitizePlainText, slugify, stripHtmlToText } from '../../utils/sanitize';
 import { deleteProductImages, isOwnedStorageKey } from '../uploads/storageAdapter';
 import { isYouTubeUrl } from '../../utils/youtube';
 
@@ -195,7 +195,10 @@ export const productBaseSchema = z.object({
   title: z.string().min(3).max(200),
   titleBn: z.string().max(220).optional(),
   shortDescription: z.string().max(400).optional().default(''),
-  description: z.string().min(20).max(10000),
+  description: z
+    .string()
+    .max(25000)
+    .refine((v) => stripHtmlToText(v, 25000).length >= 20, 'Description must be at least 20 characters'),
   categoryId: z.string().min(1),
   subcategoryId: z.string().nullable().optional(),
   priceType: z.enum(['fixed', 'starting', 'on_request']).default('fixed'),
@@ -255,7 +258,10 @@ export const publicSubmitSchema = z.object({
     .optional(),
   searchKeywords: z.array(z.string().max(60)).max(20).optional(),
   shortDescription: z.string().max(400).optional(),
-  description: z.string().min(10).max(10000),
+  description: z
+    .string()
+    .max(25000)
+    .refine((v) => stripHtmlToText(v, 25000).length >= 10, 'Description must be at least 10 characters'),
   images: z
     .array(productImageSchema)
     .min(1, 'At least one product photo or video is required')

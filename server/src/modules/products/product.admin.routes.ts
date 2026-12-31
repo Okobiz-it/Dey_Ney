@@ -10,7 +10,7 @@ import { SellerContactModel } from '../../database/models/SellerContact';
 import { asyncHandler, validateBody } from '../../middleware/errorMiddleware';
 import { AuthenticatedRequest, isAdminRole, requireAuth, requireRole } from '../../middleware/authMiddleware';
 import { AppError, parsePagination, sendSuccess } from '../../utils/apiResponse';
-import { escapeRegex, sanitizePlainText } from '../../utils/sanitize';
+import { escapeRegex, sanitizePlainText, sanitizeRichHtml } from '../../utils/sanitize';
 import { recordAuditLog } from '../../services/auditService';
 import { deleteProductImages } from '../uploads/storageAdapter';
 import { getDivisionForDistrict } from '../../utils/bdLocations';
@@ -186,7 +186,7 @@ router.post(
       slug,
       seenByAdmin: true,
       shortDescription: sanitizePlainText(body.shortDescription || '', 400),
-      description: sanitizePlainText(body.description, 10000),
+      description: sanitizeRichHtml(body.description, 25000),
       categoryId: body.categoryId,
       subcategoryId: body.subcategoryId && Types.ObjectId.isValid(body.subcategoryId) ? body.subcategoryId : null,
       vendorId: null,
@@ -269,7 +269,7 @@ router.patch(
     if (body.title) product.title = sanitizePlainText(body.title, 200);
     if (body.titleBn !== undefined) product.titleBn = sanitizePlainText(body.titleBn, 220);
     if (body.shortDescription !== undefined) product.shortDescription = sanitizePlainText(body.shortDescription, 400);
-    if (body.description) product.description = sanitizePlainText(body.description, 10000);
+    if (body.description) product.description = sanitizeRichHtml(body.description, 25000);
     if (body.categoryId) product.categoryId = new Types.ObjectId(body.categoryId);
     if (body.subcategoryId !== undefined) {
       product.subcategoryId = body.subcategoryId ? new Types.ObjectId(body.subcategoryId) : null;

@@ -13,7 +13,7 @@ import { AuthenticatedRequest } from '../../middleware/authMiddleware';
 import { resolveAnonymousVisitor } from '../../middleware/visitorMiddleware';
 import { authRateLimiter } from '../../middleware/securityMiddleware';
 import { AppError, sendSuccess } from '../../utils/apiResponse';
-import { sanitizePlainText } from '../../utils/sanitize';
+import { sanitizePlainText, sanitizeRichHtml, stripHtmlToText } from '../../utils/sanitize';
 import { getIO } from '../../sockets/chatSocket';
 import { getDivisionForDistrict } from '../../utils/bdLocations';
 import { deleteProductImages } from '../uploads/storageAdapter';
@@ -74,7 +74,10 @@ const manageEditSchema = z.object({
   title: z.string().min(3).max(200),
   titleBn: z.string().max(220).optional(),
   shortDescription: z.string().max(400).optional(),
-  description: z.string().min(10).max(10000),
+  description: z
+    .string()
+    .max(25000)
+    .refine((v) => stripHtmlToText(v, 25000).length >= 10, 'Description must be at least 10 characters'),
   categoryId: z.string().min(1),
   subcategoryId: z.string().nullable().optional(),
   condition: z.enum(['new', 'like_new', 'good', 'fair', 'used']).default('good'),
@@ -237,7 +240,7 @@ router.patch(
     const cleanShortDesc = body.shortDescription?.trim()
       ? sanitizePlainText(body.shortDescription, 400)
       : '';
-    const cleanDesc = sanitizePlainText(body.description, 10000);
+    const cleanDesc = sanitizeRichHtml(body.description, 25000);
     const nextCategoryId = new Types.ObjectId(body.categoryId);
     const nextSubcategoryId =
       body.subcategoryId && Types.ObjectId.isValid(body.subcategoryId)

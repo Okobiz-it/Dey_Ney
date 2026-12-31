@@ -31,6 +31,7 @@ import orderRoutes from './modules/orders/order.routes';
 import uploadRoutes from './modules/uploads/upload.routes';
 import analyticsRoutes from './modules/analytics/analytics.routes';
 import notificationRoutes from './modules/notifications/notification.routes';
+import legalRoutes from './modules/legal/legal.routes';
 
 export function createApp() {
   const app = express();
@@ -128,6 +129,7 @@ export function createApp() {
   app.use('/api/v1/uploads', uploadRoutes);
   app.use('/api/v1/analytics', analyticsRoutes);
   app.use('/api/v1/notifications', notificationRoutes);
+  app.use('/api/v1/legal', legalRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({

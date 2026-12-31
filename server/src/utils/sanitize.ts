@@ -112,3 +112,135 @@ export function isSafeUrl(url: string): boolean {
     return false;
   }
 }
+
+const ALLOWED_RICH_TAGS = new Set([
+  'p', 'br', 'div', 'span',
+  'h1', 'h2', 'h3', 'h4',
+  'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'sub', 'sup',
+  'ul', 'ol', 'li',
+  'blockquote', 'hr',
+  'a', 'font', 'code', 'pre',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+]);
+
+const VOID_RICH_TAGS = new Set(['br', 'hr']);
+
+const ALLOWED_STYLE_PROPS = new Set([
+  'color',
+  'background-color',
+  'text-align',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'text-decoration',
+  'line-height',
+]);
+
+function sanitizeStyleAttribute(rawStyle: string): string {
+  const safeParts: string[] = [];
+  for (const decl of rawStyle.split(';')) {
+    const colonIdx = decl.indexOf(':');
+    if (colonIdx === -1) continue;
+    const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+    const val = decl.slice(colonIdx + 1).trim();
+    if (!ALLOWED_STYLE_PROPS.has(prop) || !val) continue;
+    const lowerVal = val.toLowerCase();
+    if (
+      lowerVal.includes('url(') ||
+      lowerVal.includes('expression(') ||
+      lowerVal.includes('javascript:') ||
+      lowerVal.includes('behavior:') ||
+      /[<>\\]/.test(val)
+    ) {
+      continue;
+    }
+    safeParts.push(`${prop}: ${val.replace(/"/g, "'")}`);
+  }
+  return safeParts.join('; ');
+}
+
+function escapeAttrValue(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Strict allowlist HTML sanitizer for rich text editor output (legal pages & product descriptions).
+ * Preserves safe Word-style formatting while stripping scripts, event handlers, and unsafe URLs.
+ */
+export function sanitizeRichHtml(input: string, maxLength = 25000): string {
+  let html = String(input || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    // Remove HTML comments completely
+    .replace(/<!--[\s\S]*?-->/g, '')
+    // Drop dangerous container tags AND their contents
+    .replace(/<(script|style|iframe|object|embed|svg|math|form|textarea|select|button)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|style|iframe|object|embed|svg|math|form|input|meta|link|base)\b[^>]*\/?>/gi, '');
+
+  html = html.replace(/<\/?([a-zA-Z0-9-]+)([^>]*)>/g, (full, rawTag: string, rawAttrs: string) => {
+    const tag = rawTag.toLowerCase();
+    const isClosing = full.startsWith('</');
+    if (!ALLOWED_RICH_TAGS.has(tag)) return '';
+    if (isClosing) {
+      return VOID_RICH_TAGS.has(tag) ? '' : `</${tag}>`;
+    }
+
+    const keptAttrs: string[] = [];
+    const attrRegex = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+    let match: RegExpExecArray | null;
+    while ((match = attrRegex.exec(rawAttrs)) !== null) {
+      const attrName = match[1].toLowerCase();
+      const attrVal = match[2] ?? match[3] ?? match[4] ?? '';
+      if (attrName.startsWith('on')) continue;
+
+      if (attrName === 'style') {
+        const cleanStyle = sanitizeStyleAttribute(attrVal);
+        if (cleanStyle) keptAttrs.push(`style="${escapeAttrValue(cleanStyle)}"`);
+      } else if (tag === 'a' && attrName === 'href') {
+        if (isSafeUrl(attrVal)) {
+          keptAttrs.push(`href="${escapeAttrValue(attrVal.trim())}"`);
+          keptAttrs.push('target="_blank"');
+          keptAttrs.push('rel="noopener noreferrer"');
+        }
+      } else if (tag === 'font' && attrName === 'color') {
+        if (/^#[0-9a-fA-F]{3,8}$|^rgba?\([0-9.,\s%]+\)$|^[a-zA-Z]{3,20}$/.test(attrVal.trim())) {
+          keptAttrs.push(`color="${escapeAttrValue(attrVal.trim())}"`);
+        }
+      } else if (tag === 'font' && attrName === 'size') {
+        if (/^[1-7]$/.test(attrVal.trim())) {
+          keptAttrs.push(`size="${attrVal.trim()}"`);
+        }
+      } else if ((tag === 'td' || tag === 'th') && (attrName === 'colspan' || attrName === 'rowspan')) {
+        if (/^\d{1,2}$/.test(attrVal.trim())) {
+          keptAttrs.push(`${attrName}="${attrVal.trim()}"`);
+        }
+      }
+    }
+
+    const attrStr = keptAttrs.length > 0 ? ` ${keptAttrs.join(' ')}` : '';
+    return VOID_RICH_TAGS.has(tag) ? `<${tag}${attrStr}>` : `<${tag}${attrStr}>`;
+  });
+
+  return html.trim().slice(0, maxLength);
+}
+
+/**
+ * Extracts readable plain text from rich HTML (for length validation, SEO summaries, and search).
+ */
+export function stripHtmlToText(input: string, maxLength = 10000): string {
+  return String(input || '')
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)\b[^>]*>/gi, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength);
+}
